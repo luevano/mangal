@@ -18,7 +18,12 @@ import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { chapterFileURL, coverURL } from '@/api/urls'
-import type { LibraryChapter, LibrarySource, ProviderChapter } from '@/api/schemas'
+import type {
+  LibraryChapter,
+  LibrarySource,
+  ProviderChapter,
+  VolumeChapterRef
+} from '@/api/schemas'
 import ChapterNumber from '@/components/ChapterNumber.vue'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import FormModal from '@/components/FormModal.vue'
@@ -96,6 +101,7 @@ import { useQueryRef } from '@/composables/useQueryRef'
 import {
   downloadChapters,
   downloadMissingSpec,
+  missingChapters,
   marksChapter,
   useProviderChapters,
   withReads
@@ -373,8 +379,7 @@ async function downloadSelected() {
   }
 }
 // one: only that chapter (the all read pill's Download chapter N), its plan the same
-// numbers: only those
-function downloadMissing(one?: ProviderChapter, numbers?: number[]) {
+function downloadMissing(one?: ProviderChapter) {
   const s = live.value
   if (!s || !manga.value) return
   finding.value = true
@@ -382,10 +387,7 @@ function downloadMissing(one?: ProviderChapter, numbers?: number[]) {
     downloadMissingSpec({
       list: one
         ? () => Promise.resolve([one])
-        : async (refresh) => {
-            const all = listed(await found.get(refresh))
-            return numbers ? all.filter((c) => numbers.includes(c.number)) : all
-          },
+        : async (refresh) => listed(await found.get(refresh)),
       listed: one
         ? undefined
         : () =>
@@ -721,24 +723,38 @@ const selectedMissing = computed(() =>
 const toDownload = computed(() =>
   selectedMissing.value.map((r) => r.missing!).filter((c) => !c.unavailable)
 )
-// a gone file has nothing to repack
-// the ticked chapters' volume by hand
-const setVolumeOpen = ref(false)
+// whose volume is set by hand: the ticked chapters', or a volume's from its tab
+const setVolumeOf = ref<{ chapters: VolumeChapterRef[]; now?: number }>()
+const volumesFresh = ref(0)
 // the volumes tab opens on the lookup, asked from Set volume
 const lookupFirst = ref(false)
 watch(tab, (now) => now === 'volumes' || (lookupFirst.value = false))
-function downloadNumbers(numbers: number[]) {
-  setVolumeOpen.value = false
-  downloadMissing(undefined, numbers)
+// the volumes tab's and Set volume's: the chapters at once, by the current provider's list
+async function downloadRefs(refs: VolumeChapterRef[]) {
+  const s = live.value!
+  const list = listed(await found.get()).filter((c) =>
+    refs.some((r) => r.number === c.number && (!r.apart || r.apart === c.volume))
+  )
+  const todo = missingChapters(
+    list,
+    list.some((c) => c.volumes_restart)
+  )
+  if (!todo.length)
+    throw new Error(t('volumes.get.none_listed', { provider: providers.name(s.provider) }))
+  return downloadChapters(s.provider, s.manga_id, todo)
 }
-const toVolume = computed(() =>
-  selectedChapters.value.map((c) => ({ number: c.download.chapter, apart: c.apart }))
-)
+const setSelectedVolume = () =>
+  (setVolumeOf.value = {
+    chapters: selectedChapters.value.map((c) => ({ number: c.download.chapter, apart: c.apart })),
+    now: selectedChapters.value[0]?.volume
+  })
 function volumeSet() {
-  setVolumeOpen.value = false
+  setVolumeOf.value = undefined
+  volumesFresh.value++
   sel.clear()
   void chapters.load()
 }
+// a gone file has nothing to repack
 const selectedRepack = computed(() => selectedChapters.value.filter((c) => !isGone(c)))
 // what the actions leave out, said in their dialogs and the download's toast
 const notDownloaded = computed(() => ({
@@ -1231,7 +1247,7 @@ const watchOf = (s: LibrarySource) =>
               class="opens btn btn-sm btn-outline-primary"
               :title="t('library.chapters.set_volume_tip')"
               data-test="set-volume-selected"
-              @click="setVolumeOpen = true"
+              @click="setSelectedVolume"
             >
               {{ t('library.chapters.set_volume') }}{{ ofSelected(selectedChapters) }}
             </button>
@@ -1317,6 +1333,11 @@ const watchOf = (s: LibrarySource) =>
       :manga="manga.id"
       :title="manga.title"
       :lookup="lookupFirst"
+      :fresh="volumesFresh"
+      :download="canDownload ? downloadRefs : undefined"
+      :can-repack="st.allows('POST /v1/library/mangas/{id}/repack')"
+      @set="(chapters, now) => (setVolumeOf = { chapters, now })"
+      @repack="(path) => openRepack(sorted.filter((c) => c.download.path === path))"
       @tagged="chapters.load()"
     />
     <section v-else class="fade-in">
@@ -1819,15 +1840,14 @@ const watchOf = (s: LibrarySource) =>
     @queued="(_job, paths) => repackQueued(paths)"
   />
   <SetVolumeDialog
-    :open="setVolumeOpen"
+    :open="!!setVolumeOf"
     :manga="id"
-    :chapters="toVolume"
-    :now="selectedChapters[0]?.volume"
-    :can-download="canDownload && !!live"
-    @close="setVolumeOpen = false"
+    :chapters="setVolumeOf?.chapters ?? []"
+    :now="setVolumeOf?.now"
+    :download="canDownload ? downloadRefs : undefined"
+    @close="setVolumeOf = undefined"
     @saved="volumeSet"
-    @download="downloadNumbers"
-    @lookup="((setVolumeOpen = false), (lookupFirst = true), (tab = 'volumes'))"
+    @lookup="((setVolumeOf = undefined), (lookupFirst = true), (tab = 'volumes'))"
   />
   <MangaSettingsDialog
     v-if="manga"

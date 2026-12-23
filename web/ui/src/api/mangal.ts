@@ -4893,7 +4893,7 @@ export interface components {
             cover?: number;
         };
         VolumeCoversRequest: {
-            /** @description the volumes, every one with chapters downloaded without it */
+            /** @description the volumes, every one the site has a cover for without it */
             volumes?: number[];
         };
         /** @description how a manga's files are laid out by volume */
@@ -5076,6 +5076,13 @@ export interface components {
             file?: components["schemas"]["VolumeFile"];
             /** @description the file isn't what applying the layout would make */
             stale?: boolean;
+            book?: components["schemas"]["VolumeBook"];
+        };
+        /** @description what a volume's file has in it, or would, front to back */
+        VolumeBook: {
+            /** @description the ids of the covers in front */
+            covers?: number[];
+            chapters: components["schemas"]["VolumeChapter"][];
         };
         VolumeChapter: {
             /** Format: float */
@@ -5158,6 +5165,7 @@ export interface components {
             covers?: number;
             /** Format: int64 */
             size: number;
+            book?: components["schemas"]["VolumeBook"];
         };
         /** @description a chapter going somewhere else, paths relative to the manga's folder */
         LayoutMove: {

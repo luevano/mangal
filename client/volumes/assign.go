@@ -28,18 +28,24 @@ func ListOf(chapters []mangadata.Chapter) []libmangal.MangaVolume {
 // Assign is the volume of each chapter of a site's volume list, by number: one volume per
 // number, unless the numbers restart each volume (then each is of its own, Apart). A number
 // uploaders put in several volumes goes where its neighbours are, and one without a volume
-// between two chapters of the same goes there too. A list with one volume says nothing: sites
+// between two chapters of the same goes there too. One some uploads put in a volume and others
+// in none is the volume's only where it fits between its neighbours (a last chapter filed in
+// volume 1 is a mistake). A list with one volume says nothing: sites
 // without volumes put everything in 1.
 func Assign(list []libmangal.MangaVolume) []storage.ChapterVolume {
 	in := map[float32][]float32{}
+	loose := map[float32]bool{}
 	numbers := map[float32][]float32{}
 	for _, v := range list {
 		for _, n := range v.Chapters {
 			if v.Number != 0 {
 				in[n] = append(in[n], v.Number)
 				numbers[v.Number] = append(numbers[v.Number], n)
-			} else if in[n] == nil {
-				in[n] = nil
+			} else {
+				loose[n] = true
+				if _, ok := in[n]; !ok {
+					in[n] = nil
+				}
 			}
 		}
 	}
@@ -58,7 +64,7 @@ func Assign(list []libmangal.MangaVolume) []storage.ChapterVolume {
 	all := slices.Sorted(maps.Keys(in))
 	volume := make([]float32, len(all))
 	for i, n := range all {
-		if len(in[n]) == 1 {
+		if len(in[n]) == 1 && !loose[n] {
 			volume[i] = in[n][0]
 		}
 	}
@@ -73,12 +79,14 @@ func Assign(list []libmangal.MangaVolume) []storage.ChapterVolume {
 	}
 	sure := slices.Clone(volume)
 	for i, n := range all {
-		if len(in[n]) < 2 {
+		if len(in[n]) == 0 || volume[i] != 0 {
 			continue
 		}
 		before, after := around(i, sure)
 		slices.Sort(in[n])
-		volume[i] = in[n][0]
+		if !loose[n] {
+			volume[i] = in[n][0]
+		}
 		if j := slices.IndexFunc(in[n], func(v float32) bool { return v >= before && (after == 0 || v <= after) }); j >= 0 {
 			volume[i] = in[n][j]
 		}

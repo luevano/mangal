@@ -1,6 +1,7 @@
 // formatting helpers for the views
 import { ref } from 'vue'
 import { t } from '@/i18n'
+import type { LibraryCover } from '@/api/schemas'
 
 // the IANA zone times are shown in (GET /v1/auth/me's timezone), '' for this device's
 export const timeZone = ref('')
@@ -121,3 +122,7 @@ export const publicationLabels: Record<string, string> = Object.fromEntries(
     t(`app.format.status.${s}`)
   ])
 )
+
+// covers, the best first: the most pixels, then the biggest file
+export const byQuality = (a: LibraryCover, b: LibraryCover) =>
+  (b.width ?? 0) * (b.height ?? 0) - (a.width ?? 0) * (a.height ?? 0) || b.size - a.size

@@ -1700,8 +1700,8 @@
       "delete": "Delete",
       "download_row": "Download chapter {n} · {processing}",
       "open_external": "Read on another site, opens in a new tab: {url}",
-      "set_volume": "Set volume",
-      "set_volume_tip": "Say which volume the ticked chapters are in"
+      "set_volume": "Put in a volume",
+      "set_volume_tip": "Say which volume the ticked chapters are in; the Volumes tab can then join them into one file"
     },
     "move_help": "The folder and title follow the settings, as a download from it would: the plan shows how and why.",
     "retitle_help": "The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.",
@@ -2418,7 +2418,8 @@
     "added_page": "Added page: click to take it away",
     "add_after": "After page (0: in front)",
     "upload_page": "Upload an image",
-    "pick_cover": "or pick one of the manga's covers"
+    "pick_cover": "or pick one of the manga's covers",
+    "join": "Each chapter stays a file of its own. To join them into one: Put in a volume, then Make one file in the Volumes tab."
   },
   "rewrite": {
     "none_value": "none",
@@ -3055,7 +3056,13 @@
     "whole_manga": "Whole manga",
     "volume_tip": "Which volume it is the cover of",
     "volume_title": "The volume this cover is of",
-    "volume_field": "Volume (0 or empty for the whole manga)"
+    "volume_field": "Volume (0 or empty for the whole manga)",
+    "sort": {
+      "label": "Order of the covers",
+      "newest": "Newest first",
+      "quality": "Best quality first",
+      "volume": "By volume, the best first"
+    }
   },
   "duplicates": {
     "crumb": "Duplicates",
@@ -5844,7 +5851,7 @@
     "title_field": "Title",
     "main_cover": "Main cover",
     "covers": "Get missing covers",
-    "covers_tip": "The covers of the volumes that have none, from its providers that list them (MangaDex)",
+    "covers_tip": "The cover of every volume that has none, from its providers that list them (MangaDex); those with nothing downloaded too",
     "lookup": {
       "button": "Look up volumes",
       "own": "its own",
@@ -5864,13 +5871,13 @@
       "before": "picked before"
     },
     "set": {
-      "title": "Volume of chapter {chapters} | Volume of chapters {chapters}",
+      "title": "Put chapter {chapters} in a volume | Put chapters {chapters} in a volume",
       "number": "Volume",
       "none": "In no volume",
       "auto": "Automatic",
       "auto_help": "What a lookup or their download says",
       "placeholder": "Its number",
-      "note": "Kept by chapter number: renames, repacks and new downloads keep it. No file moves until the layout is applied.",
+      "note": "No file moves yet. To join a volume's chapters into one file: Volumes tab, open the volume, Make one file.",
       "saved": "Volume set",
       "changes": "What changes",
       "in_none": "no volume",
@@ -5879,11 +5886,14 @@
       "unknown": "Nothing says which volume chapter {chapters} is in. | Nothing says which volumes chapters {chapters} are in.",
       "together": "Chapter {chapters} is in the same volume by the last lookup. | Chapters {chapters} are in the same volume by the last lookup.",
       "include": "Put them in too",
-      "missing": "Chapter {chapters} of it isn't downloaded. | Chapters {chapters} of it aren't downloaded.",
-      "set_download": "Set and download",
-      "download": "Download",
+      "missing": "Chapter {chapters} of the volume isn't downloaded. | Chapters {chapters} of the volume aren't downloaded.",
+      "download": "Download now",
       "files": "The file of Vol. {volumes} will be out of date: apply the layout after. | The files of Vol. {volumes} will be out of date: apply the layout after.",
-      "unchecked": "Never looked up: can't tell if other chapters belong with these."
+      "unchecked": "Never looked up: can't tell if other chapters belong with these.",
+      "downloading": "Downloading: set the volume once it's over.",
+      "now": "now in {volume}",
+      "then": "will be in {volume}",
+      "cant": "Can't be downloaded: its provider is off or unlinked, or you may not download."
     },
     "layout": {
       "button": "Layout: {kind}",
@@ -5932,9 +5942,38 @@
       "saved": "Layout saved",
       "plan": "Plan",
       "plan_title": "Lay out {title}",
-      "verb": "Lay out"
+      "verb": "Lay out",
+      "only": "Only Vol. {n} is written now. The choice is kept for this manga, so its other volumes follow when you apply the layout or, if ticked below, after a download."
     },
-    "empty": "{n} volume with nothing downloaded | {n} volumes with nothing downloaded"
+    "empty": "{n} volume with nothing downloaded | {n} volumes with nothing downloaded",
+    "get": {
+      "failed": "Chapter {n} wasn't downloaded: {why}",
+      "stopped": "the download stopped",
+      "not_listed": "its provider doesn't have it",
+      "none_listed": "{provider} doesn't have them.",
+      "missing": "Get missing",
+      "all": "Download",
+      "tip": "Download chapter {chapters} | Download chapters {chapters}",
+      "chapter": "Download chapter {n}"
+    },
+    "open_tip": "Its chapters",
+    "read": "Read chapter {n}",
+    "not_downloaded": "not downloaded",
+    "move": "Set their volume",
+    "move_tip": "Put all of its chapters in another volume, or in none",
+    "preview": {
+      "button": "Preview",
+      "tip": "The volume as its file would read: covers, then every chapter's pages",
+      "title": "Preview of Vol. {n}, {title}",
+      "help": "As one file it would read like this, front to back. Nothing is written yet.",
+      "covers": "{n} cover in front | {n} covers in front",
+      "chapter": "Chapter {n}",
+      "pages": "{n} page | {n} pages",
+      "repack": "Add or remove pages",
+      "repack_tip": "Repack this chapter: the volume's file follows when the layout is applied"
+    },
+    "make_file": "Make one file",
+    "file_tip": "Join its chapters into one volume file: options first, then the plan"
   },
   "readers": {
     "title": "Readers",

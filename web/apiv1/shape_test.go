@@ -91,6 +91,7 @@ var xGoTypes = map[string]reflect.Type{
 	"core.RepackInsert":         reflect.TypeFor[core.RepackInsert](),
 	"core.VolumeChapter":        reflect.TypeFor[core.VolumeChapter](),
 	"core.VolumeChapterRef":     reflect.TypeFor[core.VolumeChapterRef](),
+	"core.VolumeBook":           reflect.TypeFor[core.VolumeBook](),
 	"core.VolumeEntry":          reflect.TypeFor[core.VolumeEntry](),
 	"core.VolumeFrom":           reflect.TypeFor[core.VolumeFrom](),
 	"core.VolumeList":           reflect.TypeFor[core.VolumeList](),

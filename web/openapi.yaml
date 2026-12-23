@@ -7410,7 +7410,7 @@ components:
       properties:
         volumes:
           type: array
-          description: the volumes, every one with chapters downloaded without it
+          description: the volumes, every one the site has a cover for without it
           items:
             type: number
             format: float
@@ -7785,6 +7785,26 @@ components:
         stale:
           type: boolean
           description: the file isn't what applying the layout would make
+        book:
+          $ref: '#/components/schemas/VolumeBook'
+    VolumeBook:
+      type: object
+      description: what a volume's file has in it, or would, front to back
+      x-go-type: core.VolumeBook
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [chapters]
+      properties:
+        covers:
+          type: array
+          description: the ids of the covers in front
+          items:
+            type: integer
+            format: int64
+        chapters:
+          type: array
+          items:
+            $ref: '#/components/schemas/VolumeChapter'
     VolumeChapter:
       type: object
       x-go-type: core.VolumeChapter
@@ -7950,6 +7970,8 @@ components:
         size:
           type: integer
           format: int64
+        book:
+          $ref: '#/components/schemas/VolumeBook'
     LayoutMove:
       type: object
       description: a chapter going somewhere else, paths relative to the manga's folder

@@ -44,7 +44,7 @@ type Volumes interface {
 	// SetCover sets the volume a cover is of, 0 for the whole manga's.
 	SetCover(ctx context.Context, manga, cover int64, volume float32) (VolumeList, error)
 	// FetchCovers keeps the covers of the volumes that have none (of the given ones, else of
-	// those with chapters downloaded), from the first of the manga's providers that lists
+	// every one the site has a cover for), from the first of the manga's providers that lists
 	// them; in one edition's language, the one with the most.
 	FetchCovers(ctx context.Context, manga int64, volumes []float32) (CoverFetch, error)
 	// SetLayout sets the manga's own layout, nil for the default. Nothing moves until it's
@@ -144,6 +144,14 @@ type VolumeEntry struct {
 	// File is the volume's file, Stale when it isn't what applying the layout would make.
 	File  *storage.VolumeFile `json:"file,omitempty"`
 	Stale bool                `json:"stale,omitempty"`
+	// Book is what its file has in it, or would.
+	Book *VolumeBook `json:"book,omitempty"`
+}
+
+// VolumeBook is a volume's file from front to back: the covers' ids, then its chapters.
+type VolumeBook struct {
+	Covers   []int64         `json:"covers,omitempty"`
+	Chapters []VolumeChapter `json:"chapters"`
 }
 
 // VolumeChapter is a downloaded chapter in its volume.
@@ -390,9 +398,15 @@ func (v localVolumes) List(_ context.Context, manga int64) (VolumeList, error) {
 		return VolumeList{}, err
 	}
 	layout := mv.layout
+	// what a file per volume would have, whatever the layout is now
+	layout.Covers = cmp.Or(layout.Covers, config.CoversMain)
 	for i, e := range mv.list.Volumes {
+		if len(e.Chapters) == 0 {
+			continue
+		}
+		b := v.core.volumeBuild(mv, layout, e)
+		mv.list.Volumes[i].Book = &b.book
 		if e.File != nil {
-			b := v.core.volumeBuild(mv, layout, e)
 			mv.list.Volumes[i].Stale = layout.Kind != config.LayoutFiles || e.File.Built != "" && b.key != e.File.Built
 		}
 	}
@@ -572,7 +586,7 @@ func (v localVolumes) Source(ctx context.Context, manga int64, from VolumeFrom) 
 		}
 		out.Chapters++
 	}
-	covers, err := c.volumeCovers(ctx, from, need)
+	covers, err := c.volumeCovers(ctx, from, func(n float32) bool { return need[n] })
 	if err != nil && !errors.Is(err, libmangal.ErrMangaCoversUnsupported) {
 		if ctx.Err() != nil {
 			return out, ctx.Err()
@@ -641,20 +655,18 @@ func (v localVolumes) FetchCovers(ctx context.Context, manga int64, wanted []flo
 	if err != nil {
 		return CoverFetch{}, err
 	}
-	need := map[float32]bool{}
+	had := map[float32]bool{}
 	for _, e := range mv.list.Volumes {
-		if len(e.Covers) == 0 && len(e.Chapters) != 0 && (len(wanted) == 0 || slices.Contains(wanted, e.Number)) {
-			need[e.Number] = true
-		}
+		had[e.Number] = len(e.Covers) != 0
 	}
-	for _, n := range wanted {
-		// one the library has nothing of yet
-		if n > 0 && !slices.ContainsFunc(mv.list.Volumes, func(e VolumeEntry) bool { return e.Number == n }) {
-			need[n] = true
+	// every volume the site has a cover for, those with nothing downloaded too; a "1.2" no
+	// chapter is in is another edition's cover, not a volume
+	need := func(n float32) bool {
+		if len(wanted) != 0 {
+			return n > 0 && !had[n] && slices.Contains(wanted, n)
 		}
-	}
-	if len(need) == 0 {
-		return CoverFetch{}, nil
+		_, known := had[n]
+		return n > 0 && !had[n] && (known || n == float32(int(n)))
 	}
 	var tries []VolumeFrom
 	if mv.layout.From != (VolumeFrom{}) {
@@ -690,7 +702,7 @@ func (v localVolumes) FetchCovers(ctx context.Context, manga int64, wanted []flo
 }
 
 // volumeCovers are the site's covers of the volumes, one each.
-func (c *Core) volumeCovers(ctx context.Context, from VolumeFrom, need map[float32]bool) (map[float32]libmangal.MangaCover, error) {
+func (c *Core) volumeCovers(ctx context.Context, from VolumeFrom, need func(float32) bool) (map[float32]libmangal.MangaCover, error) {
 	cl, release, err := c.Providers.Hold(ctx, from.Provider)
 	if err != nil {
 		return nil, err
@@ -704,7 +716,7 @@ func (c *Core) volumeCovers(ctx context.Context, from VolumeFrom, need map[float
 	var locales []string
 	for _, mc := range list {
 		n := coverVolume(mc.Volume)
-		if !need[n] {
+		if !need(n) {
 			continue
 		}
 		if byLocale[mc.Locale] == nil {

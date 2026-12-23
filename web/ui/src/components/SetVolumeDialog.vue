@@ -6,8 +6,10 @@ import { errorMessage } from '@/api/errors'
 import type { VolumeChapterRef, VolumeList, VolumeTagPlan } from '@/api/schemas'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import FormModal from '@/components/FormModal.vue'
+import JobProgress from '@/components/JobProgress.vue'
 import LoadState from '@/components/LoadState.vue'
 import UnfoldBox from '@/components/UnfoldBox.vue'
+import { type DownloadChapters, useChapterDownload } from '@/composables/chapterDownload'
 import { num } from '@/composables/format'
 import { numberRanges } from '@/composables/leftOut'
 import { useAction } from '@/composables/useAction'
@@ -17,19 +19,20 @@ const { t } = useI18n()
 
 // the volume of the ticked chapters, by hand: a number, none, or whatever a lookup or their
 // download says again. What changes shows before it's set, with the chapters that belong with
-// them by the last lookup (put in too) and those not downloaded. No file moves
+// them by the last lookup (put in too) and those not downloaded: got from here, then set. No
+// file moves
 const props = defineProps<{
   open: boolean
   manga: number
   chapters: VolumeChapterRef[]
   now?: number
-  canDownload?: boolean
+  // absent when the missing ones can't be downloaded
+  download?: DownloadChapters
 }>()
-// download: the chapters to get, once set; lookup: the volumes were never looked up
+// lookup: the volumes were never looked up
 const emit = defineEmits<{
   close: []
   saved: [list: VolumeList]
-  download: [numbers: number[]]
   lookup: []
 }>()
 const action = useAction()
@@ -41,6 +44,25 @@ const volume = ref<number | ''>('')
 const more = ref<VolumeChapterRef[]>([])
 const plan = ref<VolumeTagPlan>()
 const error = ref('')
+// the missing ones, got from here: Set waits for them; what came of those that belong with the
+// ticked ones is put in too
+let together: VolumeChapterRef[] = []
+const again = ref(0)
+const get = useChapterDownload(
+  () => props.download,
+  (came) => {
+    const has = new Set(more.value.map((c) => `${c.number}/${c.apart ?? 0}`))
+    more.value = [
+      ...more.value,
+      ...together.filter((c) => came(c) && !has.has(`${c.number}/${c.apart ?? 0}`))
+    ]
+    again.value++
+  }
+)
+function getMissing() {
+  together = plan.value!.together
+  void get.start(plan.value!.missing)
+}
 
 const choices = computed(() => [
   { value: 'volume', label: t('volumes.set.number') },
@@ -61,6 +83,7 @@ watch(
   (open) => {
     how.value = 'volume'
     more.value = []
+    get.reset()
     if (open) volume.value = props.now || ''
   },
   { immediate: true }
@@ -69,7 +92,7 @@ watch([how, volume], () => (more.value = []))
 // planned again as the form changes; an answer to an older one is nobody's
 let round = 0
 watch(
-  [() => props.open, request],
+  [() => props.open, request, again],
   async () => {
     const mine = ++round
     error.value = ''
@@ -104,15 +127,12 @@ const lines = computed(() => {
   return [...groups.values()]
 })
 
-async function save(download = false) {
-  const missing = plan.value?.missing.map((c) => c.number) ?? []
+async function save() {
   const list = await action.run(
     () => ok(client.POST('/v1/library/mangas/{id}/volumes/tag', request.value)),
     t('volumes.set.saved')
   )
-  if (!list) return
-  emit('saved', list)
-  if (download) emit('download', missing)
+  if (list) emit('saved', list)
 }
 </script>
 
@@ -127,7 +147,7 @@ async function save(download = false) {
     "
     :open="open"
     :submit-text="t('plan.verb.set')"
-    :disabled="!plan"
+    :disabled="!plan || get.busy.value"
     :busy="action.busy.value"
     data-test="set-volume"
     @close="emit('close')"
@@ -147,6 +167,13 @@ async function save(download = false) {
       />
     </UnfoldBox>
     <LoadState :error="error" />
+    <div
+      v-if="get.failed.value.length"
+      class="alert alert-danger py-1 px-2 mt-3 mb-0 small"
+      data-test="set-volume-failed"
+    >
+      <div v-for="f in get.failed.value" :key="f">{{ f }}</div>
+    </div>
     <div v-if="plan" class="mt-3 small" data-test="set-volume-plan">
       <div class="fw-semibold mb-1">{{ t('volumes.set.changes') }}</div>
       <ul v-if="lines.length" class="list-group mb-2">
@@ -157,9 +184,11 @@ async function save(download = false) {
           data-test="set-volume-change"
         >
           <span>{{ t('volumes.chapters', { chapters: numberRanges(l.n) }) }}</span>
-          <span class="text-secondary">{{ volumeName(l.from) }}</span>
+          <span class="text-secondary">{{
+            t('volumes.set.now', { volume: volumeName(l.from) })
+          }}</span>
           <i class="bi bi-arrow-right text-secondary" />
-          <span class="fw-semibold">{{ volumeName(l.to) }}</span>
+          <span class="fw-semibold">{{ t('volumes.set.then', { volume: volumeName(l.to) }) }}</span>
           <span v-if="how === 'auto'" class="badge text-bg-light border ms-auto">{{
             l.source ? providers.name(l.source) : t('volumes.set.by_download')
           }}</span>
@@ -197,22 +226,22 @@ async function save(download = false) {
           t('volumes.set.missing', { chapters: ranges(plan.missing) }, plan.missing.length)
         }}</span>
         <button
-          v-if="canDownload && !plan.together.length"
+          v-if="download && !get.busy.value"
           type="button"
-          class="opens btn btn-sm btn-outline-primary py-0 ms-auto"
+          class="btn btn-sm btn-outline-primary py-0 ms-auto"
           :disabled="action.busy.value"
           data-test="set-volume-download"
-          @click="
-            plan.changes.length
-              ? save(true)
-              : emit(
-                  'download',
-                  plan.missing.map((c) => c.number)
-                )
-          "
+          @click="getMissing"
         >
-          {{ t(plan.changes.length ? 'volumes.set.set_download' : 'volumes.set.download') }}
+          <i class="bi bi-download me-1" />{{ t('volumes.set.download') }}
         </button>
+        <span v-else-if="!download" class="text-secondary">{{ t('volumes.set.cant') }}</span>
+        <div v-if="get.busy.value" class="w-100" data-test="set-volume-downloading">
+          <div class="mb-1">
+            <span class="spinner-border spinner-border-sm me-1" />{{ t('volumes.set.downloading') }}
+          </div>
+          <JobProgress :part="get.job.value?.part" :results="get.job.value?.results" legend />
+        </div>
       </div>
       <div v-if="plan.files.length" class="alert alert-warning py-1 px-2 mb-2">
         {{ t('volumes.set.files', { volumes: numberRanges(plan.files) }, plan.files.length) }}

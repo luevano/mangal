@@ -13,7 +13,7 @@ import ProviderName from '@/components/ProviderName.vue'
 import TimeText from '@/components/TimeText.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
-import { num, size, sourceNames } from '@/composables/format'
+import { byQuality, num, size, sourceNames } from '@/composables/format'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 
@@ -34,6 +34,16 @@ const covers = useLoad(
   () => ok(client.GET('/v1/library/mangas/{id}/covers', path.value)),
   [() => props.manga]
 )
+
+// sorted by volume, the same volume's covers are side by side, the best first
+const sort = ref<'newest' | 'quality' | 'volume'>('newest')
+const sorted = computed(() => {
+  const list = [...(covers.data.value?.covers ?? [])]
+  if (sort.value === 'quality') return list.sort(byQuality)
+  if (sort.value === 'volume')
+    return list.sort((a, b) => (a.volume ?? 0) - (b.volume ?? 0) || byQuality(a, b))
+  return list
+})
 
 const precedence = ref('')
 const order = ref('')
@@ -164,6 +174,18 @@ function use(c: LibraryCover) {
           <i class="bi bi-upload me-1" />{{ t('covers.upload') }}
         </button>
       </template>
+      <select
+        v-if="(covers.data.value?.covers.length ?? 0) > 1"
+        v-model="sort"
+        class="form-select form-select-sm w-auto"
+        :aria-label="t('covers.sort.label')"
+        :title="t('covers.sort.label')"
+        data-test="cover-sort"
+      >
+        <option value="newest">{{ t('covers.sort.newest') }}</option>
+        <option value="quality">{{ t('covers.sort.quality') }}</option>
+        <option value="volume">{{ t('covers.sort.volume') }}</option>
+      </select>
       <div
         v-if="covers.data.value && st.allows('PUT /v1/library/mangas/{id}/covers/precedence')"
         class="d-flex align-items-center gap-1 ms-auto small"
@@ -237,7 +259,7 @@ function use(c: LibraryCover) {
       :empty-text="t('covers.none')"
     />
     <div class="row row-cols-3 row-cols-sm-4 row-cols-md-6 row-cols-xl-8 g-2">
-      <div v-for="c in covers.data.value?.covers ?? []" :key="c.id" class="col" data-test="cover">
+      <div v-for="c in sorted" :key="c.id" class="col" data-test="cover">
         <div class="card h-100" :class="{ 'border-primary': c.active }">
           <CoverImg :src="coverFileURL(manga, c.id)" size="card" />
           <div class="card-body p-1 small">
@@ -247,8 +269,9 @@ function use(c: LibraryCover) {
               }}</span>
             </div>
             <div class="text-secondary"><TimeText :at="c.added" /></div>
-            <div class="text-secondary">
-              {{ c.width ? `${c.width}×${c.height} · ` : '' }}{{ size(c.size) }}
+            <div data-test="cover-quality">
+              <template v-if="c.width">{{ c.width }}×{{ c.height }}&#32;</template
+              ><span class="text-secondary">{{ size(c.size) }}</span>
             </div>
             <component
               :is="canSetVolume ? 'button' : 'span'"
