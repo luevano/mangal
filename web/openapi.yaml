@@ -1684,9 +1684,16 @@ paths:
   /v1/library/trash:
     get:
       summary: What's in the trash
+      description: Each batch (what was trashed at once), the operation that did it and the folders its files were in. With batch, only that one, with every file.
       operationId: getTrash
       tags: [v1, library]
       x-mangal-scope: manage
+      parameters:
+        - name: batch
+          in: query
+          description: a batch's name
+          schema:
+            type: string
       responses:
         '200':
           description: the trash
@@ -5525,9 +5532,39 @@ components:
         size:
           type: integer
           format: int64
+    TrashFile:
+      type: object
+      required: [path, size]
+      properties:
+        path:
+          type: string
+          description: relative to its folder
+        size:
+          type: integer
+          format: int64
+    TrashFolder:
+      type: object
+      required: [path, chapters, files, size]
+      properties:
+        path:
+          type: string
+          description: relative to the batch, empty for the batch itself
+        chapters:
+          type: integer
+          description: how many of the files are chapters or versions of them
+        files:
+          type: integer
+        size:
+          type: integer
+          format: int64
+        list:
+          type: array
+          description: the files, only when one batch is asked for
+          items:
+            $ref: '#/components/schemas/TrashFile'
     TrashBatch:
       type: object
-      required: [name, path, files, size]
+      required: [name, path, files, size, folders]
       properties:
         name:
           type: string
@@ -5538,6 +5575,12 @@ components:
         size:
           type: integer
           format: int64
+        folders:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrashFolder'
+        op:
+          $ref: '#/components/schemas/Op'
     Op:
       type: object
       required: [id, kind, summary, started, steps]

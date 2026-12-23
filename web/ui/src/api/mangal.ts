@@ -1251,7 +1251,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What's in the trash */
+        /**
+         * What's in the trash
+         * @description Each batch (what was trashed at once), the operation that did it and the folders its files were in. With batch, only that one, with every file.
+         */
         get: operations["getTrash"];
         put?: never;
         post?: never;
@@ -3796,12 +3799,31 @@ export interface components {
             /** Format: int64 */
             size: number;
         };
+        TrashFile: {
+            /** @description relative to its folder */
+            path: string;
+            /** Format: int64 */
+            size: number;
+        };
+        TrashFolder: {
+            /** @description relative to the batch, empty for the batch itself */
+            path: string;
+            /** @description how many of the files are chapters or versions of them */
+            chapters: number;
+            files: number;
+            /** Format: int64 */
+            size: number;
+            /** @description the files, only when one batch is asked for */
+            list?: components["schemas"]["TrashFile"][];
+        };
         TrashBatch: {
             name: string;
             path: string;
             files: number;
             /** Format: int64 */
             size: number;
+            folders: components["schemas"]["TrashFolder"][];
+            op?: components["schemas"]["Op"];
         };
         Op: {
             /** Format: int64 */
@@ -8008,7 +8030,10 @@ export interface operations {
     };
     getTrash: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description a batch's name */
+                batch?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

@@ -209,7 +209,19 @@ func (l remoteLibrary) LinkPick(ctx context.Context, id int64, source lmmeta.IDC
 }
 
 func (l remoteLibrary) Trash(ctx context.Context) ([]library.TrashBatch, error) {
-	r, err := l.c.API.GetTrashWithResponse(ctx)
+	return l.trash(ctx, "")
+}
+
+func (l remoteLibrary) TrashFiles(ctx context.Context, batch string) (library.TrashBatch, error) {
+	list, err := l.trash(ctx, batch)
+	if err != nil || len(list) == 0 {
+		return library.TrashBatch{}, err
+	}
+	return list[0], nil
+}
+
+func (l remoteLibrary) trash(ctx context.Context, batch string) ([]library.TrashBatch, error) {
+	r, err := l.c.API.GetTrashWithResponse(ctx, &apiv1.GetTrashParams{Batch: opt(batch)})
 	if err != nil {
 		return nil, fmt.Errorf("mangal serve: %w", err)
 	}
@@ -220,6 +232,19 @@ func (l remoteLibrary) Trash(ctx context.Context) ([]library.TrashBatch, error) 
 	out := make([]library.TrashBatch, len(t.Batches))
 	for i, b := range t.Batches {
 		out[i] = library.TrashBatch{Name: b.Name, Path: b.Path, Files: b.Files, Size: b.Size}
+		for _, f := range b.Folders {
+			folder := library.TrashFolder{Path: f.Path, Chapters: f.Chapters, Files: f.Files, Size: f.Size}
+			if f.List != nil {
+				for _, file := range *f.List {
+					folder.List = append(folder.List, library.TrashFile{Path: file.Path, Size: file.Size})
+				}
+			}
+			out[i].Folders = append(out[i].Folders, folder)
+		}
+		if b.Op != nil {
+			op := fromAPIOp(*b.Op)
+			out[i].Op = &op
+		}
 	}
 	return out, nil
 }

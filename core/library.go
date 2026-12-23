@@ -467,6 +467,9 @@ func (EmptyTrashReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := c.undoer().TrashOps(root, batches); err != nil {
+		return nil, err
+	}
 	tp := EmptyTrashPlan{Batches: batches}
 	for _, b := range batches {
 		tp.Files += b.Files

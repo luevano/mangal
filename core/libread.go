@@ -44,6 +44,8 @@ type Library interface {
 	LinkPick(ctx context.Context, id int64, source lmmeta.IDCode) (storage.LinkPick, bool, error)
 	// Trash is what's in the trash, oldest first.
 	Trash(ctx context.Context) ([]library.TrashBatch, error)
+	// TrashFiles is one batch of the trash with its files.
+	TrashFiles(ctx context.Context, batch string) (library.TrashBatch, error)
 	// Duplicates are the library mangas sharing a metadata id, the one to keep suggested.
 	Duplicates(ctx context.Context) ([]library.Duplicate, error)
 	Scan(ctx context.Context, opts ScanOptions) (ScanReport, error)
@@ -241,7 +243,26 @@ func (l *localLibrary) LinkPick(_ context.Context, id int64, source lmmeta.IDCod
 }
 
 func (l *localLibrary) Trash(context.Context) ([]library.TrashBatch, error) {
-	return library.Trash(l.core.env.FS, l.core.env.Root())
+	root := l.core.env.Root()
+	batches, err := library.Trash(l.core.env.FS, root)
+	if err != nil {
+		return nil, err
+	}
+	return batches, l.core.undoer().TrashOps(root, batches)
+}
+
+func (l *localLibrary) TrashFiles(_ context.Context, name string) (library.TrashBatch, error) {
+	root := l.core.env.Root()
+	b, ok, err := library.TrashFiles(l.core.env.FS, root, name)
+	if err != nil {
+		return b, err
+	}
+	if !ok {
+		return b, fmt.Errorf("trash batch %q: %w", name, ErrNotFound)
+	}
+	batches := []library.TrashBatch{b}
+	err = l.core.undoer().TrashOps(root, batches)
+	return batches[0], err
 }
 
 func (l *localLibrary) Upgrade(_ context.Context, manga int64, chapters bool) (library.UpgradePlan, error) {

@@ -148,11 +148,15 @@ export interface TrashBatch {
   Path: string
   Files: number
   Size: number
+  Folders: { Path: string; Chapters: number; Files: number; Size: number }[] | null
+  Op?: Op
 }
 export interface Op {
   ID: number
   Kind: string
   Summary: string
+  SummaryCode: string
+  SummaryArgs: Record<string, string> | null
   Started: string
   Finished: string
   Error: string

@@ -31,11 +31,15 @@ func (c *Client) Ops(ctx context.Context, limit int) ([]storage.Op, error) {
 	}
 	ops := make([]storage.Op, len(list))
 	for i, op := range list {
-		ops[i] = storage.Op{ID: op.Id, Kind: op.Kind, Summary: op.Summary, Started: op.Started, Steps: op.Steps,
-			Finished: deref(op.Finished), Undone: deref(op.Undone), Error: deref(op.Error), Snapshot: deref(op.Snapshot),
-			Interfered: deref(op.Interfered), Origin: deref(op.Origin)}
+		ops[i] = fromAPIOp(op)
 	}
 	return ops, nil
+}
+
+func fromAPIOp(op apiv1.Op) storage.Op {
+	return storage.Op{ID: op.Id, Kind: op.Kind, Summary: op.Summary, Started: op.Started, Steps: op.Steps,
+		Finished: deref(op.Finished), Undone: deref(op.Undone), Error: deref(op.Error), Snapshot: deref(op.Snapshot),
+		Interfered: deref(op.Interfered), Origin: deref(op.Origin)}
 }
 
 // History is the token's user's read chapters on the server (of the provider, of its

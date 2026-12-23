@@ -464,26 +464,48 @@ func (a *API) GetLibraryMangaUpgrade(ctx context.Context, request apiv1.GetLibra
 }
 
 // GetTrash implements apiv1.StrictServerInterface.
-func (a *API) GetTrash(ctx context.Context, _ apiv1.GetTrashRequestObject) (apiv1.GetTrashResponseObject, error) {
+func (a *API) GetTrash(ctx context.Context, request apiv1.GetTrashRequestObject) (apiv1.GetTrashResponseObject, error) {
 	c, err := a.services(ctx)
 	if err != nil {
 		return nil, err
 	}
-	batches, err := c.Library.Trash(ctx)
+	var batches []library.TrashBatch
+	if name := deref(request.Params.Batch); name != "" {
+		b, ferr := c.Library.TrashFiles(ctx, name)
+		batches, err = []library.TrashBatch{b}, ferr
+	} else {
+		batches, err = c.Library.Trash(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}
 	out := apiv1.GetTrash200JSONResponse{Batches: []apiv1.TrashBatch{}}
 	for _, b := range batches {
-		out.Batches = append(out.Batches, toAPITrash(b))
+		out.Batches = append(out.Batches, toAPITrash(b, c))
 		out.Files += b.Files
 		out.Size += b.Size
 	}
 	return out, nil
 }
 
-func toAPITrash(b library.TrashBatch) apiv1.TrashBatch {
-	return apiv1.TrashBatch{Name: b.Name, Path: b.Path, Files: b.Files, Size: b.Size}
+func toAPITrash(b library.TrashBatch, c *core.Core) apiv1.TrashBatch {
+	out := apiv1.TrashBatch{Name: b.Name, Path: b.Path, Files: b.Files, Size: b.Size, Folders: []apiv1.TrashFolder{}}
+	for _, f := range b.Folders {
+		folder := apiv1.TrashFolder{Path: filepath.ToSlash(f.Path), Chapters: f.Chapters, Files: f.Files, Size: f.Size}
+		if f.List != nil {
+			list := make([]apiv1.TrashFile, len(f.List))
+			for i, file := range f.List {
+				list[i] = apiv1.TrashFile{Path: filepath.ToSlash(file.Path), Size: file.Size}
+			}
+			folder.List = &list
+		}
+		out.Folders = append(out.Folders, folder)
+	}
+	if b.Op != nil {
+		op := toAPIOp(*b.Op, c)
+		out.Op = &op
+	}
+	return out
 }
 
 // toAPIOp is the op for the API, its summary's references from c (nil: none).

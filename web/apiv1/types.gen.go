@@ -3197,10 +3197,33 @@ type Trash struct {
 
 // TrashBatch defines model for TrashBatch.
 type TrashBatch struct {
-	Files int    `json:"files"`
-	Name  string `json:"name"`
-	Path  string `json:"path"`
-	Size  int64  `json:"size"`
+	Files   int           `json:"files"`
+	Folders []TrashFolder `json:"folders"`
+	Name    string        `json:"name"`
+	Op      *Op           `json:"op,omitempty"`
+	Path    string        `json:"path"`
+	Size    int64         `json:"size"`
+}
+
+// TrashFile defines model for TrashFile.
+type TrashFile struct {
+	// Path relative to its folder
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+}
+
+// TrashFolder defines model for TrashFolder.
+type TrashFolder struct {
+	// Chapters how many of the files are chapters or versions of them
+	Chapters int `json:"chapters"`
+	Files    int `json:"files"`
+
+	// List the files, only when one batch is asked for
+	List *[]TrashFile `json:"list,omitempty"`
+
+	// Path relative to the batch, empty for the batch itself
+	Path string `json:"path"`
+	Size int64  `json:"size"`
 }
 
 // UIPref defines model for UIPref.
@@ -3897,6 +3920,12 @@ type RewriteLibraryMetadataParams struct {
 type LinkLibrarySourcesParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
+// GetTrashParams defines parameters for GetTrash.
+type GetTrashParams struct {
+	// Batch a batch's name
+	Batch *string `form:"batch,omitempty" json:"batch,omitempty"`
 }
 
 // EmptyTrashParams defines parameters for EmptyTrash.

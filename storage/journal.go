@@ -284,6 +284,18 @@ func (j Journal) Ops(limit int) ([]Op, error) {
 	return queryAll(j.DB, scanOp, query)
 }
 
+// MoveInto is a file an operation moved into a folder.
+type MoveInto struct {
+	Op   int64
+	Dest string
+}
+
+// MovesInto are the operations' moves to paths starting with prefix, oldest first.
+func (j Journal) MovesInto(prefix string) ([]MoveInto, error) {
+	return queryAll(j.DB, func(rows *sql.Rows) (m MoveInto, err error) { return m, rows.Scan(&m.Op, &m.Dest) },
+		`SELECT op, dest FROM journal_steps WHERE kind = 'move' AND substr(dest, 1, length(?1)) = ?1 ORDER BY op, seq`, prefix)
+}
+
 // OpState is what can change of a journaled operation.
 type OpState struct{ Finished, Undone bool }
 

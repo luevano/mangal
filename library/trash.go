@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,6 +26,28 @@ type TrashBatch struct {
 	Path  string
 	Files int
 	Size  int64
+	// Folders are the folders its files were in, by path.
+	Folders []TrashFolder
+	// Op is the operation that trashed it, nil when none is known.
+	Op *storage.Op `json:",omitempty"`
+}
+
+// TrashFolder is a folder of a trash batch: a manga's, the hidden ones in it (.versions,
+// .covers) included.
+type TrashFolder struct {
+	// Path is relative to the batch, "" for the batch itself.
+	Path string
+	// Chapters are how many of the files are chapters (or versions of them).
+	Chapters, Files int
+	Size            int64
+	// List are its files, only when asked for one batch (TrashFiles).
+	List []TrashFile `json:",omitempty"`
+}
+
+// TrashFile is a file in the trash, Path relative to its folder.
+type TrashFile struct {
+	Path string
+	Size int64
 }
 
 // newTrashBatch names a batch after when it was made.
@@ -102,23 +126,107 @@ func Trash(fsys afero.Fs, root string) ([]TrashBatch, error) {
 		if !e.IsDir() {
 			continue
 		}
-		b := TrashBatch{Name: e.Name(), Path: filepath.Join(dir, e.Name())}
-		err := afero.Walk(fsys, b.Path, func(_ string, info os.FileInfo, err error) error {
-			if err != nil {
-				return err
-			}
-			if !info.IsDir() {
-				b.Files++
-				b.Size += info.Size()
-			}
-			return nil
-		})
+		b, err := trashBatch(fsys, filepath.Join(dir, e.Name()), false)
 		if err != nil {
 			return nil, err
 		}
 		batches = append(batches, b)
 	}
 	return batches, nil
+}
+
+// TrashFiles is the trash batch of root named name with its files (TrashFolder.List),
+// false when there's none.
+func TrashFiles(fsys afero.Fs, root, name string) (TrashBatch, bool, error) {
+	dir := filepath.Join(root, TrashDir)
+	// only a name there is: never a path out of the trash
+	entries, err := afero.ReadDir(fsys, dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return TrashBatch{}, false, err
+	}
+	for _, e := range entries {
+		if e.IsDir() && e.Name() == name {
+			b, err := trashBatch(fsys, filepath.Join(dir, name), true)
+			return b, err == nil, err
+		}
+	}
+	return TrashBatch{}, false, nil
+}
+
+func trashBatch(fsys afero.Fs, path string, list bool) (TrashBatch, error) {
+	b := TrashBatch{Name: filepath.Base(path), Path: path}
+	folders := map[string]*TrashFolder{}
+	err := afero.Walk(fsys, path, func(file string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(path, file)
+		if err != nil {
+			return err
+		}
+		dir := filepath.Dir(rel)
+		for strings.HasPrefix(filepath.Base(dir), ".") && dir != "." {
+			dir = filepath.Dir(dir)
+		}
+		inside, err := filepath.Rel(dir, rel)
+		if err != nil {
+			return err
+		}
+		if dir == "." {
+			dir = ""
+		}
+		f := folders[dir]
+		if f == nil {
+			f = &TrashFolder{Path: dir}
+			folders[dir] = f
+		}
+		if chapterExt(file) != "" {
+			f.Chapters++
+		}
+		f.Files++
+		f.Size += info.Size()
+		if list {
+			f.List = append(f.List, TrashFile{Path: inside, Size: info.Size()})
+		}
+		b.Files++
+		b.Size += info.Size()
+		return nil
+	})
+	for _, dir := range slices.Sorted(maps.Keys(folders)) {
+		b.Folders = append(b.Folders, *folders[dir])
+	}
+	return b, err
+}
+
+// TrashOps sets the batches' operations (TrashBatch.Op).
+func (u Undoer) TrashOps(root string, batches []TrashBatch) error {
+	if len(batches) == 0 {
+		return nil
+	}
+	trash := filepath.Join(root, TrashDir) + string(filepath.Separator)
+	moves, err := u.Journal.MovesInto(trash)
+	if err != nil {
+		return err
+	}
+	byBatch := map[string]int64{}
+	for _, m := range moves {
+		name, _, _ := strings.Cut(strings.TrimPrefix(m.Dest, trash), string(filepath.Separator))
+		byBatch[name] = m.Op
+	}
+	for i, b := range batches {
+		id, ok := byBatch[b.Name]
+		if !ok {
+			continue
+		}
+		op, ok, err := u.Journal.Op(id)
+		if err != nil {
+			return err
+		}
+		if ok {
+			batches[i].Op = &op
+		}
+	}
+	return nil
 }
 
 // EmptyTrash deletes everything in the trash of root.

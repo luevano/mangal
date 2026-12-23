@@ -1286,8 +1286,10 @@ type ClientInterface interface {
 
 	// GetTrash What's in the trash
 	//
+	// Each batch (what was trashed at once), the operation that did it and the folders its files were in. With batch, only that one, with every file.
+	//
 	// Corresponds with GET /v1/library/trash (the `GetTrash` operationId).
-	GetTrash(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetTrash(ctx context.Context, params *GetTrashParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EmptyTrashWithBody Empty the trash (irreversible)
 	//
@@ -4744,9 +4746,11 @@ func (c *Client) LinkLibrarySources(ctx context.Context, params *LinkLibrarySour
 
 // GetTrash What's in the trash
 //
+// Each batch (what was trashed at once), the operation that did it and the folders its files were in. With batch, only that one, with every file.
+//
 // Corresponds with GET /v1/library/trash (the `GetTrash` operationId).
-func (c *Client) GetTrash(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetTrashRequest(c.Server)
+func (c *Client) GetTrash(ctx context.Context, params *GetTrashParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTrashRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -12119,7 +12123,7 @@ func NewLinkLibrarySourcesRequestWithBody(server string, params *LinkLibrarySour
 }
 
 // NewGetTrashRequest constructs an http.Request for the GetTrash method
-func NewGetTrashRequest(server string) (*http.Request, error) {
+func NewGetTrashRequest(server string, params *GetTrashParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -12135,6 +12139,33 @@ func NewGetTrashRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Batch != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "batch", *params.Batch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -16915,10 +16946,12 @@ type ClientWithResponsesInterface interface {
 
 	// GetTrashWithResponse What's in the trash
 	//
+	// Each batch (what was trashed at once), the operation that did it and the folders its files were in. With batch, only that one, with every file.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/library/trash (the `GetTrash` operationId).
-	GetTrashWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTrashResponse, error)
+	GetTrashWithResponse(ctx context.Context, params *GetTrashParams, reqEditors ...RequestEditorFn) (*GetTrashResponse, error)
 
 	// EmptyTrashWithBodyWithResponse Empty the trash (irreversible)
 	//
@@ -28524,11 +28557,13 @@ func (c *ClientWithResponses) LinkLibrarySourcesWithResponse(ctx context.Context
 
 // GetTrashWithResponse What's in the trash
 //
+// Each batch (what was trashed at once), the operation that did it and the folders its files were in. With batch, only that one, with every file.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/library/trash (the `GetTrash` operationId).
-func (c *ClientWithResponses) GetTrashWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTrashResponse, error) {
-	rsp, err := c.GetTrash(ctx, reqEditors...)
+func (c *ClientWithResponses) GetTrashWithResponse(ctx context.Context, params *GetTrashParams, reqEditors ...RequestEditorFn) (*GetTrashResponse, error) {
+	rsp, err := c.GetTrash(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

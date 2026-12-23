@@ -283,6 +283,27 @@ func TestNeedTrash(t *testing.T) {
 	if err != nil || len(need) != 1 || need[0].Kind != "test" {
 		t.Fatalf("need %+v, %v", need, err)
 	}
+	touch(t, filepath.Join(root, TrashDir, "batch", "M", VersionsDir, "1-aa.cbz"))
+	touch(t, filepath.Join(root, TrashDir, "old", "cover.jpg"))
+	list, err := Trash(fsys, root)
+	if err == nil {
+		err = u.TrashOps(root, list)
+	}
+	if err != nil || len(list) != 2 || list[0].Op == nil || list[0].Op.ID != need[0].ID || list[1].Op != nil ||
+		len(list[0].Folders) != 1 || list[0].Folders[0].Path != "M" || list[0].Folders[0].Chapters != 2 || list[0].Folders[0].List != nil || list[1].Folders[0].Path != "" {
+		t.Errorf("trash %+v, %v", list, err)
+	}
+	b, ok, err := TrashFiles(fsys, root, "batch")
+	if err != nil || !ok || len(b.Folders[0].List) != 2 || b.Folders[0].List[0].Path != filepath.Join(VersionsDir, "1-aa.cbz") {
+		t.Errorf("batch %+v %v, %v", b, ok, err)
+	}
+	for _, name := range []string{"none", "..", "../M", ""} {
+		if _, ok, err := TrashFiles(fsys, root, name); ok || err != nil {
+			t.Errorf("batch %q: %v, %v", name, ok, err)
+		}
+	}
+	os.RemoveAll(filepath.Join(root, TrashDir, "batch", "M", VersionsDir))
+	os.RemoveAll(filepath.Join(root, TrashDir, "old"))
 	plan, _ := u.Plan(0)
 	if _, err := u.Apply(plan, false); err != nil {
 		t.Fatal(err)

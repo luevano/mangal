@@ -2951,13 +2951,22 @@
     "empty_title": "Empty the trash",
     "empty": "Empty the trash",
     "none": "The trash is empty.",
-    "summary": "{files}, {size}. Undoing an operation brings its files back; emptying the trash can't be undone.",
+    "summary": "{files}, {size}.",
     "col": {
-      "batch": "Batch",
+      "batch": "When",
+      "what": "What put it there",
+      "chapters": "Chapters",
       "files": "Files",
       "size": "Size"
     },
-    "files": "{n} file | {n} files"
+    "files": "{n} file | {n} files",
+    "loose": "not in a folder",
+    "others": "{n} other file | {n} other files",
+    "more": "+{n} more",
+    "op": "Operation {id}",
+    "op_tip": "See or undo the operation: its files come back",
+    "versions": "left over from getting versions",
+    "about": "Undoing an operation brings its files back; emptying the trash can't be undone."
   },
   "watches": {
     "issue": {
