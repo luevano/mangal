@@ -2,9 +2,12 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -69,11 +72,62 @@ func (h *localHealth) Report(ctx context.Context, opts health.Options) (health.R
 	if err != nil {
 		return health.Report{}, err
 	}
-	report, err := checker.Run(ctx, opts)
-	if err == nil {
-		h.core.notifyHealth(opts, report)
+	var saved health.Saved
+	if opts.Saved && !opts.Network {
+		if saved, err = h.core.SavedHealth(); err != nil {
+			return health.Report{}, err
+		}
+		opts.Kept = saved.Findings
 	}
-	return report, err
+	report, err := checker.Run(ctx, opts)
+	if err != nil {
+		return report, err
+	}
+	if opts.Network {
+		h.core.saveHealth(report, opts)
+	} else if !saved.Checked.IsZero() {
+		report.NetworkChecked = saved.Checked
+		for _, e := range saved.Errors {
+			if len(opts.Only) == 0 && !slices.Contains(report.Errors, e) {
+				report.Errors = append(report.Errors, e)
+			}
+		}
+	}
+	h.core.notifyHealth(opts, report)
+	return report, nil
+}
+
+// healthKey is the key of the saved findings in storage.HealthStore.
+const healthKey = "network"
+
+// SavedHealth is what the last network checks found (mangal health --network, a job's or
+// the web UI's), empty before any.
+func (c *Core) SavedHealth() (health.Saved, error) {
+	var data []byte
+	var saved health.Saved
+	found, err := c.env.Storage.HealthStore().Get(healthKey, &data)
+	if err != nil || !found {
+		return saved, err
+	}
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return health.Saved{}, fmt.Errorf("saved network checks: %w", err)
+	}
+	return saved, nil
+}
+
+// saveHealth saves what the network run found, an error is only logged: the run is done.
+func (c *Core) saveHealth(report health.Report, opts health.Options) {
+	saved, err := c.SavedHealth()
+	if err != nil {
+		log.Warn("%s", err)
+	}
+	data, err := json.Marshal(saved.With(report, opts, c.env.Now()))
+	if err == nil {
+		err = c.env.Storage.HealthStore().Set(healthKey, data)
+	}
+	if err != nil {
+		log.Warn("save the network checks: %s", err)
+	}
 }
 
 func (h *localHealth) Finding(ctx context.Context, key string, network bool) (health.Finding, error) {

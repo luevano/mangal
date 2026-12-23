@@ -4967,6 +4967,11 @@ export interface components {
             network: boolean;
             errors?: string[];
             dismissed?: number;
+            /**
+             * Format: date-time
+             * @description when the network checks last ran (all of them), their findings that still hold are in the report
+             */
+            network_checked?: string;
         };
         HealthStatus: {
             /** Format: date-time */
@@ -8581,6 +8586,8 @@ export interface operations {
                 all?: boolean;
                 /** @description with the network checks, as a job (202) */
                 network?: boolean;
+                /** @description without what the last network checks found (the report has it while it still holds) */
+                offline?: boolean;
             };
             header?: never;
             path?: never;

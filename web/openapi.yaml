@@ -2229,6 +2229,11 @@ paths:
           description: with the network checks, as a job (202)
           schema:
             type: boolean
+        - name: offline
+          in: query
+          description: without what the last network checks found (the report has it while it still holds)
+          schema:
+            type: boolean
       responses:
         '200':
           description: the report
@@ -7703,6 +7708,10 @@ components:
             type: string
         dismissed:
           type: integer
+        network_checked:
+          type: string
+          format: date-time
+          description: when the network checks last ran (all of them), their findings that still hold are in the report
     HealthStatus:
       type: object
       required: [taken, version, disks, databases, logs, covers, versions, trash, backups, snapshots, storage, days, library, watches, providers]

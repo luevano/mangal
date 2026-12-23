@@ -68,6 +68,7 @@ onMounted(async () => {
   jobs.listen()
   watches.listen()
   useChanges().listen()
+  st.listen()
   notifications.listen()
   st.onLoginChange(startSession)
   await router.isReady()

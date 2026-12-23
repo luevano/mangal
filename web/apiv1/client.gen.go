@@ -7486,6 +7486,18 @@ func NewGetHealthRequest(server string, params *GetHealthParams) (*http.Request,
 
 		}
 
+		if params.Offline != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offline", *params.Offline, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}

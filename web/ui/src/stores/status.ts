@@ -4,6 +4,7 @@ import client, { ok } from '@/api/client'
 import { ApiError, errorMessage } from '@/api/errors'
 import type { Me, Status } from '@/api/schemas'
 import opScopes from '@/api/scopes.json'
+import { useEvents } from './events'
 import { timeZone } from '@/composables/format'
 
 export type Scope =
@@ -73,6 +74,25 @@ export const useStatus = defineStore('status', () => {
       loading.value = false
     }
     return status.value
+  }
+
+  // the health badge follows what changes: the server counts again after the first refresh
+  // and tells when the count is another
+  let soon: ReturnType<typeof setTimeout> | undefined
+  function refreshSoon() {
+    clearTimeout(soon)
+    soon = setTimeout(refresh, 500)
+  }
+  let listening = false
+  function listen() {
+    if (listening) return
+    listening = true
+    const events = useEvents()
+    events.on('library', refreshSoon)
+    events.on('watches', refreshSoon)
+    events.on('health', (e) => {
+      if (e.kind === 'summary') refreshSoon()
+    })
   }
 
   // loadMe asks who the browser is; undefined when nobody is logged in.
@@ -152,6 +172,7 @@ export const useStatus = defineStore('status', () => {
     canAdmin,
     allows,
     refresh,
+    listen,
     loadMe,
     changed,
     login,

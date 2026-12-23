@@ -358,11 +358,17 @@ type Report struct {
 	// Dismissed is how many findings (and summary items) were dismissed: hidden and not
 	// counted, shown (Finding.Dismissed) with Options.All.
 	Dismissed int `json:"dismissed,omitempty"`
+	// NetworkChecked is when the network checks last ran, for a report with the findings
+	// saved from them (Options.Saved).
+	NetworkChecked time.Time `json:"network_checked,omitzero"`
 	// links are the library mangas' linked ids when the library loaded: KeepNetwork
 	// keeps M2 and M5 while they still hold; sources their current sources
 	// (provider/manga id, L11's Part)
 	links   map[int64]library.Links
 	sources map[int64]string
+	// network are the findings that come from the network checks, before the dismissed ones
+	// are left out (Saved)
+	network []Finding
 }
 
 // Options of a run.
@@ -375,9 +381,10 @@ type Options struct {
 	// All also has the dismissed findings.
 	All bool
 	// Kept are findings of an earlier network run added to an offline one while they still
-	// hold (L11's: the manga's current source is still the one looked up), as mangal serve
-	// does with its scheduled source check.
+	// hold (KeepNetwork).
 	Kept []Finding
+	// Saved makes core give an offline run what the last network checks found (Kept).
+	Saved bool
 	// Sources picks the current sources (provider id, manga id) L11 looks up, every one
 	// when nil; Looked is told each one looked up (found, gone or failed), may be nil.
 	Sources func(provider, mangaID string) bool `json:"-"`
@@ -656,15 +663,24 @@ func (c Checker) Run(ctx context.Context, opts Options) (Report, error) {
 		}
 	}
 	report.Errors = append(report.Errors, s.errors[loadErrors:]...)
-	if !opts.Network && report.sources != nil && (len(opts.Only) == 0 || slices.ContainsFunc(opts.Only, func(name string) bool {
-		return strings.EqualFold(name, "L11") || strings.EqualFold(name, string(Library))
-	})) {
-		for _, f := range opts.Kept {
-			if f.Check == "L11" && f.Subject.Kind == "manga" && report.sources[f.Subject.ID] == f.Part {
-				f.Dismissed = false
-				report.Findings = append(report.Findings, f)
+	if opts.Network {
+		for _, f := range report.Findings {
+			if f.Network || IsNetwork(f.Check) {
+				report.network = append(report.network, f)
 			}
 		}
+	} else if len(opts.Kept) != 0 {
+		asked, err := selected(opts.Only, true)
+		if err != nil {
+			return report, err
+		}
+		kept := slices.DeleteFunc(slices.Clone(opts.Kept), func(f Finding) bool {
+			return !slices.ContainsFunc(asked, func(ch check) bool { return ch.id == f.Check })
+		})
+		for i := range kept {
+			kept[i].Dismissed = false
+		}
+		report.keepNetwork(kept)
 	}
 	if err := c.dismiss(&report, opts.All); err != nil {
 		report.Errors = append(report.Errors, "dismissed findings: "+err.Error())
@@ -746,13 +762,23 @@ func (r *Report) recount() {
 
 // KeepNetwork is the offline report next with the findings of the network run last (the
 // caller knows it was one) that still hold: W12 while its manga is still unwatched (a W10 item), G2 while its manga
-// still has the gaps G1 found, A2, M1's AniList matches while the manga still has
+// still has the gaps G1 found, W15 while its manga is still unwatched, A2, M1's AniList matches while the manga still has
 // no AniList link, M2's backup ids the mangas still have no id of, M5 while the
-// manga still has the id, and L11 while the manga's current source is the one looked up.
+// manga still has the id, L11 while the manga's current source is the one looked up, and
+// L14's mangas that still have no source.
 func KeepNetwork(last, next Report) Report {
 	if next.Network {
 		return next
 	}
+	next.keepNetwork(last.Findings)
+	next.Network = true
+	sortFindings(next.Findings)
+	next.recount()
+	return next
+}
+
+// keepNetwork adds the findings of an earlier network run that still hold (KeepNetwork).
+func (next *Report) keepNetwork(last []Finding) {
 	network := map[string]bool{}
 	for _, c := range checks {
 		network[c.id] = c.network
@@ -768,12 +794,12 @@ func KeepNetwork(last, next Report) Report {
 		}
 		return 0, false
 	}
-	for _, f := range last.Findings {
+	for _, f := range last {
 		if !f.Network && !network[f.Check] {
 			continue
 		}
 		switch f.Check {
-		case "W12":
+		case "W12", "W15":
 			if _, ok := has("W10", f.Subject, true); !ok {
 				continue
 			}
@@ -795,9 +821,16 @@ func KeepNetwork(last, next Report) Report {
 			}
 			f = kept
 		case "L11":
-			if f.Subject.Kind != "manga" || next.sources == nil || next.sources[f.Subject.ID] != f.Part {
+			// a provider that can't look one up by id is about no manga
+			if f.Subject.Kind == "manga" && next.sources[f.Subject.ID] != f.Part {
 				continue
 			}
+		case "L14":
+			kept, still := keepSourceFinds(f, next.sources)
+			if !still {
+				continue
+			}
+			f = kept
 		case "M5":
 			code, id, _ := strings.Cut(f.Part, "/")
 			if next.links == nil || next.links[f.Subject.ID][metadata.IDCode(code)] != id {
@@ -806,14 +839,12 @@ func KeepNetwork(last, next Report) Report {
 		default:
 			continue
 		}
-		if _, ok := has(f.Check, f.Subject, false); !ok {
+		if !slices.ContainsFunc(next.Findings, func(n Finding) bool {
+			return n.Check == f.Check && n.Subject == f.Subject && n.Part == f.Part
+		}) {
 			next.Findings = append(next.Findings, f)
 		}
 	}
-	next.Network = true
-	sortFindings(next.Findings)
-	next.recount()
-	return next
 }
 
 // dismiss sets the findings' keys and leaves out the dismissed ones (marks them with all);

@@ -1,6 +1,8 @@
 package core
 
 import (
+	"time"
+
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/i18n"
@@ -17,6 +19,8 @@ type HealthReport struct {
 	Network   bool            `json:"network"`
 	Errors    []string        `json:"errors,omitempty"`
 	Dismissed int             `json:"dismissed,omitempty"`
+	// NetworkChecked is when the network checks last ran (health.Report.NetworkChecked).
+	NetworkChecked time.Time `json:"network_checked,omitzero"`
 }
 
 // HealthCounts are a HealthReport's findings by severity and category.
@@ -91,7 +95,7 @@ type HealthAction struct {
 
 // HealthReportOf is the report on the API.
 func HealthReportOf(r health.Report) HealthReport {
-	out := HealthReport{Findings: HealthFindingsOf(r.Findings), Network: r.Network, Errors: r.Errors, Dismissed: r.Dismissed,
+	out := HealthReport{Findings: HealthFindingsOf(r.Findings), Network: r.Network, Errors: r.Errors, Dismissed: r.Dismissed, NetworkChecked: r.NetworkChecked,
 		Counts: HealthCounts{Info: r.Counts.Info, Warning: r.Counts.Warning, Error: r.Counts.Error}}
 	if r.Counts.ByCategory != nil {
 		out.Counts.ByCategory = make(map[string]int, len(r.Counts.ByCategory))
@@ -125,7 +129,7 @@ func healthActionOf(a health.Action) HealthAction {
 
 // Health is the report as the health checks have it.
 func (r HealthReport) Health() health.Report {
-	out := health.Report{Findings: HealthFindings(r.Findings), Network: r.Network, Errors: r.Errors, Dismissed: r.Dismissed,
+	out := health.Report{Findings: HealthFindings(r.Findings), Network: r.Network, Errors: r.Errors, Dismissed: r.Dismissed, NetworkChecked: r.NetworkChecked,
 		Counts: health.Counts{Info: r.Counts.Info, Warning: r.Counts.Warning, Error: r.Counts.Error}}
 	if r.Counts.ByCategory != nil {
 		out.Counts.ByCategory = make(map[health.Category]int, len(r.Counts.ByCategory))

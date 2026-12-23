@@ -108,29 +108,6 @@ func (j *healthJobs) findings() []health.Finding {
 	return out
 }
 
-// sourceFindings are the L11 findings of the newest job that ran L11 (the scheduled
-// source check, or a network one with it).
-func (j *healthJobs) sourceFindings() []health.Finding {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	for _, job := range slices.Backward(j.list) {
-		ran := len(job.only) == 0 || slices.ContainsFunc(job.only, func(name string) bool {
-			return strings.EqualFold(name, "L11") || strings.EqualFold(name, string(health.Library))
-		})
-		if job.Report == nil || !ran {
-			continue
-		}
-		var out []health.Finding
-		for _, f := range job.Report.Findings {
-			if f.Check == "L11" {
-				out = append(out, f)
-			}
-		}
-		return out
-	}
-	return nil
-}
-
 // start adds a running job of the checks only, false with the running one when there's
 // one.
 func (j *healthJobs) start(only []string) (HealthJob, bool) {
@@ -183,8 +160,8 @@ func (r healthJobResponse) VisitGetHealthResponse(w http.ResponseWriter) error {
 	return json.NewEncoder(w).Encode(inUTC(r.job))
 }
 
-// GetHealth implements apiv1.StrictServerInterface: the offline report (with the L11
-// findings of the last source check that still hold); with network=1 it starts a job (or
+// GetHealth implements apiv1.StrictServerInterface: the offline report (with what
+// the last network checks found and still holds, unless offline); with network=1 it starts a job (or
 // answers the running one) with 202.
 func (a *API) GetHealth(ctx context.Context, request apiv1.GetHealthRequestObject) (apiv1.GetHealthResponseObject, error) {
 	p := request.Params
@@ -194,7 +171,7 @@ func (a *API) GetHealth(ctx context.Context, request apiv1.GetHealthRequestObjec
 		return nil, err
 	}
 	if !opts.Network {
-		opts.Kept = a.healthJobs.sourceFindings()
+		opts.Saved = !deref(p.Offline)
 		report, err := c.Health.Report(ctx, opts)
 		if err != nil {
 			return nil, badRequest("%w", err)
@@ -312,6 +289,7 @@ func (a *API) runHealth(id int64, h core.Health, opts health.Options, scheduled 
 		publish(watch.LiveHealthDone, "health: "+err.Error())
 		return
 	}
+	a.summary.stale()
 	for _, e := range report.Errors {
 		log.Warn("health check %d: %s", id, e)
 	}
@@ -339,8 +317,21 @@ func (r healthJobResponse) VisitGetHealthJobResponse(w http.ResponseWriter) erro
 	return json.NewEncoder(w).Encode(inUTC(r.job))
 }
 
+// savedFindings are the findings of the last network checks that still hold.
+func (a *API) savedFindings(ctx context.Context) ([]health.Finding, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	report, err := c.Health.Report(ctx, health.Options{Saved: true, All: true})
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(report.Findings, func(f health.Finding) bool { return !f.Network && !health.IsNetwork(f.Check) }), nil
+}
+
 // finding is the finding with the key there now: an offline run of its check, else the
-// last network job's report.
+// last network checks' (a job's report, the saved ones).
 func (a *API) finding(ctx context.Context, key string) (health.Finding, error) {
 	check, subject, err := health.SplitKey(key)
 	if err != nil {
@@ -361,7 +352,11 @@ func (a *API) finding(ctx context.Context, key string) (health.Finding, error) {
 		f, ok = report.Find(key)
 	}
 	if !ok || f.Fix.Action == nil {
-		if nf, ok2 := (health.Report{Findings: a.healthJobs.findings()}).Find(key); ok2 {
+		saved, err := a.savedFindings(ctx)
+		if err != nil {
+			return f, err
+		}
+		if nf, ok2 := (health.Report{Findings: append(a.healthJobs.findings(), saved...)}).Find(key); ok2 {
 			f, ok = nf, true
 		}
 	}
@@ -402,15 +397,21 @@ func (a *API) DismissHealthFindings(ctx context.Context, request apiv1.DismissHe
 		if err := c.Health.Undismiss(ctx, key); err != nil {
 			return nil, err
 		}
+		a.summary.stale()
 		resp.Undismissed = append(resp.Undismissed, key)
 	}
 	dismiss := deref(body.Dismiss)
 	if len(dismiss) == 0 {
 		return resp, nil
 	}
-	// the source check's findings are in the offline report: dismissed as they are
-	req := core.DismissReq{Keys: dismiss, Network: deref(body.Network), Known: a.healthJobs.sourceFindings(), Fallback: a.healthJobs.findings()}
+	saved, err := a.savedFindings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// the network checks' findings are in the offline report: dismissed as they are
+	req := core.DismissReq{Keys: dismiss, Network: deref(body.Network), Known: saved, Fallback: a.healthJobs.findings()}
 	dismissed, err := c.Health.Dismiss(ctx, req)
+	a.summary.stale()
 	for _, f := range dismissed {
 		log.Info("health finding %s dismissed through the API: %s", f.Key, f.Message)
 		resp.Dismissed = append(resp.Dismissed, f.Key)

@@ -54,10 +54,11 @@ func (a *API) kindRan(kind jobs.Kind, run core.JobRun) {
 }
 
 // keepHealth keeps a job kind's health run (a source check, a network health check) as a
-// finished health job: GET /api/v1/health/jobs/{id} has it, and a source check's L11
-// findings join the offline report.
+// finished health job: GET /api/v1/health/jobs/{id} has it, core
+// saved its findings for the offline report.
 func (a *API) keepHealth(opts health.Options, started time.Time, report health.Report, err error) int64 {
 	job := a.healthJobs.add(opts.Only, started, report, err)
+	a.summary.stale()
 	what := "with the network checks"
 	if len(opts.Only) != 0 {
 		what = strings.Join(opts.Only, ", ")

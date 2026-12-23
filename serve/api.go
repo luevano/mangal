@@ -255,28 +255,54 @@ func (a *API) GetStatus(ctx context.Context, _ apiv1.GetStatusRequestObject) (ap
 }
 
 // healthSummary is the library's health in short for the status (anyone with read sees
-// it), from the local checks run in the background at most every healthSummaryEvery.
+// it), from the local checks run in the background when it's asked for: every
+// healthSummaryEvery, or healthSummaryPause after the last once something changed (stale).
 type healthSummary struct {
 	mu      sync.Mutex
 	last    *apiv1.HealthSummary
 	running bool
+	changed bool
 }
 
-const healthSummaryEvery = 5 * time.Minute
+const (
+	healthSummaryEvery = 5 * time.Minute
+	healthSummaryPause = 5 * time.Second
+)
 
-// get is the last summary (nil before the first), starting a new one when it's old.
+// stale makes the next get start a new summary: the library, a watch or a dismissal changed.
+func (h *healthSummary) stale() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.changed = true
+}
+
+// get is the last summary (nil before the first), starting a new one when it's old. A
+// health event tells when the new one is another.
 func (h *healthSummary) get(a *API) *apiv1.HealthSummary {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if !h.running && (h.last == nil || time.Since(h.last.Checked) > healthSummaryEvery) {
+	if !h.running && (h.last == nil || h.changed || time.Since(h.last.Checked) > healthSummaryEvery) {
 		h.running = true
+		var pause time.Duration
+		if h.last != nil {
+			pause = healthSummaryPause - time.Since(h.last.Checked)
+		}
 		go func() {
+			time.Sleep(pause)
+			h.mu.Lock()
+			h.changed = false
+			h.mu.Unlock()
 			sum := a.runSummary()
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			h.running = false
-			if sum != nil {
-				h.last = sum
+			if sum == nil {
+				return
+			}
+			was := h.last
+			h.last = sum
+			if a.Events != nil && (was == nil || was.Errors != sum.Errors || was.Warnings != sum.Warnings) {
+				a.Events.Publish(TopicHealth, "summary", "", nil)
 			}
 		}()
 	}
@@ -292,7 +318,7 @@ func (a *API) runSummary() *apiv1.HealthSummary {
 	if err != nil {
 		return nil
 	}
-	report, err := c.Health.Report(ctx, health.Options{Kept: a.healthJobs.sourceFindings()})
+	report, err := c.Health.Report(ctx, health.Options{Saved: true})
 	if err != nil {
 		log.Warn("health summary: %s", err)
 		return nil

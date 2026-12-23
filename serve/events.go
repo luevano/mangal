@@ -49,6 +49,9 @@ var dbTopics = map[string]string{
 // dbChanged applies what changed in the data database (core.DBWatcher): the logins, and
 // a "changed" event for the rest.
 func (a *API) dbChanged(topics []string) {
+	if slices.ContainsFunc(topics, func(t string) bool { return t != storage.RevHistory && t != storage.RevNotifications }) {
+		a.summary.stale()
+	}
 	published := map[string]bool{}
 	for _, t := range topics {
 		if t == storage.RevAuth {

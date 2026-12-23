@@ -167,6 +167,21 @@ func TestHealthNetworkJob(t *testing.T) {
 	if kinds[0] != watch.LiveHealthStart || !slices.Contains(kinds, watch.LiveHealthStatus) || kinds[len(kinds)-1] != watch.LiveHealthDone {
 		t.Errorf("kinds %v", kinds)
 	}
+	// after a restart the offline report still has what it found, and since when
+	s.api.healthJobs.list = nil
+	var saved, offline health.Report
+	s.call(t, "GET", "/api/v1/health", "", &saved)
+	if _, ok := saved.Find("G2/manga/1"); !ok || saved.NetworkChecked.IsZero() {
+		t.Errorf("not kept: %+v", saved)
+	}
+	s.call(t, "GET", "/api/v1/health?offline=true", "", &offline)
+	if _, ok := offline.Find("G2/manga/1"); ok || !offline.NetworkChecked.IsZero() {
+		t.Errorf("offline: %+v", offline)
+	}
+	var dismissed core.DismissReq
+	if code := s.call(t, "POST", "/api/v1/health/dismiss", `{"dismiss":["G2/manga/1"]}`, &dismissed); code != http.StatusOK {
+		t.Errorf("dismiss a saved finding: %d", code)
+	}
 	if code := s.call(t, "GET", "/api/health/jobs/9", "", nil); code != http.StatusNotFound {
 		t.Errorf("unknown job: %d", code)
 	}
@@ -334,5 +349,34 @@ func TestStatusWithoutAdmin(t *testing.T) {
 	}
 	if s.Days[0].Logs != 5 || len(s.Disks[0].Uses) != 2 {
 		t.Error("the status given changed")
+	}
+}
+
+// The status' health count follows a change (here a dismissal), without waiting for the
+// next one on its own.
+func TestHealthSummaryFollowsChanges(t *testing.T) {
+	s, _, _ := newHealthServer(t)
+	inner := s.api.Health
+	s.api.Health = func(m watch.Manager) (health.Checker, error) {
+		c, err := inner(m)
+		c.Ignores = storage.HealthIgnores{DB: s.src.library.DB}.List
+		return c, err
+	}
+	warnings := func(was int) int {
+		t.Helper()
+		for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+			if sum := s.api.summary.get(s.api); sum != nil && sum.Warnings != was {
+				return sum.Warnings
+			}
+		}
+		t.Fatalf("still %d warnings", was)
+		return 0
+	}
+	before := warnings(-1)
+	if code := s.call(t, "POST", "/api/v1/health/dismiss", `{"dismiss":["G1/manga/1"]}`, nil); code != http.StatusOK {
+		t.Fatalf("dismiss %d", code)
+	}
+	if after := warnings(before); after != before-1 {
+		t.Errorf("%d warnings, had %d", after, before)
 	}
 }

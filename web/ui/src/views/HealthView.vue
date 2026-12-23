@@ -8,6 +8,7 @@ import { scanLibrary } from '@/composables/scan'
 import { computed, ref } from 'vue'
 import client, { ok, fetchJSON } from '@/api/client'
 import { change } from '@/api/changes'
+import TimeText from '@/components/TimeText.vue'
 import type {
   HealthFinding,
   HealthJob,
@@ -28,23 +29,34 @@ import { sourceNames } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
+import { useStatus } from '@/stores/status'
 
 const i18n = useI18n()
 
 crumbs(() => [{ title: i18n.t('health.page.title') }])
 const changes = useChanges()
 const plan = usePlan()
+const st = useStatus()
 const action = useAction()
 const all = ref(false)
-const network = ref<HealthReport>()
+// without what the last network checks found
+const offlineOnly = ref(false)
 const job = ref<HealthJob>()
 
-const offline = useLoad(
+const loaded = useLoad(
   () =>
     ok(
-      client.GET('/v1/health', { params: { query: { all: all.value || undefined } } })
+      client.GET('/v1/health', {
+        params: { query: { all: all.value || undefined, offline: offlineOnly.value || undefined } }
+      })
     ) as Promise<HealthReport>,
-  [all, () => changes.version]
+  // a watch changing is no library change: the header's count follows it
+  [
+    all,
+    offlineOnly,
+    () => changes.version,
+    () => `${st.status?.health?.errors} ${st.status?.health?.warnings}`
+  ]
 )
 
 const status = useLoad(
@@ -52,7 +64,7 @@ const status = useLoad(
   [() => changes.version]
 )
 
-const report = computed(() => network.value ?? offline.data.value)
+const report = loaded.data
 // the text filter (subject, message, check, key: a notification's finding) and the funnel's (severity, check) in the query
 const q = useQueryRef('q')
 const shown = computed(() => {
@@ -154,18 +166,13 @@ function picked(r: MetadataResult) {
 }
 
 function dismiss(f: HealthFinding, undo = false) {
-  const body = undo
-    ? { undismiss: [f.key], network: !!network.value }
-    : { dismiss: [f.key], network: !!network.value }
+  const body = undo ? { undismiss: [f.key] } : { dismiss: [f.key] }
   action
     .run(
       () => ok(client.POST('/v1/health/dismiss', { body })),
       i18n.t(undo ? 'health.page.brought_back' : 'health.page.dismissed')
     )
-    .then(() => {
-      offline.load()
-      if (network.value) runNetwork()
-    })
+    .then(() => Promise.all([loaded.load(), st.refresh()]))
 }
 
 async function poll(id: number) {
@@ -173,7 +180,9 @@ async function poll(id: number) {
     const j = await ok(client.GET('/v1/health/jobs/{id}', { params: { path: { id } } }))
     job.value = j
     if (!j.running) {
-      if (j.report) network.value = j.report
+      if (j.error) throw new Error(j.error)
+      offlineOnly.value = false
+      await Promise.all([loaded.load(), st.refresh()])
       return
     }
     await new Promise((r) => setTimeout(r, 1500))
@@ -182,11 +191,8 @@ async function poll(id: number) {
 
 function runNetwork() {
   action.run(async () => {
-    const { status, data } = await fetchJSON<HealthJob | HealthReport>(
-      `/api/v1/health?network=true${all.value ? '&all=true' : ''}`
-    )
-    if (status === 202) await poll((data as HealthJob).id)
-    else network.value = data as HealthReport
+    const { data } = await fetchJSON<HealthJob>('/api/v1/health?network=true')
+    await poll(data.id)
   })
 }
 </script>
@@ -229,12 +235,6 @@ function runNetwork() {
             :title="i18n.t('health.page.dismissed_n', { n: report.dismissed })"
             ><i class="bi bi-eye-slash me-1" />{{ report.dismissed }}</span
           >
-          <span
-            v-if="report.network"
-            class="badge text-bg-primary"
-            :title="i18n.t('health.page.with_network')"
-            ><i class="bi bi-globe"
-          /></span>
         </div>
         <div class="d-flex flex-wrap gap-2 align-items-center ms-auto">
           <div class="form-check form-switch mb-0">
@@ -243,6 +243,25 @@ function runNetwork() {
               i18n.t('health.page.dismissed_too')
             }}</label>
           </div>
+          <div class="form-check form-switch mb-0">
+            <input id="hoffline" v-model="offlineOnly" class="form-check-input" type="checkbox" />
+            <label class="form-check-label small" for="hoffline">{{
+              i18n.t('health.page.offline_only')
+            }}</label>
+          </div>
+          <span
+            v-if="report && !offlineOnly"
+            class="small text-secondary"
+            data-test="network-checked"
+            :title="i18n.t('health.page.network_checked_tip')"
+          >
+            <i class="bi bi-globe me-1" />
+            <template v-if="report.network_checked"
+              >{{ i18n.t('health.page.network_checked') }}
+              <TimeText :at="report.network_checked" mode="ago"
+            /></template>
+            <template v-else>{{ i18n.t('health.page.network_never') }}</template>
+          </span>
           <button
             class="btn btn-sm btn-outline-primary"
             :disabled="action.busy.value"
@@ -252,17 +271,10 @@ function runNetwork() {
               i18n.t('health.page.network_checks')
             }}
           </button>
-          <button
-            v-if="network"
-            class="btn btn-sm btn-outline-secondary"
-            @click="network = undefined"
-          >
-            {{ i18n.t('health.page.offline_only') }}
-          </button>
         </div>
       </div>
       <p v-if="job?.running" class="small text-secondary">{{ job.status }}</p>
-      <LoadState :loading="offline.loading.value && !report" :error="offline.error.value" />
+      <LoadState :loading="loaded.loading.value && !report" :error="loaded.error.value" />
       <template v-if="report">
         <div v-for="e in report.errors ?? []" :key="e" class="alert alert-warning py-1 small">
           {{ e }}
@@ -284,7 +296,7 @@ function runNetwork() {
         :status="status.data.value"
         :loading="status.loading.value"
         :error="status.error.value"
-        :report="offline.data.value"
+        :report="report"
       />
     </aside>
   </div>

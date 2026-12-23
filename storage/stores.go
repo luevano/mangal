@@ -21,6 +21,8 @@ const (
 
 	// OwnerAccounts is the cached provider accounts in TableOther, by provider id.
 	OwnerAccounts = "accounts"
+	// OwnerHealth is what the last network health checks found, in TableOther.
+	OwnerHealth = "health"
 )
 
 // metadataTTL is how long metadata searches and mangas are cached.
@@ -88,6 +90,11 @@ func (s Storage) AuthStore(owner string, keyring bool) KV {
 // AccountsStore is the cached provider accounts, by provider id.
 func (s Storage) AccountsStore(ttl time.Duration) KV {
 	return KV{DB: s.Cache, Table: TableOther, Owner: OwnerAccounts, TTL: ttl}
+}
+
+// HealthStore is what the last network health checks found, it doesn't expire.
+func (s Storage) HealthStore() KV {
+	return KV{DB: s.Cache, Table: TableOther, Owner: OwnerHealth}
 }
 
 // Library is the library in the data database.

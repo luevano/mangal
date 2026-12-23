@@ -3566,6 +3566,9 @@ type GetHealthParams struct {
 
 	// Network with the network checks, as a job (202)
 	Network *bool `form:"network,omitempty" json:"network,omitempty"`
+
+	// Offline without what the last network checks found (the report has it while it still holds)
+	Offline *bool `form:"offline,omitempty" json:"offline,omitempty"`
 }
 
 // FixHealthFindingParams defines parameters for FixHealthFinding.
