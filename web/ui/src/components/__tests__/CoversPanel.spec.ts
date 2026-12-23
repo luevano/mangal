@@ -35,6 +35,8 @@ async function setup(scopes: string[]) {
   vi.stubGlobal('fetch', async (input: Request) => {
     calls.push(`${input.method} ${new URL(input.url).pathname}`)
     if (input.method === 'PUT') sent.push(await input.clone().json())
+    if (input.url.includes('/volumes'))
+      return Response.json({ manga: 7, volumes: [{ number: 1, title: 'One', cover: 4 }] })
     if (input.url.includes('/covers')) return Response.json(list)
     return Response.json([])
   })
@@ -105,5 +107,21 @@ describe('CoversPanel', () => {
     await w.find('[data-test=cover-volume-dialog] form').trigger('submit')
     await flushPromises()
     expect(sent).toEqual([{ covers: [2, 1], locale: 'ja', kind: '' }])
+  })
+
+  it("keeps the volumes' covers apart, and picks a volume's main one there", async () => {
+    const cover = (id: number, volume?: number) => ({ ...list.covers[0]!, id, volume }) as never
+    list.covers.push(cover(3, 1), cover(4, 1), cover(5, 2))
+    const { w, sent } = await setup(['read', 'manage'])
+    list.covers.splice(2)
+    expect(w.findAll('[data-test=cover]')).toHaveLength(2)
+    await w.setProps({ volume: 1 })
+    await w.findAll('[data-test=covers-part] button')[1]!.trigger('click')
+    await flushPromises()
+    expect(w.findAll('[data-test=cover]')).toHaveLength(3)
+    expect(w.findAll('[data-test=main-cover]')).toHaveLength(1)
+    await w.get('[data-test=make-main]').trigger('click')
+    await flushPromises()
+    expect(sent).toEqual([{ number: 1, title: 'One', cover: 3 }])
   })
 })

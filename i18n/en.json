@@ -986,7 +986,11 @@
         "take_out": "taken out"
       },
       "removed": "{n} page left out | {n} pages left out",
-      "added": "{n} page added | {n} pages added"
+      "added": "{n} page added | {n} pages added",
+      "into": {
+        "keep": "Chapters {chapters} are joined in {file}. Their own files are kept in .chapters/, hidden from readers.",
+        "pack": "Chapters {chapters} are joined in {file}, and then only there: their own files go to the trash."
+      }
     },
     "working": "Working on it…",
     "working_help": "You can close this: it goes on, and the jobs page shows it.",
@@ -1653,7 +1657,9 @@
       "forget": "Forget",
       "delete": "Delete",
       "merge_tip": "Merge with another manga: the same one twice in the library, one keeps the chapters, files and history of both",
-      "rename_tip": "Rename the folder and chapter files, from the metadata and the name templates"
+      "rename_tip": "Rename the folder and chapter files, from the metadata and the name templates",
+      "volume_files": "Volume files",
+      "volume_files_tip": "Whether each volume becomes a file or a folder, for this manga only"
     },
     "badge": {
       "folder_missing": "folder missing",
@@ -1892,7 +1898,8 @@
       "not_watched": "Not watched",
       "folder": "Folder",
       "processing": "Processing",
-      "remove": "Remove"
+      "remove": "Remove",
+      "volumes": "Volumes"
     }
   },
   "chapters": {
@@ -3123,7 +3130,16 @@
     "clear_tag": "None",
     "filtered_out": "The filter hides every cover.",
     "select": "Select this cover",
-    "volume": "Volume"
+    "volume": "Volume",
+    "part": {
+      "label": "Which covers",
+      "manga": "The manga",
+      "volumes": "Volumes"
+    },
+    "main": "Main",
+    "main_tip": "The cover its volume shows, and the one put in its file",
+    "make_main": "Make main",
+    "use_manga": "Use for the manga"
   },
   "duplicates": {
     "crumb": "Duplicates",
@@ -5931,7 +5947,6 @@
     "latest_tip": "The last volume known: more chapters may come",
     "manual": "by hand",
     "manual_tip": "You set the volume of some of its chapters: a lookup leaves them",
-    "packed": "packed",
     "stale": "out of date",
     "stale_tip": "Its chapters, covers or options changed since the file was written: make it again to update it.",
     "loose": "In no volume",
@@ -5941,7 +5956,7 @@
     "title_field": "Title",
     "main_cover": "Main cover",
     "covers": "Get missing covers",
-    "covers_tip": "The covers of volumes that have none, from the manga's providers that list them (MangaDex).",
+    "covers_tip": "The covers of volumes that have none, from the manga's providers that list them (MangaDex). They go in the Covers tab, under Volumes.",
     "lookup": {
       "button": "Look up volumes",
       "own": "its own",
@@ -6041,6 +6056,16 @@
         "flat": "Move every chapter into the manga's folder and take volume files apart. You see the plan first.",
         "folders": "Move each volume's chapters into its folder. You see the plan first.",
         "files": "Write the file of each complete volume, and again the ones that changed. Custom files are left alone. You see the plan first."
+      },
+      "apply_n": "Update files ({n})",
+      "apply_n_tip": "{n} volume isn't as the setting says yet. | {n} volumes aren't as the setting says yet.",
+      "sum": {
+        "format": "{kind} ({format})",
+        "keep": "chapter files kept",
+        "pack": "chapters only inside",
+        "auto": "after each download",
+        "by_hand": "only when you update them",
+        "default": "the default"
       }
     },
     "empty": "{n} volume with nothing downloaded | {n} volumes with nothing downloaded",
@@ -6121,10 +6146,6 @@
     "extras_tip": "Chapters its site doesn't have in your language: they aren't missing, and the volume is complete without them. See which languages have them",
     "extra_row": "only in other languages",
     "in_file": "in file",
-    "in_file_tips": {
-      "kept": "In the file of Vol. {n}, with its own file kept: that one opens here.",
-      "packed": "Only in the file of Vol. {n}: it opens there, at its pages."
-    },
     "show_in": {
       "volumes": "Show it in the Volumes tab",
       "chapters": "Show it in the Chapters tab"
@@ -6134,7 +6155,29 @@
       "none": "{site} doesn't have them anymore",
       "counts": "on {site}, in {language}",
       "tip": "The language of the chapters that count. After changing it, look the volumes up again."
-    }
+    },
+    "on_disk": {
+      "file": "one file",
+      "packed": "one file, no separate chapters",
+      "folder": "own folder",
+      "ready": "separate files, ready to update",
+      "waits": "separate files for now",
+      "separate": "separate files"
+    },
+    "on_disk_tips": {
+      "file": "Joined in the file below. Its chapters' own files are kept too, hidden from readers.",
+      "packed": "Joined in the file below, the only place its chapters are. They still open here one by one.",
+      "folder": "Its chapters are files in the volume's folder.",
+      "ready": "Its chapters are still files of their own: only mangal knows they're this volume. Update files, above, applies the volume files setting.",
+      "waits": "Its chapters are files of their own until the volume is complete: only mangal knows they're this volume.",
+      "separate": "Its chapters are files of their own: only mangal knows they're this volume, the files don't say it."
+    },
+    "chapter_on_disk": {
+      "own": "In Vol. {n}, but as a file of its own: the volume isn't one file.",
+      "kept": "In the file of Vol. {n}, with its own file kept: that one opens here.",
+      "packed": "Only in the file of Vol. {n}: it opens there, at its pages."
+    },
+    "all_covers": "All its covers"
   },
   "readers": {
     "title": "Readers",

@@ -8204,6 +8204,14 @@ components:
         stale:
           type: boolean
           description: the file isn't what making it now would give
+        on_disk:
+          type: string
+          enum: [file, packed, folder, ready, waits, separate]
+          description: >-
+            how its chapters are on disk: in its file (their own files kept, or packed), in its
+            folder, or in files of their own, the volume only known to mangal: its layout can be
+            applied now (ready), once it's complete (waits), or it has none (separate). Absent
+            with none downloaded
         make:
           $ref: '#/components/schemas/VolumeMake'
         book:

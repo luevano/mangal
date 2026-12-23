@@ -16,6 +16,7 @@ import SelectBox from '@/components/SelectBox.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import TickList from '@/components/TickList.vue'
 import TimeText from '@/components/TimeText.vue'
+import ViewSwitch from '@/components/ViewSwitch.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { useSelection } from '@/composables/useSelection'
@@ -29,7 +30,12 @@ const { t } = useI18n()
 // a library manga's covers (MANGA-124): every one it had, kept in its folder's .covers/;
 // "Use this" makes one its cover file (a plan, undoable), Add covers gets new ones (its
 // sources' at once, or picked), Upload keeps a custom one, the precedence says which new one a fetch makes the cover
-const props = defineProps<{ manga: number; title: string }>()
+const props = defineProps<{
+  manga: number
+  title: string
+  // opened on this volume's
+  volume?: number
+}>()
 // active: the cover.jpg's hash, after it changed
 const emit = defineEmits<{ active: [hash: string] }>()
 const st = useStatus()
@@ -46,9 +52,49 @@ const covers = useLoad(
 )
 
 // sorted by volume, the same volume's covers are side by side, the best first
-const sort = ref<'newest' | 'quality' | 'volume'>('newest')
+const sort = ref<'newest' | 'quality' | 'volume'>(props.volume ? 'volume' : 'newest')
+// the manga's own to pick from (the one in use, whatever it is), or its volumes'
+const part = ref<string>(props.volume ? 'volumes' : 'manga')
+const inPart = (c: LibraryCover, p: string) =>
+  p === 'volumes' ? !!c.volume : !c.volume || !!c.active
+const partOf = (p: string) => (covers.data.value?.covers ?? []).filter((c) => inPart(c, p))
+const list = computed(() => partOf(part.value))
+const parts = computed(() =>
+  ['manga', 'volumes'].map((p) => ({
+    value: p,
+    label: `${t(`covers.part.${p}`)} ${partOf(p).length}`
+  }))
+)
+watch(part, (p) => {
+  sel.clear()
+  showAll()
+  sort.value = p === 'volumes' ? 'volume' : 'newest'
+})
+// the volumes, for their main cover
+const volumes = useLoad(
+  () =>
+    part.value === 'volumes' && st.allows('GET /v1/library/mangas/{id}/volumes')
+      ? ok(client.GET('/v1/library/mangas/{id}/volumes', path.value))
+      : Promise.resolve(undefined),
+  [part, () => props.manga, () => covers.data.value]
+)
+const volumeOf = (c: LibraryCover) =>
+  volumes.data.value?.volumes?.find((v) => v.number === c.volume)
+const canMain = computed(() => st.allows('PUT /v1/library/mangas/{id}/volumes/info'))
+async function makeMain(c: LibraryCover) {
+  const v = volumeOf(c)!
+  const l = await action.run(() =>
+    ok(
+      client.PUT('/v1/library/mangas/{id}/volumes/info', {
+        ...path.value,
+        body: { number: v.number, title: v.title, cover: c.id }
+      })
+    )
+  )
+  if (l) volumes.data.value = l
+}
 const sorted = computed(() => {
-  const list = [...(covers.data.value?.covers ?? [])]
+  const list = [...partOf(part.value)]
   if (sort.value === 'quality') return list.sort(byQuality)
   if (sort.value === 'volume')
     return list.sort((a, b) => (a.volume ?? 0) - (b.volume ?? 0) || byQuality(a, b))
@@ -77,7 +123,7 @@ const facetTitles = {
 const facets = computed(() =>
   facetKeys.map((key) => {
     const options = new Map<string, { value: string; label: string; count: number }>()
-    for (const c of covers.data.value?.covers ?? []) {
+    for (const c of list.value) {
       const value = valueOf(c, key)
       const o = options.get(value) ?? { value, label: facetLabel(key, c), count: 0 }
       o.count++
@@ -112,6 +158,17 @@ function showAll() {
   clearFilter()
 }
 const sel = useSelection(shown, (c) => c.id)
+// only the asked volume's, the filter's Clear shows the rest
+watch(
+  () => props.volume && covers.data.value,
+  (l, old) => {
+    if (!l || old) return
+    off.volume = [...new Set(partOf('volumes').map((c) => valueOf(c, 'volume')))].filter(
+      (v) => v !== String(props.volume)
+    )
+  },
+  { immediate: true }
+)
 const picked = computed(() => shown.value.filter((c) => sel.has(c)))
 
 const precedence = ref('')
@@ -281,8 +338,15 @@ const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
           <i class="bi bi-upload me-1" />{{ t('covers.upload') }}
         </button>
       </template>
+      <ViewSwitch
+        v-if="partOf('volumes').length"
+        v-model="part"
+        :aria-label="t('covers.part.label')"
+        :options="parts"
+        data-test="covers-part"
+      />
       <select
-        v-if="(covers.data.value?.covers.length ?? 0) > 1"
+        v-if="list.length > 1"
         v-model="sort"
         class="form-select form-select-sm w-auto"
         :aria-label="t('covers.sort.label')"
@@ -291,10 +355,10 @@ const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
       >
         <option value="newest">{{ t('covers.sort.newest') }}</option>
         <option value="quality">{{ t('covers.sort.quality') }}</option>
-        <option value="volume">{{ t('covers.sort.volume') }}</option>
+        <option v-if="part === 'volumes'" value="volume">{{ t('covers.sort.volume') }}</option>
       </select>
       <FilterBox
-        v-if="(covers.data.value?.covers.length ?? 0) > 1"
+        v-if="list.length > 1"
         v-model="text"
         style="width: 23rem"
         :fields="t('covers.filter_fields')"
@@ -313,7 +377,11 @@ const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
         <SelectAllCheckbox class="m-0" :sel="sel" />{{ t('app.select_all') }}
       </label>
       <div
-        v-if="covers.data.value && st.allows('PUT /v1/library/mangas/{id}/covers/precedence')"
+        v-if="
+          part === 'manga' &&
+          covers.data.value &&
+          st.allows('PUT /v1/library/mangas/{id}/covers/precedence')
+        "
         class="d-flex align-items-center gap-1 ms-auto small"
       >
         <label for="cover-precedence" class="text-secondary" :title="t('covers.precedence_tip')">{{
@@ -471,11 +539,11 @@ const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
     <LoadState
       :loading="covers.loading.value && !covers.data.value"
       :error="covers.error.value"
-      :empty="covers.data.value && !covers.data.value.covers.length"
+      :empty="covers.data.value && !list.length"
       :empty-text="t('covers.none')"
     />
     <div
-      v-if="covers.data.value?.covers.length && !shown.length"
+      v-if="list.length && !shown.length"
       class="d-flex align-items-center gap-2 text-secondary small"
       data-test="covers-filtered-out"
     >
@@ -488,7 +556,10 @@ const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
       <div v-for="c in shown" :key="c.id" class="col" data-test="cover">
         <div
           class="card h-100"
-          :class="{ 'border-primary': c.active, 'border-warning-subtle': !c.active && whole(c) }"
+          :class="{
+            'border-primary': c.active,
+            'border-warning-subtle': !c.active && part === 'volumes' && whole(c)
+          }"
         >
           <div class="position-relative">
             <CoverImg :src="coverFileURL(manga, c.id)" size="card" />
@@ -542,6 +613,25 @@ const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
               data-test="cover-type"
               >{{ c.kind }}</span
             >
+            <template v-if="part === 'volumes' && volumeOf(c)">
+              <span
+                v-if="volumeOf(c)!.cover === c.id"
+                class="badge text-bg-success me-1"
+                :title="t('covers.main_tip')"
+                data-test="main-cover"
+                >{{ t('covers.main') }}</span
+              >
+              <button
+                v-else-if="canMain"
+                type="button"
+                class="btn btn-sm btn-outline-secondary py-0 me-1"
+                :title="t('covers.main_tip')"
+                data-test="make-main"
+                @click="makeMain(c)"
+              >
+                {{ t('covers.make_main') }}
+              </button>
+            </template>
             <span v-if="c.active" class="badge text-bg-primary" data-test="active-cover">{{
               t('covers.in_use')
             }}</span>
@@ -551,7 +641,7 @@ const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
               data-test="use-cover"
               @click="use(c)"
             >
-              {{ t('covers.use') }}
+              {{ t(part === 'volumes' ? 'covers.use_manga' : 'covers.use') }}
             </button>
             <button
               v-if="!c.active && canDelete"

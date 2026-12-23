@@ -111,8 +111,9 @@ const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
           >{{ t('library.versions.file_gone') }}</span
         >
         <InFileBadge
-          v-if="c.in_file && noVolume"
+          v-if="volume && noVolume"
           :volume="volume"
+          :in-file="c.in_file"
           :packed="c.packed"
           :to="canShow ? (inVolume ? 'chapters' : 'volumes') : undefined"
           @show="emit('show')"
@@ -135,8 +136,9 @@ const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
       <template #volume
         >{{ volume ? num(volume) : ''
         }}<InFileBadge
-          v-if="c.in_file"
+          v-if="volume"
           :volume="volume"
+          :in-file="c.in_file"
           :packed="c.packed"
           :to="canShow ? 'volumes' : undefined"
           @show="emit('show')"

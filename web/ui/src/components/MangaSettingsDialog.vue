@@ -1,5 +1,6 @@
 <script lang="ts">
-export type SettingsSection = 'provider' | 'bindings' | 'watch' | 'folder' | 'processing' | 'remove'
+export type SettingsSection =
+  'provider' | 'bindings' | 'watch' | 'folder' | 'volumes' | 'processing' | 'remove'
 // what can be done to a library manga: the Settings menu's item and its section's button here
 export interface MangaAction {
   key: string
@@ -31,6 +32,7 @@ const ICONS: Record<SettingsSection, string> = {
   bindings: 'bi-link-45deg',
   watch: 'bi-eye',
   folder: 'bi-folder2',
+  volumes: 'bi-journal-bookmark',
   processing: 'bi-sliders',
   remove: 'bi-trash'
 }

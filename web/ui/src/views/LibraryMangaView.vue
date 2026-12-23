@@ -23,7 +23,8 @@ import type {
   LibrarySource,
   ProviderChapter,
   ChapterSource,
-  VolumeChapterRef
+  VolumeChapterRef,
+  VolumeList
 } from '@/api/schemas'
 import ChapterNumber from '@/components/ChapterNumber.vue'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
@@ -35,6 +36,7 @@ import MangaSettingsDialog, { type MangaAction } from '@/components/MangaSetting
 import { useWatching } from '@/stores/watching'
 import OriginDialog from '@/components/OriginDialog.vue'
 import ListedAge from '@/components/ListedAge.vue'
+import LayoutDialog from '@/components/LayoutDialog.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
@@ -402,8 +404,40 @@ function downloadMissing(one?: ProviderChapter) {
 }
 
 const info = computed(() => detail.data.value?.info)
+// the volume files setting, from the settings and the volumes tab
+const layoutOpen = ref(false)
+const volumes = ref<VolumeList>()
+async function loadVolumes() {
+  if (!st.allows('GET /v1/library/mangas/{id}/volumes')) return
+  volumes.value = await action.run(() =>
+    ok(client.GET('/v1/library/mangas/{id}/volumes', { params: { path: { id: id.value } } }))
+  )
+}
+async function openLayout() {
+  await loadVolumes()
+  layoutOpen.value = !!volumes.value
+}
+function layoutSaved(l: VolumeList) {
+  volumes.value = l
+  volumesFresh.value++
+}
+const layoutSummary = computed(() => {
+  const l = volumes.value?.layout ?? volumes.value?.default
+  if (!l) return ''
+  const kind = t(`volumes.layout.kind.${l.kind || 'none'}`)
+  const sum = (key: string) => t(`volumes.layout.sum.${key}`)
+  return [
+    l.kind === 'files' ? t('volumes.layout.sum.format', { kind, format: l.format || 'CBZ' }) : kind,
+    ...(l.kind === 'files' ? [sum(l.pack ? 'pack' : 'keep')] : []),
+    ...(l.kind && l.kind !== 'none' ? [sum(l.auto ? 'auto' : 'by_hand')] : []),
+    ...(volumes.value?.layout ? [] : [sum('default')])
+  ].join(' · ')
+})
+// a volume's covers, asked from the volumes tab
+const coversOf = ref<number>()
 // what can be done to the manga, once for the Settings menu and popup
 const settingsOpen = ref(false)
+watch(settingsOpen, (open) => open && loadVolumes())
 const moreShowing = ref(false)
 const watching = useWatching()
 const watchActions = computed(() => {
@@ -500,6 +534,15 @@ const actions = computed(() => {
       tip: t('library.action.rewrite_tip'),
       if: !d.missing && st.allows('POST /v1/library/rewrite-metadata'),
       run: () => plan.open(rewriteMetadata([id.value], d.manga.title))
+    },
+    {
+      key: 'volume-files',
+      section: 'volumes',
+      icon: 'bi-journal-bookmark',
+      label: t('library.action.volume_files'),
+      tip: t('library.action.volume_files_tip'),
+      if: !d.missing && st.allows('PUT /v1/library/mangas/{id}/layout'),
+      run: openLayout
     },
     {
       key: 'processing',
@@ -639,7 +682,10 @@ const rowEvents = (c: LibraryChapter) => ({
 })
 // a chapter shown in the other tab: its volume opened, or its row on its page of the table
 const shownIn = ref<{ volume: number; path: string }>()
-watch(tab, (now) => now === 'volumes' || (shownIn.value = undefined))
+watch(tab, (now) => {
+  if (now !== 'volumes') shownIn.value = undefined
+  if (now !== 'covers') coversOf.value = undefined
+})
 function toVolume(c: LibraryChapter) {
   shownIn.value = { volume: volumeOf(c), path: c.download.path }
   tab.value = 'volumes'
@@ -1362,6 +1408,7 @@ const watchOf = (s: LibrarySource) =>
       class="fade-in"
       :manga="manga.id"
       :title="manga.title"
+      :volume="coversOf"
       @active="(h) => (coverV = h)"
     />
     <VolumesPanel
@@ -1376,6 +1423,8 @@ const watchOf = (s: LibrarySource) =>
       @other="openMissing"
       @set="(chapters, now) => (setVolumeOf = { chapters, now })"
       @tagged="chapters.load()"
+      @layout="openLayout"
+      @covers="(n) => ((coversOf = n), (tab = 'covers'))"
       :cols="volumeCols"
       :show="shownIn"
     >
@@ -1768,8 +1817,20 @@ const watchOf = (s: LibrarySource) =>
     <template #folder
       ><FileChip :path="manga.library_path ?? manga.path" :title="manga.path"
     /></template>
+    <template v-if="layoutSummary" #volumes
+      ><span data-test="layout-summary">{{ layoutSummary }}</span></template
+    >
     <template #processing>{{ processing.label.value }}</template>
   </MangaSettingsDialog>
+  <LayoutDialog
+    v-if="manga"
+    :open="layoutOpen"
+    :mangas="[id]"
+    :title="manga.title"
+    :list="volumes"
+    @close="layoutOpen = false"
+    @saved="layoutSaved"
+  />
   <ProcessingDialog
     :open="processingOpen"
     :manga="id"

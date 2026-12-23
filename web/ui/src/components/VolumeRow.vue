@@ -59,6 +59,14 @@ const emit = defineEmits<{
 }>()
 const get = useChapterDownload(() => props.download)
 const open = ref(false)
+const ON_DISK: Record<NonNullable<VolumeEntry['on_disk']>, string> = {
+  file: 'bi-journal-bookmark',
+  packed: 'bi-journal-bookmark-fill',
+  folder: 'bi-folder2',
+  ready: 'bi-files',
+  waits: 'bi-files',
+  separate: 'bi-files'
+}
 watch(
   () => props.show,
   (path) => {
@@ -199,9 +207,16 @@ const refs = (list: VolumeChapterRef[]) =>
             data-test="volume-by-hand"
             >{{ t('volumes.make.by_hand') }}</span
           >
-          <span v-if="volume.file?.packed" class="badge text-bg-secondary">{{
-            t('volumes.packed')
-          }}</span>
+          <span
+            v-if="volume.on_disk"
+            class="badge"
+            :class="volume.on_disk === 'ready' ? 'text-bg-info' : 'text-bg-light border'"
+            :title="t(`volumes.on_disk_tips.${volume.on_disk}`)"
+            data-test="volume-on-disk"
+            ><i class="bi me-1" :class="ON_DISK[volume.on_disk]" />{{
+              t(`volumes.on_disk.${volume.on_disk}`)
+            }}</span
+          >
           <span
             v-if="volume.stale"
             class="badge text-bg-warning"

@@ -416,12 +416,7 @@ func (c *Core) planLayout(m storage.Manga, r LayoutReq) (LayoutManga, error) {
 	if (l.Kind == config.LayoutNone || l.Kind == "") && r.Make == nil && !byHand(mv, r) {
 		return out, nil
 	}
-	known := 0
-	for _, e := range mv.list.Volumes {
-		if len(e.Chapters)+len(e.Missing)+len(e.Extras) != 0 {
-			known++
-		}
-	}
+	known := mv.known()
 	single := known < 2 && !r.Incomplete
 	out.OneVolume = single && known == 1 && l.Kind != config.LayoutFlat
 
