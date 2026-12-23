@@ -281,8 +281,18 @@ watch(id, () => {
 })
 // downloaded since the list was asked: the library's chapters have them by number, as the list's downloaded
 const have = computed(() => new Set(sorted.value.map((c) => c.download.chapter)))
+const haveVolumes = computed(
+  () => new Set(sorted.value.map((c) => `v${c.download.volume}:${c.download.chapter}`))
+)
 const listed = (list: ProviderChapter[]) =>
-  list.map((c) => (!c.downloaded && have.value.has(c.number) ? { ...c, downloaded: true } : c))
+  list.map((c) => {
+    if (c.volume_extra && haveVolumes.value.has(`v${c.volume}:${c.number}`))
+      return { ...c, volume_extra: undefined, downloaded: true }
+    // a volume_extra one stays the server's: its number is another volume's chapter
+    return !c.downloaded && !c.volume_extra && have.value.has(c.number)
+      ? { ...c, downloaded: true }
+      : c
+  })
 function clearFound() {
   finding.value = false
   found.reset()

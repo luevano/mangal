@@ -26,6 +26,8 @@ type RetitleReq struct {
 	Provider libmangal.ProviderInfo `json:"-"`
 	From     mangadata.MangaInfo    `json:"-"`
 	Titles   map[float32]string     `json:"-"`
+	// VolumeTitles are Titles by volume (library.VolumeTitles).
+	VolumeTitles map[[2]float32]string `json:"-"`
 	// Query and Selector find the manga on a server, instead of From (RetitleFrom's).
 	Query    string `json:"-"`
 	Selector string `json:"-"`
@@ -67,7 +69,7 @@ func (c *Core) RetitleSource(ctx context.Context, manga int64, from RetitleFrom)
 	if err != nil {
 		return RetitleReq{}, err
 	}
-	return RetitleReq{Manga: m.ID, Provider: provider, From: src.Info(), Titles: library.ChapterTitles(chapters)}, nil
+	return RetitleReq{Manga: m.ID, Provider: provider, From: src.Info(), Titles: library.ChapterTitles(chapters), VolumeTitles: library.VolumeTitles(chapters)}, nil
 }
 
 // allChapters finds the provider's manga (selector.Find) with a client of its own whose
@@ -120,7 +122,7 @@ func (r RetitleReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	rt := library.Retitler{Files: files, Loaders: loaders, ChapterName: c.env.ChapterName, Only: r.Paths}
+	rt := library.Retitler{Files: files, Loaders: loaders, ChapterName: c.env.ChapterName, Only: r.Paths, VolumeTitles: r.VolumeTitles}
 	rp, err := rt.PlanRetitle(m, storage.Source{Provider: r.Provider.ID, MangaID: r.From.ID, Title: r.From.Title}, r.Titles)
 	if err != nil {
 		return nil, err

@@ -128,6 +128,8 @@ var Features = []Feature{
 		TUI: "alt+x (library manga, health L12)", TUIKey: "alt+x", Change: KindOrigin},
 	{Name: "source urls", Web: []string{"library-manga"}, API: []string{"getLibrarySourceURL", "lookupSourceURLs"}, Script: "api", CLI: []string{"library urls"}, TUI: "o (library manga)", TUIKey: "o"},
 	{Name: "get unavailable chapters elsewhere", Web: []string{"library-manga"}, API: []string{"fillProviderManga"}, Script: "api", CLI: []string{"library fill"}, TUI: "alt+g (chapters)", TUIKey: "alt+g"},
+	{Name: "chapter numbers that restart each volume", Web: []string{"library-manga"}, API: []string{"startDownload", "fillProviderManga"}, Script: "api",
+		NotApplicable: map[Mode]string{ModeCLI: "the plans' switch is the web UI's for now (library fill has no flag)", ModeTUI: "the switch comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "links", Web: []string{"library-manga"}, API: []string{"linkLibraryManga", "getLibraryLinks"}, Script: "api", CLI: []string{"library bind"}, TUI: "A (library, library manga)", TUIKey: "A", Change: KindLink},
 	{Name: "tracking", Web: []string{"library-manga", "provider-manga"}, API: []string{"listLibraryTracking", "setLibraryTracking", "removeLibraryTracking", "syncLibraryTracking",
 		"listProviderTracking", "setProviderTracking", "removeProviderTracking", "syncProviderTracking", "syncMyTracking"}, Script: "api", CLI: []string{"library track"}, TUI: "alt+k (library manga, chapters)", TUIKey: "alt+k"},

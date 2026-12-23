@@ -222,7 +222,7 @@ func (j *Jobs) Download(ctx context.Context, req core.DownloadReq) (core.Job, er
 	}
 	body := apiv1.DownloadRequest{Provider: req.Provider, MangaId: opt(req.MangaID), Query: opt(req.Query), Selector: opt(req.Selector),
 		Chapters: opt(req.Chapters), AnilistId: opt(req.AnilistID), PreferProviderMetadata: opt(req.PreferProviderMetadata),
-		SearchMetadata: req.SearchMetadata}
+		SearchMetadata: req.SearchMetadata, ByVolume: opt(req.ByVolume)}
 	if f := req.Filter; f != nil {
 		body.Filter = &apiv1.ProviderFilter{Language: f.Language, Nsfw: f.NSFW, AvoidDuplicateChapters: f.AvoidDuplicateChapters,
 			ShowUnavailableChapters: f.ShowUnavailableChapters, ShowRetiredChapters: f.ShowRetiredChapters}
@@ -233,7 +233,7 @@ func (j *Jobs) Download(ctx context.Context, req core.DownloadReq) (core.Job, er
 		}
 		refs := make([]apiv1.ChapterRef, len(req.ChapterRefs))
 		for i, r := range req.ChapterRefs {
-			refs[i] = apiv1.ChapterRef{Number: r.Number, Title: opt(r.Title), Url: opt(r.URL)}
+			refs[i] = apiv1.ChapterRef{Number: r.Number, Title: opt(r.Title), Url: opt(r.URL), Volume: opt(r.Volume)}
 		}
 		body.ChapterRefs = &refs
 	}

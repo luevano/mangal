@@ -192,12 +192,17 @@ export function useProviderChapters(
   return { data, at, age, expires, left, cache, loading, error, load, reload, get, mark, reset }
 }
 
-// the ones the library lacks that can be downloaded, the first of each number
-export function missingChapters(list: ProviderChapter[]): ProviderChapter[] {
-  const seen = new Set<number>()
-  return list.filter(
-    (c) => !c.downloaded && !c.unavailable && !seen.has(c.number) && !!seen.add(c.number)
+// the ones the library lacks that can be downloaded, the first of each number; byVolume
+// adds the ones the server marks (volume_extra) of numbers that restart each volume
+export function missingChapters(list: ProviderChapter[], byVolume = false): ProviderChapter[] {
+  // a number with a file is had (its volumes' when they restart each)
+  const seen = new Set(list.filter((c) => c.downloaded).map((c) => c.number))
+  const first = new Set(
+    list.filter(
+      (c) => !c.downloaded && !c.unavailable && !seen.has(c.number) && !!seen.add(c.number)
+    )
   )
+  return list.filter((c) => first.has(c) || (byVolume && c.volume_extra && !c.unavailable))
 }
 
 // the chapters exactly as listed (by url, else number and title): one download job
@@ -206,10 +211,20 @@ export const chapterRef = (c: ProviderChapter): ChapterRef => ({
   title: c.title,
   url: c.url
 })
-export function downloadChapters(provider: string, mangaId: string, list: ProviderChapter[]) {
+// byVolume keeps the chapters of numbers that restart each volume apart, so their refs say
+// the volume too
+export function downloadChapters(
+  provider: string,
+  mangaId: string,
+  list: ProviderChapter[],
+  byVolume = false
+) {
+  const chapter_refs = list.map((c) =>
+    byVolume ? { ...chapterRef(c), volume: c.volume } : chapterRef(c)
+  )
   return ok(
     client.POST('/v1/downloads', {
-      body: { provider, manga_id: mangaId, chapter_refs: list.map(chapterRef) }
+      body: { provider, manga_id: mangaId, chapter_refs, by_volume: byVolume || undefined }
     })
   )
 }
@@ -236,13 +251,19 @@ export interface MissingOptions {
 export function downloadMissingSpec(o: MissingOptions): PlanSpec {
   const providers = useProviders()
   const pick: ChapterPick = {}
+  // the plan's switch (FetchPlan)
+  const choice = { by_volume: false }
   let planned: { todo: ProviderChapter[]; plan: NonNullable<ChangeResponse['plan']> } | undefined
   async function run(apply: boolean, refresh = false): Promise<ChangeResponse> {
     if (!apply || !planned) planned = await makePlan(refresh)
     const { plan } = planned
-    const todo = planned.todo.filter((c) => pick.numbers?.includes(c.number) ?? true)
+    const todo = planned.todo.filter(
+      (c) => pick.positions?.includes(`v${c.volume}:${c.number}`) ?? true
+    )
     const job =
-      apply && todo.length ? await downloadChapters(o.provider, o.mangaId, todo) : undefined
+      apply && todo.length
+        ? await downloadChapters(o.provider, o.mangaId, todo, choice.by_volume)
+        : undefined
     return {
       applied: apply,
       plan,
@@ -259,7 +280,9 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
   async function makePlan(refresh: boolean) {
     const list = await o.list(refresh)
     const listed = o.listed?.()
-    const todo = missingChapters(list)
+    const todo = missingChapters(list, choice.by_volume)
+    const extra =
+      o.one === undefined ? list.filter((c) => c.volume_extra && !c.unavailable) : []
     const unavailable = new Set(
       list.filter((c) => !c.downloaded && c.unavailable).map((c) => c.number)
     ).size
@@ -275,7 +298,13 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
       from: o.provider,
       folder: o.folder,
       library_path: o.libraryPath,
-      found: todo.map((c) => ({ number: c.number, title: c.title, url: c.url })),
+      found: todo.map((c) => ({
+        number: c.number,
+        title: c.title,
+        url: c.url,
+        volume: c.volume || undefined
+      })),
+      extra: extra.map((c) => ({ number: c.number, title: c.title, volume: c.volume })),
       not_found: [],
       downloaded: [],
       lines: todo.map((c) =>
@@ -311,6 +340,7 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
     verb: t('plan.verb.download'),
     run: (apply) => run(apply),
     pick,
+    choice,
     again: o.listed && (() => run(false, true))
   }
 }

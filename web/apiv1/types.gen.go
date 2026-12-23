@@ -970,6 +970,9 @@ type ChapterRef struct {
 
 	// Url the chapter's address, which picks it when set
 	Url *string `json:"url,omitempty"`
+
+	// Volume when set, the one of this volume
+	Volume *float32 `json:"volume,omitempty"`
 }
 
 // ChapterVersion defines model for ChapterVersion.
@@ -1347,6 +1350,9 @@ type DownloadRequest struct {
 	// AnilistId the AniList manga whose metadata the chapters get (`mangal inline --anilist-id`), kept as it is (no search, no binding); needs the manage permission (as binding)
 	AnilistId *int `json:"anilist_id,omitempty"`
 
+	// ByVolume for chapter numbers that restart each volume: the chapters of a number the manga has under two volumes are kept apart in the library, each its own chapter
+	ByVolume *bool `json:"by_volume,omitempty"`
+
 	// ChapterRefs the chapters (as the provider lists them), instead of a selector
 	ChapterRefs *[]ChapterRef `json:"chapter_refs,omitempty"`
 
@@ -1429,6 +1435,9 @@ type FillPlan struct {
 	// Downloaded the ones the folder has
 	Downloaded []FillChapter `json:"downloaded"`
 
+	// Extra the chapters by_volume adds (in found or not_found too when it's set): numbers the manga has under two volumes; absent when there are none
+	Extra *[]FillChapter `json:"extra,omitempty"`
+
 	// Folder where the chapters go
 	Folder string `json:"folder"`
 
@@ -1484,6 +1493,9 @@ type FillPlan struct {
 
 // FillRequest defines model for FillRequest.
 type FillRequest struct {
+	// ByVolume get the chapters of a number that restarts each volume as chapters of their own (FillPlan.extra, those it adds)
+	ByVolume *bool `json:"by_volume,omitempty"`
+
 	// Chapters only these chapter numbers (12, 10-20, 30-)
 	Chapters *string `json:"chapters,omitempty"`
 
@@ -2660,6 +2672,9 @@ type ProviderChapter struct {
 	Unavailable *string `json:"unavailable,omitempty"`
 	Url         *string `json:"url,omitempty"`
 	Volume      float32 `json:"volume"`
+
+	// VolumeExtra a download with by_volume gets it besides the missing ones: the manga has its number under two volumes and the library lacks this one
+	VolumeExtra *bool `json:"volume_extra,omitempty"`
 }
 
 // ProviderFilter this download's own provider filters (`mangal inline --language`, ...), each one given instead of the server's providers.filter.* setting, for this request's search and chapters only (the settings don't change)

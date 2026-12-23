@@ -407,6 +407,16 @@
       ]
     },
     {
+      "name": "chapter numbers that restart each volume",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "startDownload",
+        "fillProviderManga"
+      ]
+    },
+    {
       "name": "links",
       "web": [
         "library-manga"

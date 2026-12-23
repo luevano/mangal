@@ -27,6 +27,9 @@ type DownloadReq struct {
 	// Chapters is a chapter selector: all, last, 12, 10-20, 30-.
 	Chapters    string       `json:"chapters,omitempty"`
 	ChapterRefs []ChapterRef `json:"chapter_refs,omitempty"`
+	// ByVolume keeps the chapters of a number that restarts each volume (under two in the
+	// manga's list) apart in the library, each its own chapter.
+	ByVolume bool `json:"by_volume,omitempty"`
 	// Read is a download for reading: in the read format and, without
 	// read.download_on_read, in the temp directory.
 	Read bool `json:"read,omitempty"`
@@ -93,12 +96,14 @@ type ChapterRef struct {
 	Number float32 `json:"number"`
 	Title  string  `json:"title,omitempty"`
 	URL    string  `json:"url,omitempty"`
+	// Volume, when set, picks that volume's: two may have the number and title, without a url.
+	Volume float32 `json:"volume,omitempty"`
 }
 
 // ChapterRefOf is the chapter's ref.
 func ChapterRefOf(c mangadata.Chapter) ChapterRef {
 	info := c.Info()
-	return ChapterRef{Number: info.Number, Title: info.Title, URL: info.URL}
+	return ChapterRef{Number: info.Number, Title: info.Title, URL: info.URL, Volume: selector.PositionOf(c).Volume}
 }
 
 func (r ChapterRef) key() string { return jobs.Key(r.URL, r.Number, r.Title) }
@@ -232,20 +237,31 @@ func (l localJobs) resolve(ctx context.Context, req DownloadReq) (*DownloadHave,
 			return nil, invalid("chapters: %q matches none", req.Chapters)
 		}
 	} else {
-		keys := map[string]bool{}
-		for _, r := range req.ChapterRefs {
-			keys[r.key()] = true
+		type ref struct {
+			key    string
+			volume float32
 		}
-		found := map[string]bool{}
+		keys := map[ref]bool{}
+		for _, r := range req.ChapterRefs {
+			keys[ref{r.key(), r.Volume}] = true
+		}
+		found := map[ref]bool{}
 		for _, ch := range all {
-			if k := jobs.ChapterKey(ch); keys[k] && !found[k] {
-				found[k] = true
-				chapters = append(chapters, ch)
+			key := jobs.ChapterKey(ch)
+			for _, k := range []ref{{key, selector.PositionOf(ch).Volume}, {key, 0}} {
+				if keys[k] && !found[k] {
+					found[k] = true
+					chapters = append(chapters, ch)
+					break
+				}
 			}
 		}
 		if len(found) != len(keys) {
 			return nil, invalid("chapters: %d of the %d asked aren't listed by %s", len(keys)-len(found), len(keys), req.Provider)
 		}
+	}
+	if req.ByVolume {
+		chapters = byVolume(chapters, all)
 	}
 	return &DownloadHave{Client: c, Manga: manga, Chapters: chapters}, nil
 }

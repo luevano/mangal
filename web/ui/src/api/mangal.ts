@@ -5497,6 +5497,8 @@ export interface components {
             chapters?: string;
             /** @description the chapters (as the provider lists them), instead of a selector */
             chapter_refs?: components["schemas"]["ChapterRef"][];
+            /** @description for chapter numbers that restart each volume: the chapters of a number the manga has under two volumes are kept apart in the library, each its own chapter */
+            by_volume?: boolean;
             /** @description the AniList manga whose metadata the chapters get (`mangal inline --anilist-id`), kept as it is (no search, no binding); needs the manage permission (as binding) */
             anilist_id?: number;
             /** @description the provider's own metadata when it's valid (`mangal inline --prefer-provider-metadata`), kept as it is (no search, no binding); needs the manage permission (as binding) */
@@ -5525,6 +5527,11 @@ export interface components {
             title?: string;
             /** @description the chapter's address, which picks it when set */
             url?: string;
+            /**
+             * Format: float
+             * @description when set, the one of this volume
+             */
+            volume?: number;
         };
         FillRequest: {
             /** @description the provider's manga */
@@ -5540,6 +5547,8 @@ export interface components {
             selector?: string;
             /** @description only these chapter numbers (12, 10-20, 30-) */
             chapters?: string;
+            /** @description get the chapters of a number that restarts each volume as chapters of their own (FillPlan.extra, those it adds) */
+            by_volume?: boolean;
             /** @description the numbers of the chapters named as the other provider does, the rest as the manga's own; absent: its own names, one that's only the number giving way to the other's */
             from_titles?: number[];
             /** @description the providers (ids) to ask for their chapter list again even when mangal keeps it */
@@ -5600,6 +5609,8 @@ export interface components {
             library_path?: string;
             /** @description the chapters to get */
             found: components["schemas"]["FillChapter"][];
+            /** @description the chapters by_volume adds (in found or not_found too when it's set): numbers the manga has under two volumes; absent when there are none */
+            extra?: components["schemas"]["FillChapter"][];
             /** @description the ones the other provider's manga doesn't have */
             not_found: components["schemas"]["FillChapter"][];
             /** @description the ones the folder has */
@@ -5679,6 +5690,8 @@ export interface components {
             external_url?: string;
             /** @description the chapter to continue reading with (the first above the highest read) */
             next?: boolean;
+            /** @description a download with by_volume gets it besides the missing ones: the manga has its number under two volumes and the library lacks this one */
+            volume_extra?: boolean;
         };
         UIPref: {
             /** @description any JSON, at most 16 KiB */

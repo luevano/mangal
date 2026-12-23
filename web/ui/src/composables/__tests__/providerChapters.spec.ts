@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ProviderChapter } from '@/api/schemas'
-import { markListed, withReads } from '../providerChapters'
+import { markListed, missingChapters, withReads } from '../providerChapters'
 
 const ch = (number: number, o: Partial<ProviderChapter> = {}): ProviderChapter => ({
   volume: 0,
@@ -49,5 +49,20 @@ describe('markListed', () => {
     ])
     // read then the pill: 3 after the mark of 2
     expect(nextOf(withReads(markListed(list, '-2', false), []))).toBe(3)
+  })
+})
+
+describe('missingChapters', () => {
+  it('takes one chapter of a number, the other volume only by volume', () => {
+    const list = [
+      ch(1, { volume: 1, downloaded: true }),
+      ch(1, { volume: 2, downloaded: true, volume_extra: true }),
+      ch(2, { volume: 1 }),
+      ch(2, { volume: 2, volume_extra: true })
+    ]
+    const picks = (byVolume: boolean) =>
+      missingChapters(list, byVolume).map((c) => `${c.volume}:${c.number}`)
+    expect(picks(false)).toEqual(['1:2'])
+    expect(picks(true)).toEqual(['2:1', '1:2', '2:2'])
   })
 })

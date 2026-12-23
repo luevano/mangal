@@ -337,7 +337,9 @@
       "the_other_provider": "the other provider",
       "here_already": "here already",
       "picked": "{n} of {total} selected",
-      "no_name": "no name"
+      "no_name": "no name",
+      "by_volume": "Chapter numbers restart each volume",
+      "by_volume_adds": "Also gets {chapters}, a chapter of its own | Also gets {chapters}, chapters of their own"
     },
     "forget": {
       "forgotten_n": "{n} manga forgotten | {n} mangas forgotten",
