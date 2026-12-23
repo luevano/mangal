@@ -20,6 +20,7 @@ import PickBox from '@/components/PickBox.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import ProcessingPicker from '@/components/ProcessingPicker.vue'
+import NoteBox from '@/components/NoteBox.vue'
 import { storedOf, type ProcessingChoice } from '@/composables/processing'
 import { usePlan } from '@/stores/plan'
 
@@ -299,31 +300,29 @@ function add() {
         <HelpText>{{ t('provider_manga.add_dialog.processing_help') }}</HelpText>
       </FormSection>
 
-      <div
-        v-for="(w, i) in planned.warnings ?? []"
-        :key="'w' + i"
-        class="alert alert-warning py-1 my-1 small"
-      >
+      <NoteBox v-for="(w, i) in planned.warnings ?? []" :key="'w' + i">
         <CodeText
+          marked
           :code="planned.warning_codes?.[i]?.code"
           :args="planned.warning_codes?.[i]?.args"
           :english="w"
           :refs="planned.refs"
         />
-      </div>
-      <div
+      </NoteBox>
+      <NoteBox
         v-for="(b, i) in planned.blocked ?? []"
         :key="'b' + i"
-        class="alert alert-danger py-1 my-1 small"
+        kind="danger"
         data-test="add-blocked"
       >
         <CodeText
+          marked
           :code="planned.blocked_codes?.[i]?.code"
           :args="planned.blocked_codes?.[i]?.args"
           :english="b"
           :refs="planned.refs"
         />
-      </div>
+      </NoteBox>
     </template>
 
     <template #footer="{ cancel }">

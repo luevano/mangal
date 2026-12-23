@@ -92,7 +92,7 @@ describe('LibraryView', () => {
     await boxes[1]!.setValue(true)
     // the count stays, the selection after it
     expect(w.find('[data-test=library-count]').text()).toMatch(
-      /^\d+ manga\s+· 2 selected\s+Rewrite metadata\s*Lay out by volume$/
+      /^\d+ manga\s+· 2 selected\s+Rewrite metadata\s*Files by volume$/
     )
     await w.find('[data-test=rewrite-selected]').trigger('click')
     await flushPromises()

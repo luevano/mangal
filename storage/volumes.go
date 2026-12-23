@@ -53,6 +53,9 @@ const volumeSites = `ALTER TABLE chapter_volumes ADD COLUMN site_volume REAL NOT
 ALTER TABLE chapter_volumes ADD COLUMN site TEXT NOT NULL DEFAULT '';
 UPDATE chapter_volumes SET site_volume = volume, site = source WHERE source != 'manual'`
 
+// volumeMade: how the file was made (core.volumeMade as JSON), to make it again the same way.
+const volumeMade = `ALTER TABLE volume_files ADD COLUMN made TEXT NOT NULL DEFAULT ''`
+
 // VolumeManual is the ChapterVolume.Source of one set by hand: a lookup never changes it.
 const VolumeManual = "manual"
 
@@ -91,7 +94,9 @@ type VolumeFile struct {
 	// Packed is when its chapters are only in it, not kept as files.
 	Packed bool `json:"packed,omitempty"`
 	// Built is what it was built from: another now, it's out of date.
-	Built   string    `json:"-"`
+	Built string `json:"-"`
+	// Made is how it was made (core's), "" for one a scan found.
+	Made    string    `json:"-"`
 	Size    int64     `json:"size"`
 	Created time.Time `json:"created"`
 }
@@ -205,10 +210,10 @@ func (l Library) VolumeFiles(manga int64) ([]VolumeFile, error) {
 	list, err := queryAll(l.DB, func(rows *sql.Rows) (VolumeFile, error) {
 		var v VolumeFile
 		var created int64
-		err := rows.Scan(&v.ID, &v.Manga, &v.Volume, &v.File, &v.Cover, &v.Format, &v.Packed, &v.Built, &v.Size, &created)
+		err := rows.Scan(&v.ID, &v.Manga, &v.Volume, &v.File, &v.Cover, &v.Format, &v.Packed, &v.Built, &v.Made, &v.Size, &created)
 		v.Created = fromUnix(created)
 		return v, err
-	}, `SELECT id, manga, volume, file, cover, format, packed, built, size, created FROM volume_files WHERE manga = ? ORDER BY volume`, manga)
+	}, `SELECT id, manga, volume, file, cover, format, packed, built, made, size, created FROM volume_files WHERE manga = ? ORDER BY volume`, manga)
 	if err != nil {
 		return nil, fmt.Errorf("volume files of library manga %d: %w", manga, err)
 	}
@@ -218,8 +223,8 @@ func (l Library) VolumeFiles(manga int64) ([]VolumeFile, error) {
 // SetVolumeFile records a volume's file, in place of the one it had.
 func (l Library) SetVolumeFile(v VolumeFile) error {
 	return l.volumesTx(v.Manga, func(tx *sql.Tx) error {
-		_, err := tx.Exec(`INSERT OR REPLACE INTO volume_files (manga, volume, file, cover, format, packed, built, size, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			v.Manga, v.Volume, v.File, v.Cover, v.Format, v.Packed, v.Built, v.Size, v.Created.Unix())
+		_, err := tx.Exec(`INSERT OR REPLACE INTO volume_files (manga, volume, file, cover, format, packed, built, made, size, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			v.Manga, v.Volume, v.File, v.Cover, v.Format, v.Packed, v.Built, v.Made, v.Size, v.Created.Unix())
 		return err
 	})
 }

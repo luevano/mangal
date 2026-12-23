@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ApiError, errorMessage } from '@/api/errors'
-import type { ApplyFields, ChangeResponse, MetadataResult, Plan } from '@/api/schemas'
+import type { ApplyFields, ChangeResponse, Job, MetadataResult, Plan } from '@/api/schemas'
 import { t } from '@/i18n'
 import { useStatus } from './status'
 import { useChanges } from './changes'
+import { finishedStatuses, useJobs } from './jobs'
 
 // a change to plan and apply: run asks the API with apply false (the plan) or true (with
 // the fields: the plan's hash as expect, force, confirm).
@@ -45,7 +46,8 @@ export interface ChapterPick {
   paths?: string[]
 }
 
-export type PlanStep = 'idle' | 'planning' | 'review' | 'applying' | 'confirm' | 'done' | 'error'
+export type PlanStep =
+  'idle' | 'planning' | 'review' | 'applying' | 'working' | 'confirm' | 'done' | 'error'
 
 // the plan dialog: every destructive change of the web UI goes through it, like the TUI's
 // confirm. Plan → review (lines, warnings, blocked) → apply with expect; a changed plan
@@ -64,7 +66,42 @@ export const usePlan = defineStore('plan', () => {
   // the provider asked again
   const refreshing = ref('')
 
+  // the job doing the change, while it's followed here
+  const queued = ref<Job>()
+  const job = computed(
+    () => queued.value && (useJobs().list.find((j) => j.id === queued.value!.id) ?? queued.value)
+  )
+  watch(
+    () => job.value?.status,
+    (status) => {
+      if (step.value !== 'working' || !status || !finishedStatuses.includes(status)) return
+      const j = job.value!
+      if (status === 'done') {
+        result.value = {
+          applied: true,
+          // the plan's own summary, which knows its manga, when the job says the same
+          result:
+            plan.value && plan.value.summary === j.message
+              ? {
+                  kind: plan.value.kind,
+                  summary: plan.value.summary,
+                  summary_code: plan.value.summary_code,
+                  summary_args: plan.value.summary_args,
+                  summary_refs: plan.value.summary_refs
+                }
+              : { kind: plan.value?.kind ?? '', summary: j.message || j.title }
+        }
+        step.value = 'done'
+        useChanges().bump()
+      } else {
+        error.value = j.error || t('plan.stopped')
+        step.value = 'error'
+      }
+    }
+  )
+
   function reset() {
+    queued.value = undefined
     plan.value = undefined
     result.value = undefined
     error.value = ''
@@ -168,10 +205,12 @@ export const usePlan = defineStore('plan', () => {
     try {
       const res = await withLogin(() => s.run(true, fields))
       result.value = res
-      step.value = 'done'
+      step.value = res.job ? 'working' : 'done'
       useChanges().bump()
       s.close?.()
       s.onApplied?.(res)
+      // last: a job that ended already is seen as over
+      if (res.job && step.value === 'working') queued.value = res.job
     } catch (e) {
       if (e instanceof ApiError && e.code === 'plan_changed' && e.plan) {
         plan.value = e.plan
@@ -215,6 +254,7 @@ export const usePlan = defineStore('plan', () => {
     confirmWord,
     confirmed,
     refreshing,
+    job,
     refresh,
     open,
     apply,

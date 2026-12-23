@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MultiSearch from '@/components/MultiSearch.vue'
+import NoteBox from '@/components/NoteBox.vue'
 import { useProviders } from '@/stores/providers'
 
 // a provider's manga for a form (Change provider, Retitle, Re-link, Add a watch), the same in
@@ -63,8 +64,8 @@ const samePlace = computed(
         data-test="pm-id"
       />
     </div>
-    <div v-if="samePlace" class="alert alert-warning py-1 small mb-2" data-test="pm-same-provider">
+    <NoteBox v-if="samePlace" data-test="pm-same-provider">
       {{ t('provider_manga.field.same_provider', { provider: providers.name(model.provider) }) }}
-    </div>
+    </NoteBox>
   </div>
 </template>

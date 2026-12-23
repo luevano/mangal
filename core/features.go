@@ -104,7 +104,7 @@ var Features = []Feature{
 	{Name: "volumes", Web: []string{"library-manga"}, API: []string{"listLibraryVolumes", "tagLibraryVolumes", "planLibraryVolumeTag", "previewVolumeSource", "lookupLibraryVolumes", "setLibraryVolume", "setLibraryCoverVolume", "fetchVolumeCovers"}, Script: "api",
 		CLI:           []string{"library volume ls", "library volume tag", "library volume lookup", "library volume set", "library volume cover", "library volume covers"},
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
-	{Name: "volume layout", Web: []string{"library-manga", "library"}, API: []string{"applyLayout", "setLibraryLayout"}, Script: "api", CLI: []string{"library volume layout"}, Change: KindLayout,
+	{Name: "volume layout", Web: []string{"library-manga", "library"}, API: []string{"applyLayout", "setLibraryLayout"}, Script: "api", CLI: []string{"library volume layout", "library volume make"}, Change: KindLayout,
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "chapter versions", Web: []string{"library-manga"}, API: []string{"listChapterVersions", "useChapterVersion", "deleteChapterVersion", "setKeepOriginal"}, Script: "api",
 		CLI: []string{"library version ls", "library version use", "library version rm", "library version keep-original"}, Change: KindVersion,

@@ -72,12 +72,22 @@ const loose = (m: Manga) => m.moves.filter((x) => !x.volume)
           <span v-if="v.covers" class="badge text-bg-light border">{{
             t('plan.layout.covers_inside', v.covers)
           }}</span>
+          <span v-if="v.manual" class="badge text-bg-light border">{{
+            t('volumes.make.by_hand')
+          }}</span>
+          <span v-if="v.removed" class="badge text-bg-warning">{{
+            t('plan.layout.removed', v.removed)
+          }}</span>
+          <span v-if="v.added" class="badge text-bg-success">{{
+            t('plan.layout.added', v.added)
+          }}</span>
+          <span v-for="s in v.steps" :key="s" class="badge text-bg-secondary">{{ s }}</span>
           <span class="badge" :class="BADGE[v.action]" data-test="layout-action">{{
             t(`plan.layout.action.${v.action}`)
           }}</span>
         </template>
         <div v-if="v.why" class="text-danger">{{ v.why }}</div>
-        <div v-if="v.missing?.length" class="text-warning">
+        <div v-if="v.missing?.length" class="text-warning-emphasis">
           <i class="bi bi-exclamation-triangle me-1" />{{
             t('volumes.missing', { chapters: numberRanges(v.missing) })
           }}
@@ -86,7 +96,7 @@ const loose = (m: Manga) => m.moves.filter((x) => !x.volume)
           {{ t('plan.layout.waits_last') }}
         </div>
         <button
-          v-if="v.book"
+          v-if="v.book && !v.manual"
           type="button"
           class="opens btn btn-sm btn-outline-secondary py-0 my-1"
           :title="t('volumes.preview.tip')"

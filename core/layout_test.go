@@ -288,3 +288,89 @@ func TestPlanTag(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list.Volumes[0].Chapters, 4)
 }
+
+// A volume made by hand has the pages it was asked with, the chapters' files keep theirs, the
+// layout leaves it alone and making it again does the same.
+func TestVolumeMake(t *testing.T) {
+	for _, pack := range []bool{false, true} {
+		t.Run(fmt.Sprintf("pack %v", pack), func(t *testing.T) {
+			c, root := testCore(t)
+			ctx := context.Background()
+			m := addManga(t, c, "M", "p", "1", "M", 1, 2, 3)
+			for _, d := range downloadsOf(t, c, m.ID) {
+				n := uint64(d.Chapter) * 10
+				writeTestCBZ(t, d.Path, encodePNG(t, testArt(n)), encodePNG(t, testArt(n+1)), encodePNG(t, testArt(n+2)))
+			}
+			_, err := c.Library.Scan(ctx, ScanOptions{})
+			require.NoError(t, err)
+			volume := float32(1)
+			_, err = c.Volumes.Tag(ctx, m.ID, []VolumeChapterRef{{Number: 1}, {Number: 2}}, &volume)
+			require.NoError(t, err)
+			extra, err := c.Covers.Add(ctx, m.ID, encodePNG(t, testArt(40)), CoverUpload{})
+			require.NoError(t, err)
+			front, err := c.Covers.Add(ctx, m.ID, encodePNG(t, testArt(41)), CoverUpload{Volume: 1})
+			require.NoError(t, err)
+			apply := func(r LayoutReq) {
+				t.Helper()
+				r.Mangas = []int64{m.ID}
+				plan, err := c.Changes.Plan(ctx, r)
+				require.NoError(t, err)
+				require.Empty(t, plan.Blocked)
+				require.False(t, plan.Nothing)
+				time.Sleep(time.Second)
+				_, err = c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
+				require.NoError(t, err)
+			}
+			count := func(p string) int {
+				t.Helper()
+				ch, err := pages.Open(c.env.FS, p)
+				require.NoError(t, err)
+				return len(ch.Pages)
+			}
+			before := map[float32]string{}
+			for _, d := range downloadsOf(t, c, m.ID) {
+				before[d.Chapter] = c.rel(d.Path)
+			}
+			mk := &VolumeMake{Pack: pack, Covers: []int64{front.ID, extra.ID}, Process: &Processing{WebP: true, Quality: 50}, ProcessCovers: true,
+				Chapters: []RepackChapter{{Path: before[1], Remove: []int{2, 3}, Insert: []RepackInsert{{After: 0, Cover: extra.ID}, {After: 1, Cover: extra.ID}}}, {Path: before[2], Remove: []int{1}}}}
+			apply(LayoutReq{Volumes: []float32{1}, Make: mk})
+
+			file := filepath.Join(root, "M", "M Vol. 1.cbz")
+			require.Equal(t, 2+3+2, count(file)) // covers, chapter 1 (1 of 3, two added), chapter 2 (2 of 3)
+			for _, d := range downloadsOf(t, c, m.ID) {
+				want := 3
+				if pack {
+					want = map[float32]int{1: 3, 2: 2, 3: 3}[d.Chapter]
+				}
+				require.Equal(t, want, count(d.Path), d.Path)
+				require.Equal(t, pack && d.Chapter != 3, library.IsPacked(d.Path))
+			}
+			stale := func() bool {
+				t.Helper()
+				list, err := c.Volumes.List(ctx, m.ID)
+				require.NoError(t, err)
+				require.NotNil(t, list.Volumes[0].Make)
+				return list.Volumes[0].Stale
+			}
+			require.False(t, stale())
+			for _, l := range []*Layout{{Kind: config.LayoutFlat}, {Kind: config.LayoutFiles}, nil} {
+				plan, err := c.Changes.Plan(ctx, LayoutReq{Mangas: []int64{m.ID}, Layout: l, Incomplete: true})
+				require.NoError(t, err)
+				require.True(t, plan.Nothing, "%v", plan.Lines)
+			}
+
+			// a chapter joins it: made again the same way, once
+			_, err = c.Volumes.Tag(ctx, m.ID, []VolumeChapterRef{{Number: 3}}, &volume)
+			require.NoError(t, err)
+			require.True(t, stale())
+			apply(LayoutReq{Volumes: []float32{1}})
+			require.Equal(t, 2+3+2+3, count(file))
+			require.False(t, stale())
+
+			// taken apart when asked for
+			apply(LayoutReq{Layout: &Layout{Kind: config.LayoutFlat}, Volumes: []float32{1}})
+			require.Empty(t, c.mustVolumeFiles(t, m.ID))
+			require.Len(t, downloadsOf(t, c, m.ID), 3)
+		})
+	}
+}

@@ -1,59 +1,27 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import client, { ok } from '@/api/client'
-import { errorMessage } from '@/api/errors'
 import type { VolumeBook } from '@/api/schemas'
 import { coverFileURL, libraryPageURL } from '@/api/urls'
 import HelpText from '@/components/HelpText.vue'
 import ModalShell from '@/components/ModalShell.vue'
+import { useChapterPages } from '@/composables/chapterPages'
 import { num } from '@/composables/format'
 
 const { t } = useI18n()
 
 // a volume as its file would read, front to back: its covers, then each chapter's pages.
-// Nothing is made for it: they're the pages of the files there now. repack: a chapter's pages
-// can be added to or removed (the volume follows)
+// Nothing is made for it: they're the pages of the files there now.
 const props = defineProps<{
   open: boolean
   manga: number
   title: string
   book?: VolumeBook
-  repack?: boolean
 }>()
-const emit = defineEmits<{ close: []; repack: [path: string] }>()
+const emit = defineEmits<{ close: [] }>()
 
-interface Pages {
-  n: number
-  key?: string
-  error?: string
-}
-const pages = ref<Record<string, Pages>>({})
-let round = 0
-watch(
-  () => props.open,
-  async (open) => {
-    const mine = ++round
-    pages.value = {}
-    if (!open) return
-    // one after another, front to back
-    for (const c of props.book?.chapters ?? []) {
-      let p: Pages
-      try {
-        const r = await ok(
-          client.GET('/v1/library/mangas/{id}/pages', {
-            params: { path: { id: props.manga }, query: { path: c.path } }
-          })
-        )
-        p = r.pdf ? { n: 0, error: t('repack.pdf') } : { n: r.pages.length, key: r.key }
-      } catch (e) {
-        p = { n: 0, error: errorMessage(e) }
-      }
-      if (mine !== round) return
-      pages.value[c.path] = p
-    }
-  },
-  { immediate: true }
+const pages = useChapterPages(
+  () => props.manga,
+  () => (props.open ? (props.book?.chapters ?? []).map((c) => c.path) : [])
 )
 </script>
 
@@ -88,16 +56,6 @@ watch(
           t('volumes.preview.pages', pages[c.path]!.n)
         }}</span>
         <span v-if="!pages[c.path]" class="spinner-border spinner-border-sm text-secondary" />
-        <button
-          v-if="repack && !c.packed && pages[c.path]?.n"
-          type="button"
-          class="opens btn btn-sm btn-outline-secondary py-0 ms-auto"
-          :title="t('volumes.preview.repack_tip')"
-          data-test="preview-repack"
-          @click="emit('repack', c.path)"
-        >
-          {{ t('volumes.preview.repack') }}
-        </button>
       </div>
       <div v-if="pages[c.path]?.error" class="small text-warning">{{ pages[c.path]!.error }}</div>
       <div v-else class="page-grid">

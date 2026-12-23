@@ -9,6 +9,7 @@ import ProviderName from '@/components/ProviderName.vue'
 import StackedBar from '@/components/StackedBar.vue'
 import ServiceName from '@/components/ServiceName.vue'
 import TimeText from '@/components/TimeText.vue'
+import NoteBox from '@/components/NoteBox.vue'
 import { date, size } from '@/composables/format'
 import { groupPieces, OTHER, type Piece } from '@/composables/stacked'
 import { matchLevel, type MatchLevel } from '@/composables/match'
@@ -797,7 +798,7 @@ const bars = computed<Bar[]>(() => {
           ></i18n-t>
         </template>
       </GoToCard>
-      <div v-for="e in s.errors ?? []" :key="e" class="alert alert-warning py-1 small">{{ e }}</div>
+      <NoteBox v-for="e in s.errors ?? []" :key="e">{{ e }}</NoteBox>
     </template>
   </div>
 </template>

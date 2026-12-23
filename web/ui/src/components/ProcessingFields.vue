@@ -21,7 +21,7 @@ import { useStatus } from '@/stores/status'
 // on the server are disabled, with a link to their setting
 const { t } = useI18n()
 const model = defineModel<Processing>({ required: true })
-const props = defineProps<{ info?: ProcessingInfo; idPrefix: string }>()
+const props = defineProps<{ info?: ProcessingInfo; idPrefix: string; noFormat?: boolean }>()
 
 function set(patch: Partial<Processing>) {
   model.value = { ...model.value, ...patch }
@@ -190,7 +190,7 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
           @change="set({ quality: Number(($event.target as HTMLInputElement).value) })"
         />
       </div>
-      <div class="d-flex align-items-center gap-2 small mb-1">
+      <div v-if="!noFormat" class="d-flex align-items-center gap-2 small mb-1">
         <label :for="`${idPrefix}-format`">{{ t('processing.fields.format') }}</label>
         <select
           :id="`${idPrefix}-format`"
@@ -209,7 +209,7 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
           <option v-for="f in repackFormats" :key="f" :value="f">{{ repackFormatLabel(f) }}</option>
         </select>
       </div>
-      <UnfoldBox :open="model.format?.toUpperCase() === 'PDF'"
+      <UnfoldBox v-if="!noFormat" :open="model.format?.toUpperCase() === 'PDF'"
         ><HelpText class="mt-0 mb-1" data-test="processing-pdf-help">{{
           pdfHelp
         }}</HelpText></UnfoldBox

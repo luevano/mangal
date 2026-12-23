@@ -80,15 +80,17 @@ type configDownloadManga struct {
 }
 
 type configDownloadVolume struct {
-	CreateDir    *entry[bool, bool]
-	NameTemplate *entry[string, string]
-	Layout       *entry[string, string]
-	Format       *entry[string, libmangal.Format]
-	Chapters     *entry[string, string]
-	Covers       *entry[string, string]
-	CoverFile    *entry[bool, bool]
-	Auto         *entry[bool, bool]
-	FileTemplate *entry[string, string]
+	CreateDir      *entry[bool, bool]
+	NameTemplate   *entry[string, string]
+	Layout         *entry[string, string]
+	Format         *entry[string, libmangal.Format]
+	Chapters       *entry[string, string]
+	Covers         *entry[string, string]
+	ProcessProfile *entry[int64, int]
+	ProcessCovers  *entry[bool, bool]
+	CoverFile      *entry[bool, bool]
+	Auto           *entry[bool, bool]
+	FileTemplate   *entry[string, string]
 }
 
 type configDownloadChapter struct {

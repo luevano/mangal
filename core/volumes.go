@@ -79,6 +79,10 @@ type Layout struct {
 	CoverFile bool `json:"cover_file,omitempty"`
 	// Auto applies it after each download.
 	Auto bool `json:"auto,omitempty"`
+	// Process is done to the pages of a volume file's chapters on their way in, nil for
+	// nothing; ProcessCovers does it to the covers in front too.
+	Process       *Processing `json:"process,omitempty"`
+	ProcessCovers bool        `json:"process_covers,omitempty"`
 	// From is where the volumes are looked up.
 	From VolumeFrom `json:"from,omitzero"`
 }
@@ -105,6 +109,13 @@ func (l *Layout) Validate() error {
 		return invalid("a volume file can't be a %s", l.Format)
 	}
 	l.Format = f.String()
+	if l.Process != nil {
+		if err := l.Process.Validate(); err != nil {
+			return err
+		}
+		// the volume's is
+		l.Process.Format = ""
+	}
 	if l.Kind == config.LayoutFiles && l.Pack && !slices.Contains(library.PackFormats, f) {
 		return invalid("chapters can only be packed in a CBZ or ZIP: they couldn't be taken out of a %s", l.Format)
 	}
@@ -144,6 +155,8 @@ type VolumeEntry struct {
 	// File is the volume's file, Stale when it isn't what applying the layout would make.
 	File  *storage.VolumeFile `json:"file,omitempty"`
 	Stale bool                `json:"stale,omitempty"`
+	// Make is how a file made by hand is made, nil for one that follows the layout.
+	Make *VolumeMake `json:"make,omitempty"`
 	// Book is what its file has in it, or would.
 	Book *VolumeBook `json:"book,omitempty"`
 }
@@ -257,8 +270,12 @@ func (c *Core) layoutOf(manga int64) (*Layout, error) {
 
 func defaultLayout() Layout {
 	v := config.Download.Volume
-	return Layout{Kind: v.Layout.Get(), Format: v.Format.Get().String(), Pack: v.Chapters.Get() == config.ChaptersPack && v.Layout.Get() == config.LayoutFiles,
+	l := Layout{Kind: v.Layout.Get(), Format: v.Format.Get().String(), Pack: v.Chapters.Get() == config.ChaptersPack && v.Layout.Get() == config.LayoutFiles,
 		Covers: v.Covers.Get(), CoverFile: v.CoverFile.Get(), Auto: v.Auto.Get()}
+	if id := v.ProcessProfile.Get(); id != 0 {
+		l.Process, l.ProcessCovers = &Processing{Profile: int64(id)}, v.ProcessCovers.Get()
+	}
+	return l
 }
 
 // resolveLayout is the layout that applies: the manga's own, else the default (with where
@@ -366,7 +383,9 @@ func (c *Core) mangaVolumes(m storage.Manga) (mangaVolumes, error) {
 		}
 	}
 	for i, f := range out.files {
-		entry(f.Volume).File = &out.files[i]
+		e := entry(f.Volume)
+		e.File = &out.files[i]
+		e.Make = madeOf(f).Make
 	}
 	order := func(a, b VolumeChapter) int {
 		return cmp.Or(cmp.Compare(a.Number, b.Number), cmp.Compare(a.Apart, b.Apart), cmp.Compare(a.Path, b.Path))
@@ -404,10 +423,24 @@ func (v localVolumes) List(_ context.Context, manga int64) (VolumeList, error) {
 		if len(e.Chapters) == 0 {
 			continue
 		}
-		b := v.core.volumeBuild(mv, layout, e)
+		b := v.core.volumeBuild(mv, layout, e, e.Make)
 		mv.list.Volumes[i].Book = &b.book
+		if e.Make != nil {
+			// for another go at it: the chapters as they are now, and nothing done twice
+			mk := *e.Make
+			mk.Chapters = nil
+			for _, rc := range e.Make.Chapters {
+				for _, ch := range b.book.Chapters {
+					if !ch.Packed && library.ChapterName(ch.Path) == library.ChapterName(rc.Path) {
+						rc.Path = ch.Path
+						mk.Chapters = append(mk.Chapters, rc)
+					}
+				}
+			}
+			mv.list.Volumes[i].Make = &mk
+		}
 		if e.File != nil {
-			mv.list.Volumes[i].Stale = layout.Kind != config.LayoutFiles || e.File.Built != "" && b.key != e.File.Built
+			mv.list.Volumes[i].Stale = layout.Kind != config.LayoutFiles && e.Make == nil || e.File.Built != "" && b.key != e.File.Built
 		}
 	}
 	return mv.list, nil
@@ -743,6 +776,11 @@ func (c *Core) volumeCovers(ctx context.Context, from VolumeFrom, need func(floa
 func (v localVolumes) SetLayout(ctx context.Context, manga int64, l *Layout) (VolumeList, error) {
 	if _, err := v.core.manga(manga); err != nil {
 		return VolumeList{}, err
+	}
+	if l != nil {
+		if err := v.core.mayProcess(ctx, l.Process); err != nil {
+			return VolumeList{}, err
+		}
 	}
 	if err := v.core.setLayout(manga, l); err != nil {
 		return VolumeList{}, err

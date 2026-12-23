@@ -7453,8 +7453,46 @@ components:
         auto:
           type: boolean
           description: apply it after each download
+        process:
+          $ref: '#/components/schemas/Processing'
+        process_covers:
+          type: boolean
+          description: do the processing to the covers in front too, not only to the chapters' pages
         from:
           $ref: '#/components/schemas/VolumeFrom'
+    VolumeMake:
+      type: object
+      description: how a volume's file is made by hand, kept with it; the layout leaves it alone
+      x-go-type: core.VolumeMake
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [covers]
+      properties:
+        format:
+          type: string
+          description: CBZ, ZIP, EPUB, PDF, TAR or TARGZ; CBZ without it
+        pack:
+          type: boolean
+          description: the chapters stay only inside it (CBZ, ZIP), else they are kept in .chapters/
+        cover_file:
+          type: boolean
+          description: write the volume's main cover next to it
+        covers:
+          type: array
+          description: the manga's covers in front inside it, in order
+          items:
+            type: integer
+            format: int64
+        chapters:
+          type: array
+          description: the pages left out and added, for the chapters that have any; their own files stay as they are
+          items:
+            $ref: '#/components/schemas/RepackChapter'
+        process:
+          $ref: '#/components/schemas/Processing'
+        process_covers:
+          type: boolean
+          description: do the processing to the covers too
     LayoutSetting:
       type: object
       properties:
@@ -7797,7 +7835,9 @@ components:
           $ref: '#/components/schemas/VolumeFile'
         stale:
           type: boolean
-          description: the file isn't what applying the layout would make
+          description: the file isn't what making it now would give
+        make:
+          $ref: '#/components/schemas/VolumeMake'
         book:
           $ref: '#/components/schemas/VolumeBook'
     VolumeBook:
@@ -7900,6 +7940,8 @@ components:
             incomplete:
               type: boolean
               description: write the files of volumes that aren't complete too, and lay out a manga with a single volume
+            make:
+              $ref: '#/components/schemas/VolumeMake'
     LayoutDetail:
       type: object
       description: a layout's plan (the plan's detail of kind layout)
@@ -7980,6 +8022,20 @@ components:
         covers:
           type: integer
           description: covers in front inside it
+        manual:
+          type: boolean
+          description: made by hand, the layout leaves it alone
+        removed:
+          type: integer
+          description: pages left out
+        added:
+          type: integer
+          description: pages put in
+        steps:
+          type: array
+          description: what is done to its pages
+          items:
+            type: string
         size:
           type: integer
           format: int64

@@ -3,6 +3,7 @@ package core
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -42,6 +43,46 @@ type LayoutReq struct {
 	// Incomplete writes the files of volumes that aren't complete too, and lays out a manga
 	// with a single volume.
 	Incomplete bool `json:"incomplete,omitempty"`
+	// Make makes the one volume's file by hand, as it says and not by the layout. It's kept with
+	// the file: the layout leaves it alone, and making it again does the same.
+	Make *VolumeMake `json:"make,omitempty"`
+}
+
+// VolumeMake is how a volume's file is made by hand.
+type VolumeMake struct {
+	// Format, Pack and CoverFile are as the Layout's.
+	Format    string `json:"format,omitempty"`
+	Pack      bool   `json:"pack,omitempty"`
+	CoverFile bool   `json:"cover_file,omitempty"`
+	// Covers are the manga's covers in front inside it, in order.
+	Covers []int64 `json:"covers"`
+	// Chapters are the pages left out and added, for the chapters that have any. The chapters'
+	// own files stay as they are.
+	Chapters []RepackChapter `json:"chapters,omitempty"`
+	// Process is done to every chapter's pages, ProcessCovers to the covers too.
+	Process       *Processing `json:"process,omitempty"`
+	ProcessCovers bool        `json:"process_covers,omitempty"`
+}
+
+func (v VolumeMake) layout(from VolumeFrom) Layout {
+	return Layout{Kind: config.LayoutFiles, Format: v.Format, Pack: v.Pack, Covers: config.CoversAll, CoverFile: v.CoverFile, Process: v.Process, ProcessCovers: v.ProcessCovers, From: from}
+}
+
+// volumeMade is storage.VolumeFile.Made: Make for one made by hand, and what was done to the
+// pages, not to do it twice to the chapters that are only inside it.
+type volumeMade struct {
+	Make    *VolumeMake `json:"make,omitempty"`
+	Process *Processing `json:"process,omitempty"`
+}
+
+func madeOf(f storage.VolumeFile) volumeMade {
+	var m volumeMade
+	if f.Made != "" {
+		if err := json.Unmarshal([]byte(f.Made), &m); err != nil {
+			log.Warn("volume file %q: %s", f.File, err)
+		}
+	}
+	return m
 }
 
 func (LayoutReq) Kind() Kind { return KindLayout }
@@ -107,6 +148,12 @@ type LayoutVolume struct {
 	Cover  string `json:"cover,omitempty"`
 	Covers int    `json:"covers,omitempty"`
 	Size   int64  `json:"size"`
+	// Manual is one made by hand, that the layout leaves alone.
+	Manual bool `json:"manual,omitempty"`
+	// Removed and Added are the pages left out and put in, Steps what's done to the others.
+	Removed int      `json:"removed,omitempty"`
+	Added   int      `json:"added,omitempty"`
+	Steps   []string `json:"steps,omitempty"`
 	// Book is what its file will have in it, for a file per volume.
 	Book *VolumeBook `json:"book,omitempty"`
 }
@@ -132,6 +179,9 @@ type volumeBuild struct {
 	key    string
 	why    string
 	book   VolumeBook
+	// made is how, process its steps (its profile's)
+	made    volumeMade
+	process *Processing
 }
 
 type layoutPlan struct {
@@ -162,8 +212,11 @@ func (c *Core) volumeInput(m storage.Manga, volume float32) libmangal.NameInput 
 	return libmangal.NameInput{Manga: mangadata.MangaInfo{Title: m.Title}, Volume: mangadata.VolumeInfo{Number: volume}}
 }
 
-// volumeBuild is the volume's file by the layout.
-func (c *Core) volumeBuild(mv mangaVolumes, l Layout, e VolumeEntry) volumeBuild {
+// volumeBuild is the volume's file by the layout, or by hand when mk isn't nil.
+func (c *Core) volumeBuild(mv mangaVolumes, l Layout, e VolumeEntry, mk *VolumeMake) volumeBuild {
+	if mk != nil {
+		l = mk.layout(l.From)
+	}
 	f := l.format()
 	b := volumeBuild{name: template.VolumeFile(c.volumeInput(mv.m, e.Number)) + f.Extension(), pack: l.Pack,
 		Volume: e.Number, Title: e.Title, Format: f, WriteVolume: config.Download.Metadata.ComicInfoXMLVolume.Get()}
@@ -210,11 +263,24 @@ func (c *Core) volumeBuild(mv mangaVolumes, l Layout, e VolumeEntry) volumeBuild
 		// the main one first
 		inside = append([]int64{main.ID}, slices.DeleteFunc(slices.Clone(e.Covers), func(id int64) bool { return id == main.ID })...)
 	}
-	switch l.Covers {
-	case config.CoversNone:
+	switch {
+	case mk != nil:
+		inside = slices.DeleteFunc(slices.Clone(mk.Covers), func(id int64) bool { _, ok := byID[id]; return !ok })
+	case l.Covers == config.CoversNone:
 		inside = nil
-	case config.CoversMain:
+	case l.Covers == config.CoversMain:
 		inside = inside[:min(1, len(inside))]
+	}
+	b.made.Make = mk
+	if l.Process != nil {
+		p, err := resolveProcessing(c.env.Storage.Library().DB, *l.Process)
+		if err != nil {
+			b.why = err.Error()
+		}
+		p.Profile, p.Format = 0, ""
+		if p.Any() {
+			b.process, b.made.Process = &p, &p
+		}
 	}
 	key := struct {
 		Name, Title string
@@ -222,6 +288,8 @@ func (c *Core) volumeBuild(mv mangaVolumes, l Layout, e VolumeEntry) volumeBuild
 		Cover       string
 		Covers      []string
 		Chapters    [][2]string
+		// Made is absent for what an older mangal made
+		Made string `json:",omitempty"`
 	}{Name: b.name, Title: b.Title, Pack: b.pack, Mark: b.WriteVolume}
 	for _, id := range inside {
 		if path, err := c.coverPath(mv.m, byID[id]); err == nil {
@@ -236,8 +304,97 @@ func (c *Core) volumeBuild(mv mangaVolumes, l Layout, e VolumeEntry) volumeBuild
 	for _, d := range b.chosen {
 		key.Chapters = append(key.Chapters, [2]string{library.ChapterName(d.Path), d.Hash})
 	}
+	if b.made != (volumeMade{}) {
+		key.Made = storage.BuiltJSON(b.made) + strconv.FormatBool(l.ProcessCovers)
+	}
 	b.key = storage.BuiltJSON(key)
 	return b
+}
+
+// volumeEdits works out what's done to the volume's pages on their way in, for v's plan: the
+// file's to be made. asked is the make of the request, its pages counted as they are now; the
+// file's own was done already to the chapters that are only inside it.
+func (c *Core) volumeEdits(m storage.Manga, b *volumeBuild, e VolumeEntry, processCovers, asked bool, v *LayoutVolume) error {
+	var up *library.Upscaler
+	var p Processing
+	if b.process != nil {
+		p = *b.process
+		if p.Upscale != nil {
+			var err error
+			if up, err = readyUpscaler(*p.Upscale); err != nil {
+				b.why = err.Error()
+				return nil
+			}
+		}
+		v.Steps = p.Steps()
+	}
+	done := false
+	if e.File != nil {
+		was := madeOf(*e.File).Process
+		done = was != nil && b.process != nil && storage.BuiltJSON(was) == storage.BuiltJSON(b.process)
+	}
+	pages := map[string]RepackChapter{}
+	if b.made.Make != nil {
+		for _, rc := range b.made.Make.Chapters {
+			pages[library.ChapterName(rc.Path)] = rc
+		}
+	}
+	b.Edits = map[int]library.RepackOptions{}
+	for i, d := range b.chosen {
+		inside := library.IsPacked(d.Path)
+		var o library.RepackOptions
+		if b.process == nil || inside && done {
+			o, _, _ = c.repackOptions(Processing{}, nil, d.Path, d.Format)
+		} else {
+			o, _, _ = c.repackOptions(p, up, d.Path, d.Format)
+		}
+		if rc := pages[library.ChapterName(d.Path)]; asked || !inside {
+			o.Remove = rc.Remove
+			for _, in := range rc.Insert {
+				_, cv, err := c.cover(m.ID, in.Cover)
+				if err != nil {
+					return err
+				}
+				path, err := c.coverPath(m, cv)
+				if err != nil {
+					return err
+				}
+				o.Insert = append(o.Insert, library.PageInsert{After: in.After, File: path})
+			}
+		}
+		if len(o.Remove)+len(o.Insert) == 0 && (b.process == nil || inside && done) {
+			continue
+		}
+		number := stringutil.FormatFloat32(d.Chapter)
+		plan, err := library.PlanRepack(c.env.FS, d.Path, o)
+		switch {
+		case err != nil:
+			b.why = fmt.Sprintf("chapter %s: %s", number, err)
+			return nil
+		case len(plan.Bad) != 0:
+			b.why = fmt.Sprintf("chapter %s has %d pages, no page %v", number, plan.Pages, plan.Bad)
+			return nil
+		case plan.Pages-plan.Removed+len(o.Insert) == 0:
+			b.why = fmt.Sprintf("chapter %s would have no pages left", number)
+			return nil
+		}
+		if up != nil || o.WebP || o.Split {
+			info, _ := c.chapterInfo(d.Path)
+			if mem := estimateMemory(info, o, plan.Removed).decide(o.Format); mem.Blocked != "" {
+				b.why = fmt.Sprintf("chapter %s %s", number, mem.Blocked)
+				return nil
+			}
+		}
+		o.Stream = true
+		v.Removed, v.Added = v.Removed+plan.Removed, v.Added+len(o.Insert)
+		b.Edits[i] = o
+	}
+	if b.process != nil && processCovers && len(b.Covers) != 0 {
+		o, _, _ := c.repackOptions(p, up, b.chosen[0].Path, b.chosen[0].Format)
+		o.Stream = true
+		b.CoverEdit = &o
+	}
+	return nil
 }
 
 // planLayout works out where every file of the manga goes by the layout.
@@ -256,7 +413,7 @@ func (c *Core) planLayout(m storage.Manga, r LayoutReq) (LayoutManga, error) {
 	}
 	p := &layoutPlan{m: m, layout: l}
 	out := LayoutManga{Manga: m.ID, Title: m.Title, Layout: l, Volumes: []LayoutVolume{}, Moves: []LayoutMove{}, plan: p}
-	if l.Kind == config.LayoutNone || l.Kind == "" {
+	if (l.Kind == config.LayoutNone || l.Kind == "") && r.Make == nil && !byHand(mv, r) {
 		return out, nil
 	}
 	known := 0
@@ -304,6 +461,19 @@ func (c *Core) planLayout(m storage.Manga, r LayoutReq) (LayoutManga, error) {
 		if len(r.Volumes) != 0 && !slices.Contains(r.Volumes, e.Number) {
 			continue
 		}
+		mk := r.Make
+		if mk == nil && r.Layout == nil && len(r.Volumes) != 0 {
+			mk = e.Make
+		}
+		v.Manual = mk != nil || e.Make != nil && len(r.Volumes) == 0
+		if v.Manual && mk == nil && len(e.Chapters) != 0 {
+			for _, ch := range e.Chapters {
+				taken[ch.dl.Path] = true
+			}
+			v.File = e.File.File
+			out.Volumes = append(out.Volumes, v)
+			continue
+		}
 		if len(e.Chapters) == 0 {
 			// its chapters are in another volume now
 			if open(e) {
@@ -326,12 +496,12 @@ func (c *Core) planLayout(m storage.Manga, r LayoutReq) (LayoutManga, error) {
 			}
 		}
 		switch {
-		case l.Kind == config.LayoutFlat || single && e.File == nil:
+		case mk == nil && (l.Kind == config.LayoutFlat || single && e.File == nil):
 			loose(dir)
-		case l.Kind == config.LayoutFolders:
+		case mk == nil && l.Kind == config.LayoutFolders:
 			folder := filepath.Join(dir, template.Volume(c.volumeInput(m, e.Number)))
 			loose(folder)
-			if b := c.volumeBuild(mv, l, e); b.cover != nil {
+			if b := c.volumeBuild(mv, l, e, nil); b.cover != nil {
 				to := filepath.Join(folder, "cover"+filepath.Ext(b.cover.File))
 				if same, err := c.sameCover(to, *b.cover); err != nil {
 					return out, err
@@ -344,18 +514,30 @@ func (c *Core) planLayout(m storage.Manga, r LayoutReq) (LayoutManga, error) {
 				}
 			}
 		default:
-			b := c.volumeBuild(mv, l, e)
+			b := c.volumeBuild(mv, l, e, mk)
 			b.RightToLeft = true
 			if rtl, known := library.RightToLeft(c.env.FS, b.chosen[0].Path, b.chosen[0].Format); known {
 				b.RightToLeft = rtl
 			}
 			v.File, v.Covers, v.Book = b.name, len(b.Covers), &b.book
-			current := e.File != nil && (e.File.Built == b.key || e.File.Built == "" && e.File.File == b.name)
+			// asked by hand with pages left out or added again: what it's made of changed
+			again := r.Make != nil && len(r.Make.Chapters) != 0 && e.File != nil && e.File.Packed
+			current := e.File != nil && (e.File.Built == b.key && !again || e.File.Built == "" && e.File.File == b.name && mk == nil)
+			waits := !e.Complete && !r.Incomplete && e.File == nil && mk == nil
+			if !current && !waits && b.why == "" {
+				processCovers := l.ProcessCovers
+				if mk != nil {
+					processCovers = mk.ProcessCovers
+				}
+				if err := c.volumeEdits(m, &b, e, processCovers, r.Make != nil, &v); err != nil {
+					return out, err
+				}
+			}
 			switch {
 			case current:
 			case b.why != "":
 				v.Action, v.Why = VolumeCant, b.why
-			case !e.Complete && !r.Incomplete && e.File == nil:
+			case waits:
 				v.Action = VolumeWaits
 				for _, ch := range e.Chapters {
 					place(ch.dl, dir, out2how(ch.dl, MoveFile))
@@ -405,6 +587,20 @@ func (c *Core) planLayout(m storage.Manga, r LayoutReq) (LayoutManga, error) {
 		out.Moves = append(out.Moves, LayoutMove{Chapter: mv.dl.Chapter, Volume: mv.volume, How: mv.how, From: rel(dir, mv.from), To: rel(dir, mv.to)})
 	}
 	return out, nil
+}
+
+// mayProcess is whether ctx's user may use the processing: its profile is one they see.
+func (c *Core) mayProcess(ctx context.Context, p *Processing) error {
+	if p == nil {
+		return nil
+	}
+	_, err := c.requestProcessing(ctx, *p)
+	return err
+}
+
+// byHand is whether the request is for a volume made by hand, to make it again.
+func byHand(mv mangaVolumes, r LayoutReq) bool {
+	return r.Layout == nil && slices.ContainsFunc(mv.list.Volumes, func(e VolumeEntry) bool { return e.Make != nil && slices.Contains(r.Volumes, e.Number) })
 }
 
 func rel(dir, p string) string {
@@ -467,9 +663,28 @@ func (r LayoutReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if len(r.Mangas) == 0 {
 		return nil, invalid("give the mangas to lay out")
 	}
+	if r.Make != nil {
+		if len(r.Mangas) != 1 || len(r.Volumes) != 1 || r.Layout != nil {
+			return nil, invalid("a volume file is made by hand one at a time: give one manga and one volume, without a layout")
+		}
+		mk := *r.Make
+		l := mk.layout(VolumeFrom{})
+		if err := l.Validate(); err != nil {
+			return nil, err
+		}
+		if err := c.mayProcess(ctx, l.Process); err != nil {
+			return nil, err
+		}
+		mk.Format, mk.Process = l.Format, l.Process
+		mk.Chapters = slices.DeleteFunc(slices.Clone(mk.Chapters), func(rc RepackChapter) bool { return len(rc.Remove)+len(rc.Insert) == 0 })
+		r.Make = &mk
+	}
 	if r.Layout != nil {
 		l := *r.Layout
 		if err := l.Validate(); err != nil {
+			return nil, err
+		}
+		if err := c.mayProcess(ctx, l.Process); err != nil {
 			return nil, err
 		}
 		r.Layout = &l
@@ -508,7 +723,7 @@ func (r LayoutReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			if err != nil {
 				return nil, err
 			}
-			saves = saves || own == nil || *own != lm.Layout
+			saves = saves || own == nil || storage.BuiltJSON(own) != storage.BuiltJSON(lm.Layout)
 		}
 		if !lm.plan.nothing() {
 			todo++
@@ -528,7 +743,7 @@ func (r LayoutReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 				lines.msgs(tx(layoutVolumeLine[v.Action], "volume", n, "file", v.File, "chapters", chapters))
 				d.Adds += v.Size
 				if len(v.Missing) != 0 {
-					warnings.msgs(tx("plan.warning.layout.incomplete", "volume", n, "title", m.Title, "missing", library.Ranges(v.Missing)))
+					warnings.msgs(tx("plan.warning.layout.incomplete", "volume", "Vol. "+n, "title", m.Title, "missing", library.Ranges(v.Missing)))
 				}
 			case VolumeWaits:
 				waiting = true
@@ -538,7 +753,7 @@ func (r LayoutReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 					lines.msgs(tx("plan.line.layout.waits_last", "volume", n))
 				}
 			case VolumeCant:
-				warnings.msgs(tx("plan.warning.layout.cant", "volume", n, "title", m.Title, "why", v.Why))
+				warnings.msgs(tx("plan.warning.layout.cant", "volume", "Vol. "+n, "title", m.Title, "why", v.Why))
 			case VolumeOpens:
 				lines.msgs(tx("plan.line.layout.opens", "volume", n, "file", v.File, "chapters", chapters))
 			case VolumeMoves:
@@ -560,24 +775,28 @@ func (r LayoutReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		}
 	}
 	if built {
-		warnings.msgs(tx("plan.warning.layout.volume_books"))
+		warnings.msgs(tx("plan.warning.layout.volume_books", "komga", "Komga", "kavita", "Kavita"))
 		if !packed {
-			warnings.msgs(tx("plan.warning.layout.twice", "size", stringutil.HumanSize(d.Adds)))
+			warnings.msgs(tx("plan.warning.layout.twice", "dir", library.ChaptersDir+"/", "size", stringutil.HumanSize(d.Adds)))
 		}
 	}
 	if packed {
 		warnings.msgs(tx("plan.warning.layout.packed"))
 	}
 	if foldered {
-		warnings.msgs(tx("plan.warning.layout.komga_folders"))
+		warnings.msgs(tx("plan.warning.layout.komga_folders", "komga", "Komga", "kavita", "Kavita"))
 	}
 	if moved {
-		warnings.msgs(tx("plan.warning.layout.readers"))
+		warnings.msgs(tx("plan.warning.layout.readers", "komga", "Komga", "kavita", "Kavita"))
 	}
 	_ = waiting
 	sum := Text{"plan.summary.layout_many", map[string]string{"n": strconv.Itoa(len(d.Mangas))}}
 	if len(d.Mangas) == 1 {
-		sum = Text{"plan.summary.layout", map[string]string{"manga": strconv.FormatInt(one.ID, 10), "title": one.Title, "layout": d.Mangas[0].Layout.Kind}}
+		sum = Text{"plan.summary.layout", map[string]string{"manga": strconv.FormatInt(one.ID, 10), "title": one.Title}}
+		if r.Make != nil {
+			sum.Code = "plan.summary.volume_make"
+			sum.Args["volume"] = stringutil.FormatFloat32(r.Volumes[0])
+		}
 	}
 	summary := sum.String()
 	if saves {
@@ -726,7 +945,7 @@ func (c *Core) applyLayout(ctx context.Context, files library.Files, batch strin
 				}
 			}
 		}
-		v := storage.VolumeFile{Manga: p.m.ID, Volume: b.build.Volume, File: b.build.name, Format: b.build.Format.String(), Packed: b.build.pack, Created: time.Now()}
+		v := storage.VolumeFile{Manga: p.m.ID, Volume: b.build.Volume, File: b.build.name, Format: b.build.Format.String(), Packed: b.build.pack, Made: storage.BuiltJSON(b.build.made), Created: time.Now()}
 		if info, err := c.env.FS.Stat(to); err == nil {
 			v.Size = info.Size()
 		}
@@ -767,7 +986,7 @@ func (c *Core) applyLayout(ctx context.Context, files library.Files, batch strin
 			continue
 		}
 		f := *e.File
-		f.Built = c.volumeBuild(mv, p.layout, e).key
+		f.Built = c.volumeBuild(mv, p.layout, e, e.Make).key
 		if err := lib.SetVolumeFile(f); err != nil {
 			return err
 		}
@@ -847,14 +1066,14 @@ func (c *Core) layoutAfterDownload(ctx context.Context, mangas []int64) {
 
 // LayoutJob is the job that applies the layout (its plan's hash expect, "" for any).
 func (c *Core) LayoutJob(req LayoutReq, expect, origin string) jobs.Spec {
-	title := fmt.Sprintf("lay out %s", stringutil.Quantify(len(req.Mangas), "manga", "mangas"))
+	title := fmt.Sprintf("update the files of %s", stringutil.Quantify(len(req.Mangas), "manga", "mangas"))
 	if len(req.Mangas) == 1 {
 		if m, err := c.manga(req.Mangas[0]); err == nil {
-			title = m.Title + ": lay out the volumes"
+			title = m.Title + ": update the files by volume"
 		}
 	}
 	return jobs.Spec{Kind: jobs.KindRepack, Title: title, Origin: origin, Run: func(ctx context.Context, p *jobs.Progress) error {
-		p.Running("laying out")
+		p.Running("writing the files")
 		ctx = progress.WithReporter(ctx, func(s progress.Status) {
 			p.Message(s.String())
 			if s.Total > 0 {
