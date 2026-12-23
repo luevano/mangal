@@ -786,6 +786,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/covers/from": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+         * @description The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+         */
+        post: operations["addLibraryCoverFrom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/covers/fetch": {
         parameters: {
             query?: never;
@@ -4494,6 +4514,14 @@ export interface components {
             active?: number;
             warnings?: string[];
         };
+        CoverFromRequest: {
+            /** @description a metadata site (its key, code or name) or a provider id */
+            source: string;
+            /** @description the source's id of the manga */
+            id: string;
+            /** @description finds it on a provider that can't get a manga by its id (its title) */
+            query?: string;
+        };
         CoverPrecedenceRequest: {
             /** @description pinned, newest or a source order ("provider, anilist"); empty for the default */
             precedence: string;
@@ -7345,6 +7373,33 @@ export interface operations {
                 };
                 content: {
                     "image/*": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addLibraryCoverFrom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverFromRequest"];
+            };
+        };
+        responses: {
+            /** @description the cover */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryCover"];
                 };
             };
             default: components["responses"]["Error"];

@@ -719,6 +719,24 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers/fetch (the `FetchLibraryCovers` operationId).
 	FetchLibraryCovers(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AddLibraryCoverFromWithBody Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+	//
+	// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/covers/from (the `AddLibraryCoverFrom` operationId).
+	AddLibraryCoverFromWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddLibraryCoverFrom Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+	//
+	// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/covers/from (the `AddLibraryCoverFrom` operationId).
+	AddLibraryCoverFrom(ctx context.Context, id IDParam, body AddLibraryCoverFromJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SetLibraryCoverPrecedenceWithBody Set which new cover becomes a library manga's cover.jpg (its own download.manga.cover_precedence)
 	//
 	// Takes any type of body and a specified content type.
@@ -3439,6 +3457,44 @@ func (c *Client) AddLibraryCoverWithBody(ctx context.Context, id IDParam, conten
 // Corresponds with POST /v1/library/mangas/{id}/covers/fetch (the `FetchLibraryCovers` operationId).
 func (c *Client) FetchLibraryCovers(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewFetchLibraryCoversRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddLibraryCoverFromWithBody Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+//
+// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/covers/from (the `AddLibraryCoverFrom` operationId).
+func (c *Client) AddLibraryCoverFromWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddLibraryCoverFromRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddLibraryCoverFrom Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+//
+// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/covers/from (the `AddLibraryCoverFrom` operationId).
+func (c *Client) AddLibraryCoverFrom(ctx context.Context, id IDParam, body AddLibraryCoverFromJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddLibraryCoverFromRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9536,6 +9592,53 @@ func NewFetchLibraryCoversRequest(server string, id IDParam) (*http.Request, err
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewAddLibraryCoverFromRequest calls the generic AddLibraryCoverFrom builder with application/json body
+func NewAddLibraryCoverFromRequest(server string, id IDParam, body AddLibraryCoverFromJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddLibraryCoverFromRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewAddLibraryCoverFromRequestWithBody constructs an http.Request for the AddLibraryCoverFrom method, with any body, and a specified content type
+func NewAddLibraryCoverFromRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/covers/from", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -16349,6 +16452,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers/fetch (the `FetchLibraryCovers` operationId).
 	FetchLibraryCoversWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*FetchLibraryCoversResponse, error)
 
+	// AddLibraryCoverFromWithBodyWithResponse Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+	//
+	// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/covers/from (the `AddLibraryCoverFrom` operationId).
+	AddLibraryCoverFromWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddLibraryCoverFromResponse, error)
+
+	// AddLibraryCoverFromWithResponse Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+	//
+	// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/covers/from (the `AddLibraryCoverFrom` operationId).
+	AddLibraryCoverFromWithResponse(ctx context.Context, id IDParam, body AddLibraryCoverFromJSONRequestBody, reqEditors ...RequestEditorFn) (*AddLibraryCoverFromResponse, error)
+
 	// SetLibraryCoverPrecedenceWithBodyWithResponse Set which new cover becomes a library manga's cover.jpg (its own download.manga.cover_precedence)
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -20716,6 +20837,54 @@ func (r FetchLibraryCoversResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r FetchLibraryCoversResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddLibraryCoverFromResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LibraryCover
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AddLibraryCoverFromResponse) GetJSON200() *LibraryCover {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddLibraryCoverFromResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddLibraryCoverFromResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddLibraryCoverFromResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddLibraryCoverFromResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddLibraryCoverFromResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27522,6 +27691,36 @@ func (c *ClientWithResponses) FetchLibraryCoversWithResponse(ctx context.Context
 	return ParseFetchLibraryCoversResponse(rsp)
 }
 
+// AddLibraryCoverFromWithBodyWithResponse Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+//
+// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/covers/from (the `AddLibraryCoverFrom` operationId).
+func (c *ClientWithResponses) AddLibraryCoverFromWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddLibraryCoverFromResponse, error) {
+	rsp, err := c.AddLibraryCoverFromWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddLibraryCoverFromResponse(rsp)
+}
+
+// AddLibraryCoverFromWithResponse Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+//
+// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/covers/from (the `AddLibraryCoverFrom` operationId).
+func (c *ClientWithResponses) AddLibraryCoverFromWithResponse(ctx context.Context, id IDParam, body AddLibraryCoverFromJSONRequestBody, reqEditors ...RequestEditorFn) (*AddLibraryCoverFromResponse, error) {
+	rsp, err := c.AddLibraryCoverFrom(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddLibraryCoverFromResponse(rsp)
+}
+
 // SetLibraryCoverPrecedenceWithBodyWithResponse Set which new cover becomes a library manga's cover.jpg (its own download.manga.cover_precedence)
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -31982,6 +32181,39 @@ func ParseFetchLibraryCoversResponse(rsp *http.Response) (*FetchLibraryCoversRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest CoverFetch
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddLibraryCoverFromResponse parses an HTTP response from a AddLibraryCoverFromWithResponse call
+func ParseAddLibraryCoverFromResponse(rsp *http.Response) (*AddLibraryCoverFromResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddLibraryCoverFromResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LibraryCover
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

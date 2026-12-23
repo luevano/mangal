@@ -54,6 +54,15 @@ func (r remoteCovers) Add(ctx context.Context, manga int64, data []byte) (storag
 	return apiconv.CoverOf(manga, cv), err
 }
 
+func (r remoteCovers) AddFrom(ctx context.Context, manga int64, from core.CoverFrom) (storage.Cover, error) {
+	resp, err := r.c.API.AddLibraryCoverFromWithResponse(ctx, manga, apiv1.CoverFromRequest{Source: from.Source, Id: from.ID, Query: &from.Query})
+	if err != nil {
+		return storage.Cover{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	cv, err := answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+	return apiconv.CoverOf(manga, cv), err
+}
+
 func (r remoteCovers) SetPrecedence(ctx context.Context, manga int64, precedence string) (core.CoverList, error) {
 	resp, err := r.c.API.SetLibraryCoverPrecedenceWithResponse(ctx, manga, apiv1.CoverPrecedenceRequest{Precedence: precedence})
 	if err != nil {

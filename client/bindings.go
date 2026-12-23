@@ -134,7 +134,7 @@ func boundMetadata(ctx context.Context, c metadataProvider, code metadata.IDCode
 		return nil, fmt.Errorf("get %s manga %d: %w", src.Name, n, err)
 	}
 	if !found {
-		return nil, fmt.Errorf("%s manga %d not found", src.Name, n)
+		return nil, fmt.Errorf("%s manga %d: %w", src.Name, n, libmangal.ErrNotFound)
 	}
 	recordTitle(code, id, meta)
 	return meta, nil

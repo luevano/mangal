@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/libmangal"
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
@@ -50,9 +51,22 @@ type Covers interface {
 	// Add keeps an uploaded cover (custom), not made active. The same bytes again are the
 	// cover they already are.
 	Add(ctx context.Context, manga int64, data []byte) (storage.Cover, error)
+	// AddFrom keeps the cover of another manga (a metadata site's, a provider's), not made
+	// active. The manga isn't linked to it.
+	AddFrom(ctx context.Context, manga int64, from CoverFrom) (storage.Cover, error)
 	// SetPrecedence sets the manga's own precedence (config.ParseCoverPrecedence, "" for
 	// download.manga.cover_precedence).
 	SetPrecedence(ctx context.Context, manga int64, precedence string) (CoverList, error)
+}
+
+// CoverFrom is the manga a cover is taken from.
+type CoverFrom struct {
+	// Source is a metadata site (its key, code or name) or a provider id.
+	Source string `json:"source"`
+	// ID is the source's id of the manga.
+	ID string `json:"id"`
+	// Query finds it on a provider that can't get a manga by its id.
+	Query string `json:"query,omitempty"`
 }
 
 // CoverList is a library manga's covers.
@@ -122,6 +136,61 @@ func (l localCovers) Add(ctx context.Context, manga int64, data []byte) (storage
 	if err != nil {
 		return storage.Cover{}, err
 	}
+	return c.addCover(ctx, m, CoverCustom, data)
+}
+
+func (l localCovers) AddFrom(ctx context.Context, manga int64, from CoverFrom) (storage.Cover, error) {
+	c := l.core
+	m, err := c.manga(manga)
+	if err != nil {
+		return storage.Cover{}, err
+	}
+	if from.Source == "" || from.ID == "" {
+		return storage.Cover{}, invalid("the source and its manga's id are needed")
+	}
+	if err := c.mangaFolder(m); err != nil {
+		return storage.Cover{}, err
+	}
+	source := from.Source
+	var data []byte
+	if site, serr := client.ParseMetadataSource(source); serr == nil {
+		source = string(site.Code)
+		meta, err := c.env.BindMetadata(ctx, site.Code, from.ID)
+		if err != nil {
+			return storage.Cover{}, err
+		}
+		if meta.Cover() == "" {
+			return storage.Cover{}, &NotFoundError{What: fmt.Sprintf("%s manga %s has no cover", site.Name, from.ID)}
+		}
+		if data, err = c.env.Cover(ctx, meta.Cover()); err != nil {
+			return storage.Cover{}, err
+		}
+	} else {
+		cl, release, err := c.Providers.Hold(ctx, source)
+		if errors.Is(err, client.ErrProviderNotFound) {
+			return storage.Cover{}, &NotFoundError{What: err.Error()}
+		}
+		if err != nil {
+			return storage.Cover{}, err
+		}
+		defer release()
+		pm, err := selector.Find(ctx, client.Searcher(cl), from.ID, from.Query, "")
+		if err != nil {
+			return storage.Cover{}, err
+		}
+		if pm.Info().Cover == "" {
+			return storage.Cover{}, &NotFoundError{What: fmt.Sprintf("%q has no cover on %s", pm.Info().Title, source)}
+		}
+		if data, err = cl.MangaCoverContext(ctx, pm); err != nil {
+			return storage.Cover{}, err
+		}
+	}
+	return c.addCover(ctx, m, source, data)
+}
+
+// addCover keeps the image as a cover of the manga; the same bytes again are the cover they
+// already are.
+func (c *Core) addCover(ctx context.Context, m storage.Manga, source string, data []byte) (storage.Cover, error) {
 	if len(data) > MaxCoverUpload {
 		return storage.Cover{}, invalid("the cover is bigger than %d MB", MaxCoverUpload>>20)
 	}
@@ -150,7 +219,7 @@ func (l localCovers) Add(ctx context.Context, manga int64, data []byte) (storage
 	if i := slices.IndexFunc(list, func(cv storage.Cover) bool { return cv.Hash == img.Hash }); i >= 0 {
 		return list[i], nil
 	}
-	return c.keepCover(m, CoverCustom, data, img, time.Now())
+	return c.keepCover(m, source, data, img, time.Now())
 }
 
 func (l localCovers) SetPrecedence(ctx context.Context, manga int64, precedence string) (CoverList, error) {

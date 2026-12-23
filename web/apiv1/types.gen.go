@@ -1154,6 +1154,18 @@ type CoverFetch struct {
 	Warnings *[]string       `json:"warnings,omitempty"`
 }
 
+// CoverFromRequest defines model for CoverFromRequest.
+type CoverFromRequest struct {
+	// Id the source's id of the manga
+	Id string `json:"id"`
+
+	// Query finds it on a provider that can't get a manga by its id (its title)
+	Query *string `json:"query,omitempty"`
+
+	// Source a metadata site (its key, code or name) or a provider id
+	Source string `json:"source"`
+}
+
 // CoverList defines model for CoverList.
 type CoverList struct {
 	Covers []LibraryCover `json:"covers"`
@@ -4232,6 +4244,9 @@ type LookupLibraryIDsJSONRequestBody = IDLookupRequest
 
 // LinkLibraryMangaJSONRequestBody defines body for LinkLibraryManga for application/json ContentType.
 type LinkLibraryMangaJSONRequestBody = LinkRequest
+
+// AddLibraryCoverFromJSONRequestBody defines body for AddLibraryCoverFrom for application/json ContentType.
+type AddLibraryCoverFromJSONRequestBody = CoverFromRequest
 
 // SetLibraryCoverPrecedenceJSONRequestBody defines body for SetLibraryCoverPrecedence for application/json ContentType.
 type SetLibraryCoverPrecedenceJSONRequestBody = CoverPrecedenceRequest

@@ -242,6 +242,7 @@
         "listLibraryCovers",
         "getLibraryCoverFile",
         "addLibraryCover",
+        "addLibraryCoverFrom",
         "fetchLibraryCovers",
         "setLibraryCoverPrecedence",
         "useLibraryCover"

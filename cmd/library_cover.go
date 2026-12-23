@@ -21,6 +21,7 @@ var libraryCoverUseArgs = struct {
 func init() {
 	libraryCmd.AddCommand(libraryCoverCmd)
 	libraryCoverCmd.AddCommand(libraryCoverLsCmd, libraryCoverFetchCmd, libraryCoverAddCmd, libraryCoverUseCmd, libraryCoverPrecedenceCmd)
+	libraryCoverAddCmd.Flags().StringVar(&libraryCoverAddArgs.From, "from", "", "Take the cover of this metadata site's or provider's manga, by its id")
 	libraryCoverUseCmd.Flags().BoolVar(&libraryCoverUseArgs.Apply, "apply", false, "Make it the cover file, instead of only listing what would change")
 }
 
@@ -115,17 +116,34 @@ var libraryCoverFetchCmd = &cobra.Command{
 	},
 }
 
+var libraryCoverAddArgs struct{ From string }
+
 var libraryCoverAddCmd = &cobra.Command{
-	Use:   "add <id> <file>",
+	Use:   "add <id> <file | manga id>",
 	Short: "Keep an image as a custom cover of a library manga (not made active)",
 	Long: `Keep the image (JPEG, PNG, GIF or WebP, at most 20 MB; - reads it from stdin) in the manga's
-` + library.CoversDir + `/ as a custom cover. "mangal library cover use" makes it the cover file.`,
-	Example: "  mangal library cover add 12 ~/covers/vol1.jpg",
+` + library.CoversDir + `/ as a custom cover. "mangal library cover use" makes it the cover file.
+
+With --from it's the cover of another manga: a metadata site or a provider, and its id of that
+manga. The library manga isn't linked to it.`,
+	Example: "  mangal library cover add 12 ~/covers/vol1.jpg\n  mangal library cover add 12 --from anilist 30002",
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
+		}
+		if libraryCoverAddArgs.From != "" {
+			svc, err := newServices(cmd)
+			if err != nil {
+				return err
+			}
+			c, err := svc.Covers.AddFrom(cmd.Context(), id, core.CoverFrom{Source: libraryCoverAddArgs.From, ID: args[1]})
+			if err != nil {
+				return err
+			}
+			cmd.Println(i18n.T("cli.library.cover.added", map[string]string{"cover": strconv.FormatInt(c.ID, 10), "file": c.File}))
+			return nil
 		}
 		var r io.Reader = cmd.InOrStdin()
 		if args[1] != "-" {
