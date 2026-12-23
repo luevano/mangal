@@ -15,6 +15,7 @@ import (
 	"github.com/alexedwards/argon2id"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/kitsu"
+	"github.com/luevano/mangal/v5/client/mangaupdates"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/storage"
@@ -45,7 +46,7 @@ type Permission struct {
 // Permissions are every permission, from the least to the most.
 var Permissions = []Permission{
 	{ScopeRead, "Browse the library and read the downloaded chapters (web reader, OPDS, files); see the watches, the jobs, the everyday settings and whether the server is fine. Nothing changes, no site is contacted.", nil},
-	{ScopeProgress, "Keep your own reading position and read history, synced to your own AniList/Kitsu/MyAnimeList. Every user has it; an API token can go without (read-only).", nil},
+	{ScopeProgress, "Keep your own reading position and read history, synced to your own AniList/Kitsu/MyAnimeList/MangaUpdates. Every user has it; an API token can go without (read-only).", nil},
 	{ScopeZip, "Download a whole manga's chapters as one zip (single chapter files are read). Everyone had it until it came (2026-12); take it from a read-only token, an OPDS app's.", nil},
 	{ScopeBrowse, "Search the providers and metadata sites and read chapters online: the server contacts the sites for you.", nil},
 	{ScopeDownload, "Download chapters from a provider with the server's settings (where, names, format); retry and cancel your own downloads.", []string{ScopeBrowse}},
@@ -401,7 +402,7 @@ func (l localUsers) UseLocal(ctx context.Context, name string) error {
 		return err
 	}
 	// the next login is the new user's saved account
-	return errors.Join(anilist.ResetLoginContext(ctx), kitsu.ResetLoginContext(ctx), myanimelist.ResetLoginContext(ctx))
+	return errors.Join(anilist.ResetLoginContext(ctx), kitsu.ResetLoginContext(ctx), myanimelist.ResetLoginContext(ctx), mangaupdates.ResetLoginContext(ctx))
 }
 
 func (l localUsers) Add(ctx context.Context, name, password string, perms []string) (User, error) {

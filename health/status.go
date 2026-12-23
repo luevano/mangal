@@ -257,7 +257,7 @@ type JobsStatus struct {
 
 // Account is a tracker's saved login.
 type Account struct {
-	// Service is AniList, Kitsu or MyAnimeList.
+	// Service is AniList, Kitsu, MyAnimeList or MangaUpdates.
 	Service string    `json:"service"`
 	User    string    `json:"user"`
 	Expires time.Time `json:"expires,omitzero"`

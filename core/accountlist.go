@@ -9,6 +9,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/kitsu"
+	"github.com/luevano/mangal/v5/client/mangaupdates"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/i18n"
@@ -51,8 +52,8 @@ func (e *AccountEntry) detail(code string, args map[string]string) {
 	e.Details, e.DetailCodes = append(e.Details, m.String()), append(e.DetailCodes, m)
 }
 
-// accountsOf lists every account mangal can use, logged in or not: the Anilist, Kitsu and
-// MyAnimeList logins and the accounts of the providers that have one, cached for accountsTTL
+// accountsOf lists every account mangal can use, logged in or not: the Anilist, Kitsu,
+// MyAnimeList and MangaUpdates logins and the accounts of the providers that have one, cached for accountsTTL
 // unless refresh. A provider that can't be loaded is a row with the error.
 func accountsOf(ctx context.Context, st storage.Storage, refresh bool) ([]AccountEntry, error) {
 	entries := metadataAccounts(ctx, refresh)
@@ -131,7 +132,7 @@ func DiscordAccount() AccountEntry {
 
 // metadataAccounts are the metadata providers' logins, by priority.
 func metadataAccounts(ctx context.Context, refresh bool) []AccountEntry {
-	return []AccountEntry{anilistAccount(ctx, refresh), kitsuAccount(ctx, refresh), myAnimeListAccount(ctx, refresh)}
+	return []AccountEntry{anilistAccount(ctx, refresh), kitsuAccount(ctx, refresh), myAnimeListAccount(ctx, refresh), mangaUpdatesAccount(ctx, refresh)}
 }
 
 func providerAccount(ctx context.Context, accounts storage.KV, pl libmangal.ProviderLoader, refresh bool) AccountEntry {
@@ -261,6 +262,23 @@ func kitsuAccount(ctx context.Context, refresh bool) AccountEntry {
 		check:      kitsu.CheckLogin,
 		saved: func() (savedLogin, bool, error) {
 			l, found, err := kitsu.SavedLogin()
+			return savedLogin{user: l.User, expired: l.Expired(), err: l.Err}, found, err
+		},
+	}.account(ctx, refresh)
+}
+
+// mangaUpdatesAccount is the MangaUpdates login.
+func mangaUpdatesAccount(ctx context.Context, refresh bool) AccountEntry {
+	return refreshedLogin{
+		service:    "MangaUpdates",
+		source:     metadata.IDSourceMangaUpdates,
+		enabled:    config.Metadata.MangaUpdates.Enabled.Get(),
+		enabledKey: config.Metadata.MangaUpdates.Enabled.Key,
+		provider:   mangaupdates.MangaUpdates,
+		ensure:     mangaupdates.EnsureLogin,
+		check:      mangaupdates.CheckLogin,
+		saved: func() (savedLogin, bool, error) {
+			l, found, err := mangaupdates.SavedLogin()
 			return savedLogin{user: l.User, expired: l.Expired(), err: l.Err}, found, err
 		},
 	}.account(ctx, refresh)

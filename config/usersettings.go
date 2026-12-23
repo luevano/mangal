@@ -33,6 +33,8 @@ var (
 		"Sync your reading progress to Kitsu, for the mangas you track there (if you're logged in).", permProgress, nil}
 	UserReadMyAnimeList = UserSetting{"read.history.myanimelist", true,
 		"Sync your reading progress to MyAnimeList, for the mangas you track there (if you're logged in).", permProgress, nil}
+	UserReadMangaUpdates = UserSetting{"read.history.mangaupdates", true,
+		"Sync your reading progress to MangaUpdates, for the mangas you track there (if you're logged in).", permProgress, nil}
 	UserReadAnilistOnDownload = UserSetting{"read.history.anilist_on_download", false,
 		"Set your AniList reading progress when you download chapters too, as if read (tracked mangas, if you're logged in; never lowers it).", permProgress, nil}
 	UserTimezone = UserSetting{"display.user_timezone", "",
@@ -46,7 +48,7 @@ var (
 )
 
 // UserSettings are every user setting.
-var UserSettings = []UserSetting{UserTimezone, UserReadAnilist, UserReadAnilistOnDownload, UserReadKitsu, UserReadLocal, UserReadMyAnimeList}
+var UserSettings = []UserSetting{UserTimezone, UserReadAnilist, UserReadAnilistOnDownload, UserReadKitsu, UserReadLocal, UserReadMangaUpdates, UserReadMyAnimeList}
 
 // UserSettingOf is the user setting with the key, false when it isn't one.
 func UserSettingOf(key string) (UserSetting, bool) {

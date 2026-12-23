@@ -169,7 +169,7 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/me/accounts:
     get:
-      summary: Your AniList, Kitsu and MyAnimeList accounts (your reads sync there)
+      summary: Your AniList, Kitsu, MyAnimeList and MangaUpdates accounts (your reads sync there)
       operationId: listMyAccounts
       tags: [v1, auth]
       x-mangal-scope: progress
@@ -194,7 +194,7 @@ paths:
         ended (account, or the error) once it does, waiting when it still runs after a while:
         ask again. A login ends by itself when the tracker comes back to the server
         (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url).
-        Kitsu: name and password (not kept).
+        Kitsu and MangaUpdates: name and password (not kept).
       operationId: loginMyAccount
       tags: [v1, auth]
       x-mangal-scope: progress
@@ -204,7 +204,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [anilist, kitsu, myanimelist]
+            enum: [anilist, kitsu, myanimelist, mangaupdates]
       requestBody:
         content:
           application/json:
@@ -378,7 +378,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [anilist, kitsu, myanimelist]
+            enum: [anilist, kitsu, myanimelist, mangaupdates]
       responses:
         '204':
           description: logged out
@@ -793,7 +793,7 @@ paths:
     get:
       summary: Your tracking of a library manga
       description: >-
-        One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start
+        One per tracker (AniList, Kitsu, MyAnimeList, MangaUpdates): whether you track it there, the start
         date, the chapters read and the read history's suggestion. Your reads of a manga sync
         only to the trackers it's tracked on (your read.history.* on), nothing is sent for the
         others; a row waits (pending) until the tracker has it.
@@ -3152,7 +3152,7 @@ paths:
       summary: Record a chapter read in the web reader
       description: |
         Records it in the read history (your read.history.local) and sets the reading progress
-        on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
+        on AniList, Kitsu, MyAnimeList and MangaUpdates (your read.history.*, logged in; the manga's bindings,
         else the library manga's ids), like the TUI's read. The reader skips it in incognito.
       operationId: recordRead
       tags: [v1, reader]
@@ -4146,7 +4146,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [anilist, kitsu, myanimelist]
+        enum: [anilist, kitsu, myanimelist, mangaupdates]
     ApplyParam:
       name: apply
       in: query
@@ -4433,7 +4433,7 @@ components:
       properties:
         tracker:
           type: string
-          enum: [anilist, kitsu, myanimelist]
+          enum: [anilist, kitsu, myanimelist, mangaupdates]
         name:
           type: string
         library_manga:
@@ -4475,7 +4475,7 @@ components:
           $ref: '#/components/schemas/ListStatus'
         score:
           type: integer
-          description: the score in the tracker's own scale (AniList 0-100, Kitsu 2-20, MyAnimeList 0-10), 0 none
+          description: the score in the tracker's own scale (AniList 0-100, Kitsu 2-20, MyAnimeList 0-10, MangaUpdates 10-100), 0 none
         score_label:
           type: string
           description: the score as your format there shows it (score_format)
@@ -4498,6 +4498,9 @@ components:
         has_private:
           type: boolean
           description: the tracker has private entries (AniList, Kitsu)
+        no_dates:
+          type: boolean
+          description: the tracker has no start and finish dates (MangaUpdates), these are mangal's own
         pending:
           type: boolean
           description: the tracker doesn't have it yet (not logged in, a failed send, the tracker off); sent on the next read, login or sync

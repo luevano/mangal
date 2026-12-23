@@ -15,6 +15,7 @@ import (
 
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/kitsu"
+	"github.com/luevano/mangal/v5/client/mangaupdates"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
@@ -335,6 +336,9 @@ func trackerAccounts() []health.Account {
 	}
 	if l, ok, err := myanimelist.SavedLogin(); err == nil && ok {
 		add("MyAnimeList", l.User, time.Time{}, l.Expired())
+	}
+	if l, ok, err := mangaupdates.SavedLogin(); err == nil && ok {
+		add("MangaUpdates", l.User, time.Time{}, l.Expired())
 	}
 	return out
 }

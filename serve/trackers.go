@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	neturl "net/url"
@@ -17,6 +18,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/kitsu"
+	"github.com/luevano/mangal/v5/client/mangaupdates"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
@@ -269,10 +271,14 @@ func (a *API) LoginMyAccount(ctx context.Context, request apiv1.LoginMyAccountRe
 	b := deref(request.Body)
 	var u metadata.User
 	switch {
-	case source == "kitsu":
-		u, err = kitsu.LoginPasswordFor(ctx, user, deref(b.Name), deref(b.Password))
+	case source == "kitsu", source == "mangaupdates":
+		login := kitsu.LoginPasswordFor
+		if source == "mangaupdates" {
+			login = mangaupdates.LoginPasswordFor
+		}
+		u, err = login(ctx, user, deref(b.Name), deref(b.Password))
 		if errors.Is(err, metadata.ErrUnauthorized) {
-			return nil, unprocessable(errors.New("kitsu: wrong name or password"))
+			return nil, unprocessable(fmt.Errorf("%s: wrong name or password", source))
 		}
 		if err != nil {
 			return nil, unprocessable(err)
@@ -311,6 +317,7 @@ func (a *API) LogoutMyAccount(ctx context.Context, request apiv1.LogoutMyAccount
 	}
 	logout := map[apiv1.LogoutMyAccountParamsSource]func(context.Context, string) error{
 		"anilist": anilist.LogoutFor, "kitsu": kitsu.LogoutFor, "myanimelist": myanimelist.LogoutFor,
+		"mangaupdates": mangaupdates.LogoutFor,
 	}[request.Source]
 	if err := logout(ctx, user); err != nil {
 		return nil, err

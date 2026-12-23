@@ -441,9 +441,10 @@ func (e TrackerAccountLogin) Valid() bool {
 
 // Defines values for TrackerParam.
 const (
-	TrackerParamAnilist     TrackerParam = "anilist"
-	TrackerParamKitsu       TrackerParam = "kitsu"
-	TrackerParamMyanimelist TrackerParam = "myanimelist"
+	TrackerParamAnilist      TrackerParam = "anilist"
+	TrackerParamKitsu        TrackerParam = "kitsu"
+	TrackerParamMangaupdates TrackerParam = "mangaupdates"
+	TrackerParamMyanimelist  TrackerParam = "myanimelist"
 )
 
 // Valid indicates whether the value is a known member of the TrackerParam enum.
@@ -452,6 +453,8 @@ func (e TrackerParam) Valid() bool {
 	case TrackerParamAnilist:
 		return true
 	case TrackerParamKitsu:
+		return true
+	case TrackerParamMangaupdates:
 		return true
 	case TrackerParamMyanimelist:
 		return true
@@ -564,9 +567,10 @@ func (e ListLibraryMangasParamsSort) Valid() bool {
 
 // Defines values for RemoveLibraryTrackingParamsTracker.
 const (
-	RemoveLibraryTrackingParamsTrackerAnilist     RemoveLibraryTrackingParamsTracker = "anilist"
-	RemoveLibraryTrackingParamsTrackerKitsu       RemoveLibraryTrackingParamsTracker = "kitsu"
-	RemoveLibraryTrackingParamsTrackerMyanimelist RemoveLibraryTrackingParamsTracker = "myanimelist"
+	RemoveLibraryTrackingParamsTrackerAnilist      RemoveLibraryTrackingParamsTracker = "anilist"
+	RemoveLibraryTrackingParamsTrackerKitsu        RemoveLibraryTrackingParamsTracker = "kitsu"
+	RemoveLibraryTrackingParamsTrackerMangaupdates RemoveLibraryTrackingParamsTracker = "mangaupdates"
+	RemoveLibraryTrackingParamsTrackerMyanimelist  RemoveLibraryTrackingParamsTracker = "myanimelist"
 )
 
 // Valid indicates whether the value is a known member of the RemoveLibraryTrackingParamsTracker enum.
@@ -575,6 +579,8 @@ func (e RemoveLibraryTrackingParamsTracker) Valid() bool {
 	case RemoveLibraryTrackingParamsTrackerAnilist:
 		return true
 	case RemoveLibraryTrackingParamsTrackerKitsu:
+		return true
+	case RemoveLibraryTrackingParamsTrackerMangaupdates:
 		return true
 	case RemoveLibraryTrackingParamsTrackerMyanimelist:
 		return true
@@ -585,9 +591,10 @@ func (e RemoveLibraryTrackingParamsTracker) Valid() bool {
 
 // Defines values for SetLibraryTrackingParamsTracker.
 const (
-	SetLibraryTrackingParamsTrackerAnilist     SetLibraryTrackingParamsTracker = "anilist"
-	SetLibraryTrackingParamsTrackerKitsu       SetLibraryTrackingParamsTracker = "kitsu"
-	SetLibraryTrackingParamsTrackerMyanimelist SetLibraryTrackingParamsTracker = "myanimelist"
+	SetLibraryTrackingParamsTrackerAnilist      SetLibraryTrackingParamsTracker = "anilist"
+	SetLibraryTrackingParamsTrackerKitsu        SetLibraryTrackingParamsTracker = "kitsu"
+	SetLibraryTrackingParamsTrackerMangaupdates SetLibraryTrackingParamsTracker = "mangaupdates"
+	SetLibraryTrackingParamsTrackerMyanimelist  SetLibraryTrackingParamsTracker = "myanimelist"
 )
 
 // Valid indicates whether the value is a known member of the SetLibraryTrackingParamsTracker enum.
@@ -596,6 +603,8 @@ func (e SetLibraryTrackingParamsTracker) Valid() bool {
 	case SetLibraryTrackingParamsTrackerAnilist:
 		return true
 	case SetLibraryTrackingParamsTrackerKitsu:
+		return true
+	case SetLibraryTrackingParamsTrackerMangaupdates:
 		return true
 	case SetLibraryTrackingParamsTrackerMyanimelist:
 		return true
@@ -606,9 +615,10 @@ func (e SetLibraryTrackingParamsTracker) Valid() bool {
 
 // Defines values for LoginMyAccountParamsSource.
 const (
-	LoginMyAccountParamsSourceAnilist     LoginMyAccountParamsSource = "anilist"
-	LoginMyAccountParamsSourceKitsu       LoginMyAccountParamsSource = "kitsu"
-	LoginMyAccountParamsSourceMyanimelist LoginMyAccountParamsSource = "myanimelist"
+	LoginMyAccountParamsSourceAnilist      LoginMyAccountParamsSource = "anilist"
+	LoginMyAccountParamsSourceKitsu        LoginMyAccountParamsSource = "kitsu"
+	LoginMyAccountParamsSourceMangaupdates LoginMyAccountParamsSource = "mangaupdates"
+	LoginMyAccountParamsSourceMyanimelist  LoginMyAccountParamsSource = "myanimelist"
 )
 
 // Valid indicates whether the value is a known member of the LoginMyAccountParamsSource enum.
@@ -617,6 +627,8 @@ func (e LoginMyAccountParamsSource) Valid() bool {
 	case LoginMyAccountParamsSourceAnilist:
 		return true
 	case LoginMyAccountParamsSourceKitsu:
+		return true
+	case LoginMyAccountParamsSourceMangaupdates:
 		return true
 	case LoginMyAccountParamsSourceMyanimelist:
 		return true
@@ -627,9 +639,10 @@ func (e LoginMyAccountParamsSource) Valid() bool {
 
 // Defines values for LogoutMyAccountParamsSource.
 const (
-	LogoutMyAccountParamsSourceAnilist     LogoutMyAccountParamsSource = "anilist"
-	LogoutMyAccountParamsSourceKitsu       LogoutMyAccountParamsSource = "kitsu"
-	LogoutMyAccountParamsSourceMyanimelist LogoutMyAccountParamsSource = "myanimelist"
+	LogoutMyAccountParamsSourceAnilist      LogoutMyAccountParamsSource = "anilist"
+	LogoutMyAccountParamsSourceKitsu        LogoutMyAccountParamsSource = "kitsu"
+	LogoutMyAccountParamsSourceMangaupdates LogoutMyAccountParamsSource = "mangaupdates"
+	LogoutMyAccountParamsSourceMyanimelist  LogoutMyAccountParamsSource = "myanimelist"
 )
 
 // Valid indicates whether the value is a known member of the LogoutMyAccountParamsSource enum.
@@ -638,6 +651,8 @@ func (e LogoutMyAccountParamsSource) Valid() bool {
 	case LogoutMyAccountParamsSourceAnilist:
 		return true
 	case LogoutMyAccountParamsSourceKitsu:
+		return true
+	case LogoutMyAccountParamsSourceMangaupdates:
 		return true
 	case LogoutMyAccountParamsSourceMyanimelist:
 		return true
@@ -648,9 +663,10 @@ func (e LogoutMyAccountParamsSource) Valid() bool {
 
 // Defines values for RemoveProviderTrackingParamsTracker.
 const (
-	RemoveProviderTrackingParamsTrackerAnilist     RemoveProviderTrackingParamsTracker = "anilist"
-	RemoveProviderTrackingParamsTrackerKitsu       RemoveProviderTrackingParamsTracker = "kitsu"
-	RemoveProviderTrackingParamsTrackerMyanimelist RemoveProviderTrackingParamsTracker = "myanimelist"
+	RemoveProviderTrackingParamsTrackerAnilist      RemoveProviderTrackingParamsTracker = "anilist"
+	RemoveProviderTrackingParamsTrackerKitsu        RemoveProviderTrackingParamsTracker = "kitsu"
+	RemoveProviderTrackingParamsTrackerMangaupdates RemoveProviderTrackingParamsTracker = "mangaupdates"
+	RemoveProviderTrackingParamsTrackerMyanimelist  RemoveProviderTrackingParamsTracker = "myanimelist"
 )
 
 // Valid indicates whether the value is a known member of the RemoveProviderTrackingParamsTracker enum.
@@ -659,6 +675,8 @@ func (e RemoveProviderTrackingParamsTracker) Valid() bool {
 	case RemoveProviderTrackingParamsTrackerAnilist:
 		return true
 	case RemoveProviderTrackingParamsTrackerKitsu:
+		return true
+	case RemoveProviderTrackingParamsTrackerMangaupdates:
 		return true
 	case RemoveProviderTrackingParamsTrackerMyanimelist:
 		return true
@@ -669,9 +687,10 @@ func (e RemoveProviderTrackingParamsTracker) Valid() bool {
 
 // Defines values for SetProviderTrackingParamsTracker.
 const (
-	SetProviderTrackingParamsTrackerAnilist     SetProviderTrackingParamsTracker = "anilist"
-	SetProviderTrackingParamsTrackerKitsu       SetProviderTrackingParamsTracker = "kitsu"
-	SetProviderTrackingParamsTrackerMyanimelist SetProviderTrackingParamsTracker = "myanimelist"
+	SetProviderTrackingParamsTrackerAnilist      SetProviderTrackingParamsTracker = "anilist"
+	SetProviderTrackingParamsTrackerKitsu        SetProviderTrackingParamsTracker = "kitsu"
+	SetProviderTrackingParamsTrackerMangaupdates SetProviderTrackingParamsTracker = "mangaupdates"
+	SetProviderTrackingParamsTrackerMyanimelist  SetProviderTrackingParamsTracker = "myanimelist"
 )
 
 // Valid indicates whether the value is a known member of the SetProviderTrackingParamsTracker enum.
@@ -680,6 +699,8 @@ func (e SetProviderTrackingParamsTracker) Valid() bool {
 	case SetProviderTrackingParamsTrackerAnilist:
 		return true
 	case SetProviderTrackingParamsTrackerKitsu:
+		return true
+	case SetProviderTrackingParamsTrackerMangaupdates:
 		return true
 	case SetProviderTrackingParamsTrackerMyanimelist:
 		return true

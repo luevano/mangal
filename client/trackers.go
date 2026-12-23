@@ -10,12 +10,12 @@ import (
 
 // Tracker is a mangal user's account of a tracker (their reads sync there).
 type Tracker struct {
-	// Source is anilist, kitsu or myanimelist; Name its name.
+	// Source is anilist, kitsu, myanimelist or mangaupdates; Name its name.
 	Source, Name string
 	// Account is the user's account there, empty when logged out.
 	Account string
 	Expires time.Time
-	// Login is what logging in asks for: code (AniList), address (MyAnimeList), password (Kitsu).
+	// Login is what logging in asks for: code (AniList), address (MyAnimeList), password (Kitsu, MangaUpdates).
 	Login string
 	// Ready is false without the server's API client for it.
 	Ready bool
@@ -24,7 +24,7 @@ type Tracker struct {
 // Expired is true once the account's login expired.
 func (t Tracker) Expired() bool { return !t.Expires.IsZero() && time.Now().After(t.Expires) }
 
-// Trackers are the user's accounts of AniList, Kitsu and MyAnimeList.
+// Trackers are the user's accounts of AniList, Kitsu, MyAnimeList and MangaUpdates.
 func Trackers(user string) ([]Tracker, error) {
 	anilistID, _, err := auth().AnilistClient()
 	if err != nil {
@@ -38,6 +38,7 @@ func Trackers(user string) ([]Tracker, error) {
 		{Source: cache.AnilistAuthHistory, Name: "AniList", Login: "code", Ready: anilistID != ""},
 		{Source: cache.KitsuAuthHistory, Name: "Kitsu", Login: "password", Ready: true},
 		{Source: cache.MyAnimeListAuthHistory, Name: "MyAnimeList", Login: "address", Ready: malID != ""},
+		{Source: cache.MangaUpdatesAuthHistory, Name: "MangaUpdates", Login: "password", Ready: true},
 	}
 	for i := range list {
 		t := &list[i]
@@ -63,6 +64,10 @@ func Trackers(user string) ([]Tracker, error) {
 			if _, err = auth().GetMyAnimeListAuthData(t.Account, &token); token.RefreshToken == "" {
 				t.Expires = token.Expiry
 			}
+		case cache.MangaUpdatesAuthHistory:
+			var token cache.MangaUpdatesToken
+			_, err = auth().GetMangaUpdatesAuthData(t.Account, &token)
+			t.Expires = token.Expired
 		}
 		if err != nil {
 			return nil, err

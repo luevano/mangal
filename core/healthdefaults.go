@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/kitsu"
+	"github.com/luevano/mangal/v5/client/mangaupdates"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
@@ -309,6 +310,9 @@ func savedLogins(st storage.Storage) []health.Login {
 	}
 	if l, ok, err := myanimelist.SavedLogin(); err == nil && ok && l.Expired() {
 		add("MyAnimeList", l.User, metadata.IDCodeMyAnimeList, l.Expires, true, client.TrackerEnabled(user, metadata.IDCodeMyAnimeList))
+	}
+	if l, ok, err := mangaupdates.SavedLogin(); err == nil && ok && l.Expired() {
+		add("MangaUpdates", l.User, metadata.IDCodeMangaUpdates, l.ExpiredOn, true, client.TrackerEnabled(user, metadata.IDCodeMangaUpdates))
 	}
 	return logins
 }

@@ -166,6 +166,7 @@ func (c *Client) Permissions(ctx context.Context) ([]core.Role, []core.Permissio
 // trackers are the trackers the API has logins for, by the name in its paths.
 var trackers = map[string]metadata.IDSource{
 	"anilist": metadata.IDSourceAnilist, "kitsu": metadata.IDSourceKitsu, "myanimelist": metadata.IDSourceMyAnimeList,
+	"mangaupdates": metadata.IDSourceMangaUpdates,
 }
 
 // remoteAccounts are the accounts this token may see (core.Accounts): its user's trackers
@@ -248,7 +249,7 @@ func TrackerSource(source metadata.IDSource) string {
 
 // TrackerLogin logs the token's user into the tracker: AniList and MyAnimeList without
 // Paste answer the address to open (Url), then Paste is what the page ends on, or Wait
-// how the login ended (Account, Waiting while it runs); Kitsu takes Name and Password
+// how the login ended (Account, Waiting while it runs); Kitsu and MangaUpdates take Name and Password
 // (not kept).
 func (c *Client) TrackerLogin(ctx context.Context, source string, login apiv1.TrackerLogin) (apiv1.TrackerLoginResponse, error) {
 	r, err := c.API.LoginMyAccountWithResponse(ctx, apiv1.LoginMyAccountParamsSource(source), login)

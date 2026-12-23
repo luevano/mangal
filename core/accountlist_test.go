@@ -49,10 +49,10 @@ func TestMetadataAccountsAlwaysListed(t *testing.T) {
 	ctx := context.Background()
 
 	entries := metadataAccounts(ctx, false)
-	if len(entries) != 3 {
+	if len(entries) != 4 {
 		t.Fatalf("rows %+v", entries)
 	}
-	for _, service := range []string{"AniList", "Kitsu"} {
+	for _, service := range []string{"AniList", "Kitsu", "MangaUpdates"} {
 		if e := entryOf(t, entries, service); e.Status != "not logged in" || e.Err != nil {
 			t.Errorf("%s: %+v", service, e)
 		}
