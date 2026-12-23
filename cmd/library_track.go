@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/i18n"
+	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/cobra"
 )
@@ -350,4 +353,86 @@ func markTracked(cmd *cobra.Command, c core.Services, key storage.TrackKey, trac
 		return nil
 	}
 	return fmt.Errorf("no tracker %s", tracker)
+}
+
+var trackReadsArgs struct{ Apply, Auto bool }
+
+func init() {
+	libraryTrackCmd.AddCommand(libraryTrackReadsCmd)
+	f := libraryTrackReadsCmd.Flags()
+	f.BoolVar(&trackReadsArgs.Apply, "apply", false, "Mark them read")
+	f.BoolVar(&trackReadsArgs.Auto, "auto", true, "With a manga: --auto=false leaves it out of your reads from the trackers, --auto puts it back")
+}
+
+var libraryTrackReadsCmd = &cobra.Command{
+	Use:   "reads [<id>]",
+	Short: "Mark read what your trackers say you read",
+	Long: `Asks each tracker for your list (one request, more for a long one) and, for the library mangas you
+track there, marks read the downloaded chapters up to its chapters read, when it has more than your
+read history and more than the last time: what you mark unread since stays unread. Nothing is marked
+unread or sent to a tracker. Only lists what it would mark; --apply marks it.
+
+With your read.from_trackers on ("mangal config set read.from_trackers true"), "mangal serve" does it
+on its own every jobs.trackers.interval. With a library manga's id and --auto, that manga is left out
+or put back.`,
+	Example: "  mangal library track reads\n  mangal library track reads --apply\n  mangal library track reads 12 --auto=false",
+	Args:    cobra.MaximumNArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := newBackend(cmd)
+		if err != nil {
+			return err
+		}
+		ctx := cmd.Context()
+		if len(args) > 0 {
+			if !cmd.Flags().Changed("auto") || trackReadsArgs.Apply {
+				return fmt.Errorf("with a manga, only --auto")
+			}
+			id, err := parseMangaID(cmd, args[0])
+			if err != nil {
+				return err
+			}
+			r, err := c.Tracking.SetReads(ctx, id, !trackReadsArgs.Auto)
+			if err != nil {
+				return err
+			}
+			code := "cli.track.reads.manga_on"
+			if r.Off {
+				code = "cli.track.reads.manga_off"
+			}
+			cmd.Println(i18n.T(code, map[string]string{"manga": strconv.FormatInt(id, 10)}))
+			return nil
+		}
+		if cmd.Flags().Changed("auto") {
+			return fmt.Errorf("--auto goes with a manga's id")
+		}
+		st, err := c.Tracking.Reads(ctx, 0)
+		if err != nil {
+			return err
+		}
+		res, err := c.Tracking.SyncReads(ctx, core.TrackerReadOptions{Plan: !trackReadsArgs.Apply})
+		if err != nil {
+			return err
+		}
+		for _, m := range res.Mangas {
+			cmd.Println(i18n.T("cli.track.reads.line", map[string]string{"title": m.Title, "chapters": library.Ranges(m.Chapters), "trackers": strings.Join(m.Trackers, ", ")}))
+		}
+		if res.Error != "" {
+			cmd.PrintErrln(i18n.T("cli.plan.warning", map[string]string{"text": res.Error}))
+		}
+		if trackReadsArgs.Apply {
+			cmd.Println(i18n.N("cli.reader.marked", res.Marked, nil))
+		} else {
+			cmd.Println(i18n.N("cli.reader.plan", res.Marked, nil))
+		}
+		if l := st.Last; l != nil {
+			cmd.Println(i18n.T("cli.track.reads.last", map[string]string{"at": display.Time(l.At).Format(time.DateTime), "marked": strconv.Itoa(l.Marked), "error": l.Error}))
+		}
+		switch {
+		case !st.Auto:
+			cmd.Println(i18n.T("cli.track.reads.not_auto", nil))
+		case !st.Next.IsZero():
+			cmd.Println(i18n.T("cli.track.reads.next", map[string]string{"at": display.Time(st.Next).Format(time.DateTime)}))
+		}
+		return nil
+	},
 }

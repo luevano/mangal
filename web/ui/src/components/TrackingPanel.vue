@@ -11,6 +11,7 @@ import LoadState from '@/components/LoadState.vue'
 import { markReads, marked } from '@/composables/markReads'
 import { useStatus } from '@/stores/status'
 import SettingLink from '@/components/SettingLink.vue'
+import TrackerReadsBar from '@/components/TrackerReadsBar.vue'
 import DropMenu from '@/components/DropMenu.vue'
 
 // a manga's tracking: per tracker on/off, the status, score (in your format there), start
@@ -338,6 +339,7 @@ async function sendNow() {
       >
         <i class="bi bi-cloud-download me-1" />{{ t('tracking.remote') }}
       </button>
+      <TrackerReadsBar v-if="manga" :key="manga" :manga="manga" />
       <button
         v-if="anyTracked"
         class="btn btn-sm btn-outline-secondary py-0"

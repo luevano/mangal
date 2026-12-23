@@ -496,6 +496,45 @@ func providerKey(provider, mangaID string) storage.TrackKey {
 	return storage.TrackKey{Provider: provider, MangaID: mangaID}
 }
 
+// GetMyTrackerReads implements apiv1.StrictServerInterface.
+func (a *API) GetMyTrackerReads(ctx context.Context, request apiv1.GetMyTrackerReadsRequestObject) (apiv1.GetMyTrackerReadsResponseObject, error) {
+	t, err := a.tracking(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := t.Reads(ctx, deref(request.Params.Manga))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.GetMyTrackerReads200JSONResponse(out), nil
+}
+
+// SetMyTrackerReads implements apiv1.StrictServerInterface.
+func (a *API) SetMyTrackerReads(ctx context.Context, request apiv1.SetMyTrackerReadsRequestObject) (apiv1.SetMyTrackerReadsResponseObject, error) {
+	t, err := a.tracking(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := t.SetReads(ctx, request.Id, deref(request.Body).Off)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SetMyTrackerReads200JSONResponse(out), nil
+}
+
+// SyncMyTrackerReads implements apiv1.StrictServerInterface.
+func (a *API) SyncMyTrackerReads(ctx context.Context, request apiv1.SyncMyTrackerReadsRequestObject) (apiv1.SyncMyTrackerReadsResponseObject, error) {
+	t, err := a.tracking(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := t.SyncReads(ctx, deref(request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SyncMyTrackerReads200JSONResponse(out), nil
+}
+
 // ListLibraryTracking implements apiv1.StrictServerInterface.
 func (a *API) ListLibraryTracking(ctx context.Context, request apiv1.ListLibraryTrackingRequestObject) (apiv1.ListLibraryTrackingResponseObject, error) {
 	t, err := a.tracking(ctx)

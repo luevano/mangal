@@ -1685,6 +1685,45 @@ type ClientInterface interface {
 	// Corresponds with DELETE /v1/me/token (the `RemoveMyToken` operationId).
 	RemoveMyToken(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetMyTrackerReads Marking read what your trackers say
+	//
+	// Your read.from_trackers, the job's next run and your last sync; with manga, that library manga's own switch.
+	//
+	// Corresponds with GET /v1/me/tracking/reads (the `GetMyTrackerReads` operationId).
+	GetMyTrackerReads(ctx context.Context, params *GetMyTrackerReadsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncMyTrackerReadsWithBody Mark read what your trackers say you read
+	//
+	// One list request (paged) to each tracker. Only the library mangas you track there, up to the tracker's chapters read, and only when it has more than the last time. Nothing is marked unread or sent to a tracker.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/tracking/reads (the `SyncMyTrackerReads` operationId).
+	SyncMyTrackerReadsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncMyTrackerReads Mark read what your trackers say you read
+	//
+	// One list request (paged) to each tracker. Only the library mangas you track there, up to the tracker's chapters read, and only when it has more than the last time. Nothing is marked unread or sent to a tracker.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/tracking/reads (the `SyncMyTrackerReads` operationId).
+	SyncMyTrackerReads(ctx context.Context, body SyncMyTrackerReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMyTrackerReadsWithBody Leave a library manga out of your reads from the trackers, or back in
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/tracking/reads/{id} (the `SetMyTrackerReads` operationId).
+	SetMyTrackerReadsWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMyTrackerReads Leave a library manga out of your reads from the trackers, or back in
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/tracking/reads/{id} (the `SetMyTrackerReads` operationId).
+	SetMyTrackerReads(ctx context.Context, id int64, body SetMyTrackerReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SyncMyTracking Send your pending tracking now
 	//
 	// The rows the trackers don't have yet (not logged in then, a failed send), of all your mangas; also sent on your next read and login.
@@ -5881,6 +5920,95 @@ func (c *Client) SetMySetting(ctx context.Context, key string, body SetMySetting
 // Corresponds with DELETE /v1/me/token (the `RemoveMyToken` operationId).
 func (c *Client) RemoveMyToken(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveMyTokenRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyTrackerReads Marking read what your trackers say
+//
+// Your read.from_trackers, the job's next run and your last sync; with manga, that library manga's own switch.
+//
+// Corresponds with GET /v1/me/tracking/reads (the `GetMyTrackerReads` operationId).
+func (c *Client) GetMyTrackerReads(ctx context.Context, params *GetMyTrackerReadsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyTrackerReadsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SyncMyTrackerReadsWithBody Mark read what your trackers say you read
+//
+// One list request (paged) to each tracker. Only the library mangas you track there, up to the tracker's chapters read, and only when it has more than the last time. Nothing is marked unread or sent to a tracker.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/tracking/reads (the `SyncMyTrackerReads` operationId).
+func (c *Client) SyncMyTrackerReadsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSyncMyTrackerReadsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SyncMyTrackerReads Mark read what your trackers say you read
+//
+// One list request (paged) to each tracker. Only the library mangas you track there, up to the tracker's chapters read, and only when it has more than the last time. Nothing is marked unread or sent to a tracker.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/tracking/reads (the `SyncMyTrackerReads` operationId).
+func (c *Client) SyncMyTrackerReads(ctx context.Context, body SyncMyTrackerReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSyncMyTrackerReadsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMyTrackerReadsWithBody Leave a library manga out of your reads from the trackers, or back in
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/tracking/reads/{id} (the `SetMyTrackerReads` operationId).
+func (c *Client) SetMyTrackerReadsWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMyTrackerReadsRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMyTrackerReads Leave a library manga out of your reads from the trackers, or back in
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/tracking/reads/{id} (the `SetMyTrackerReads` operationId).
+func (c *Client) SetMyTrackerReads(ctx context.Context, id int64, body SetMyTrackerReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMyTrackerReadsRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -14438,6 +14566,147 @@ func NewRemoveMyTokenRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetMyTrackerReadsRequest constructs an http.Request for the GetMyTrackerReads method
+func NewGetMyTrackerReadsRequest(server string, params *GetMyTrackerReadsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/tracking/reads")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Manga != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "manga", *params.Manga, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSyncMyTrackerReadsRequest calls the generic SyncMyTrackerReads builder with application/json body
+func NewSyncMyTrackerReadsRequest(server string, body SyncMyTrackerReadsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSyncMyTrackerReadsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSyncMyTrackerReadsRequestWithBody constructs an http.Request for the SyncMyTrackerReads method, with any body, and a specified content type
+func NewSyncMyTrackerReadsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/tracking/reads")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetMyTrackerReadsRequest calls the generic SetMyTrackerReads builder with application/json body
+func NewSetMyTrackerReadsRequest(server string, id int64, body SetMyTrackerReadsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetMyTrackerReadsRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetMyTrackerReadsRequestWithBody constructs an http.Request for the SetMyTrackerReads method, with any body, and a specified content type
+func NewSetMyTrackerReadsRequestWithBody(server string, id int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/tracking/reads/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSyncMyTrackingRequest constructs an http.Request for the SyncMyTracking method
 func NewSyncMyTrackingRequest(server string) (*http.Request, error) {
 	var err error
@@ -18994,6 +19263,47 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /v1/me/token (the `RemoveMyToken` operationId).
 	RemoveMyTokenWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RemoveMyTokenResponse, error)
+
+	// GetMyTrackerReadsWithResponse Marking read what your trackers say
+	//
+	// Your read.from_trackers, the job's next run and your last sync; with manga, that library manga's own switch.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/tracking/reads (the `GetMyTrackerReads` operationId).
+	GetMyTrackerReadsWithResponse(ctx context.Context, params *GetMyTrackerReadsParams, reqEditors ...RequestEditorFn) (*GetMyTrackerReadsResponse, error)
+
+	// SyncMyTrackerReadsWithBodyWithResponse Mark read what your trackers say you read
+	//
+	// One list request (paged) to each tracker. Only the library mangas you track there, up to the tracker's chapters read, and only when it has more than the last time. Nothing is marked unread or sent to a tracker.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/tracking/reads (the `SyncMyTrackerReads` operationId).
+	SyncMyTrackerReadsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SyncMyTrackerReadsResponse, error)
+
+	// SyncMyTrackerReadsWithResponse Mark read what your trackers say you read
+	//
+	// One list request (paged) to each tracker. Only the library mangas you track there, up to the tracker's chapters read, and only when it has more than the last time. Nothing is marked unread or sent to a tracker.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/tracking/reads (the `SyncMyTrackerReads` operationId).
+	SyncMyTrackerReadsWithResponse(ctx context.Context, body SyncMyTrackerReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*SyncMyTrackerReadsResponse, error)
+
+	// SetMyTrackerReadsWithBodyWithResponse Leave a library manga out of your reads from the trackers, or back in
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/tracking/reads/{id} (the `SetMyTrackerReads` operationId).
+	SetMyTrackerReadsWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyTrackerReadsResponse, error)
+
+	// SetMyTrackerReadsWithResponse Leave a library manga out of your reads from the trackers, or back in
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/tracking/reads/{id} (the `SetMyTrackerReads` operationId).
+	SetMyTrackerReadsWithResponse(ctx context.Context, id int64, body SetMyTrackerReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMyTrackerReadsResponse, error)
 
 	// SyncMyTrackingWithResponse Send your pending tracking now
 	//
@@ -26271,6 +26581,150 @@ func (r RemoveMyTokenResponse) ContentType() string {
 	return ""
 }
 
+type GetMyTrackerReadsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrackerReads
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyTrackerReadsResponse) GetJSON200() *TrackerReads {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMyTrackerReadsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyTrackerReadsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyTrackerReadsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyTrackerReadsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyTrackerReadsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SyncMyTrackerReadsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrackerReadSync
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SyncMyTrackerReadsResponse) GetJSON200() *TrackerReadSync {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SyncMyTrackerReadsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SyncMyTrackerReadsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SyncMyTrackerReadsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SyncMyTrackerReadsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SyncMyTrackerReadsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetMyTrackerReadsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrackerReads
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetMyTrackerReadsResponse) GetJSON200() *TrackerReads {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetMyTrackerReadsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetMyTrackerReadsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetMyTrackerReadsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetMyTrackerReadsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetMyTrackerReadsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SyncMyTrackingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31969,6 +32423,77 @@ func (c *ClientWithResponses) RemoveMyTokenWithResponse(ctx context.Context, req
 	return ParseRemoveMyTokenResponse(rsp)
 }
 
+// GetMyTrackerReadsWithResponse Marking read what your trackers say
+//
+// Your read.from_trackers, the job's next run and your last sync; with manga, that library manga's own switch.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/tracking/reads (the `GetMyTrackerReads` operationId).
+func (c *ClientWithResponses) GetMyTrackerReadsWithResponse(ctx context.Context, params *GetMyTrackerReadsParams, reqEditors ...RequestEditorFn) (*GetMyTrackerReadsResponse, error) {
+	rsp, err := c.GetMyTrackerReads(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyTrackerReadsResponse(rsp)
+}
+
+// SyncMyTrackerReadsWithBodyWithResponse Mark read what your trackers say you read
+//
+// One list request (paged) to each tracker. Only the library mangas you track there, up to the tracker's chapters read, and only when it has more than the last time. Nothing is marked unread or sent to a tracker.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/tracking/reads (the `SyncMyTrackerReads` operationId).
+func (c *ClientWithResponses) SyncMyTrackerReadsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SyncMyTrackerReadsResponse, error) {
+	rsp, err := c.SyncMyTrackerReadsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncMyTrackerReadsResponse(rsp)
+}
+
+// SyncMyTrackerReadsWithResponse Mark read what your trackers say you read
+//
+// One list request (paged) to each tracker. Only the library mangas you track there, up to the tracker's chapters read, and only when it has more than the last time. Nothing is marked unread or sent to a tracker.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/tracking/reads (the `SyncMyTrackerReads` operationId).
+func (c *ClientWithResponses) SyncMyTrackerReadsWithResponse(ctx context.Context, body SyncMyTrackerReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*SyncMyTrackerReadsResponse, error) {
+	rsp, err := c.SyncMyTrackerReads(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncMyTrackerReadsResponse(rsp)
+}
+
+// SetMyTrackerReadsWithBodyWithResponse Leave a library manga out of your reads from the trackers, or back in
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/tracking/reads/{id} (the `SetMyTrackerReads` operationId).
+func (c *ClientWithResponses) SetMyTrackerReadsWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyTrackerReadsResponse, error) {
+	rsp, err := c.SetMyTrackerReadsWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMyTrackerReadsResponse(rsp)
+}
+
+// SetMyTrackerReadsWithResponse Leave a library manga out of your reads from the trackers, or back in
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/tracking/reads/{id} (the `SetMyTrackerReads` operationId).
+func (c *ClientWithResponses) SetMyTrackerReadsWithResponse(ctx context.Context, id int64, body SetMyTrackerReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMyTrackerReadsResponse, error) {
+	rsp, err := c.SetMyTrackerReads(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMyTrackerReadsResponse(rsp)
+}
+
 // SyncMyTrackingWithResponse Send your pending tracking now
 //
 // The rows the trackers don't have yet (not logged in then, a failed send), of all your mangas; also sent on your next read and login.
@@ -37659,6 +38184,105 @@ func ParseRemoveMyTokenResponse(rsp *http.Response) (*RemoveMyTokenResponse, err
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyTrackerReadsResponse parses an HTTP response from a GetMyTrackerReadsWithResponse call
+func ParseGetMyTrackerReadsResponse(rsp *http.Response) (*GetMyTrackerReadsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyTrackerReadsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrackerReads
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSyncMyTrackerReadsResponse parses an HTTP response from a SyncMyTrackerReadsWithResponse call
+func ParseSyncMyTrackerReadsResponse(rsp *http.Response) (*SyncMyTrackerReadsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SyncMyTrackerReadsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrackerReadSync
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetMyTrackerReadsResponse parses an HTTP response from a SetMyTrackerReadsWithResponse call
+func ParseSetMyTrackerReadsResponse(rsp *http.Response) (*SetMyTrackerReadsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetMyTrackerReadsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrackerReads
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

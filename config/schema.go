@@ -245,6 +245,7 @@ type configJobs struct {
 	Scan     configJobsScan
 	Health   configJobsHealth
 	Readers  configJobsReaders
+	Trackers configJobsReaders
 	DelayMin *entry[string, string]
 	DelayMax *entry[string, string]
 }

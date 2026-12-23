@@ -343,6 +343,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/tracking/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Marking read what your trackers say
+         * @description Your read.from_trackers, the job's next run and your last sync; with manga, that library manga's own switch.
+         */
+        get: operations["getMyTrackerReads"];
+        put?: never;
+        /**
+         * Mark read what your trackers say you read
+         * @description One list request (paged) to each tracker. Only the library mangas you track there, up to the tracker's chapters read, and only when it has more than the last time. Nothing is marked unread or sent to a tracker.
+         */
+        post: operations["syncMyTrackerReads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tracking/reads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Leave a library manga out of your reads from the trackers, or back in */
+        put: operations["setMyTrackerReads"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/tracking/sync": {
         parameters: {
             query?: never;
@@ -5026,6 +5067,46 @@ export interface components {
             key?: string;
             no_trackers?: boolean;
         };
+        TrackerReads: {
+            /** @description your read.from_trackers, the scheduled job syncs yours */
+            auto: boolean;
+            /** @description the library manga is left out */
+            off?: boolean;
+            /** @description jobs.trackers.enabled is off */
+            job_off?: boolean;
+            /**
+             * Format: date-time
+             * @description the job's next run, none without one
+             */
+            next?: string;
+            last?: components["schemas"]["TrackerReadRun"];
+        };
+        TrackerReadRun: {
+            /** Format: date-time */
+            at: string;
+            /** @description the chapters marked read */
+            marked: number;
+            error?: string;
+        };
+        TrackerReadRequest: {
+            /** @description only say what it would mark */
+            plan?: boolean;
+        };
+        TrackerReadSync: {
+            mangas: components["schemas"]["TrackerReadManga"][];
+            marked: number;
+            /** @description why some trackers couldn't be asked */
+            error?: string;
+        };
+        TrackerReadManga: {
+            /** Format: int64 */
+            manga: number;
+            title: string;
+            /** @description the highest chapters read of the trackers that are ahead */
+            progress: number;
+            trackers: string[];
+            chapters: number[];
+        };
         ReaderSyncRequest: {
             /** @description everything ever read there, not only since the last sync */
             all?: boolean;
@@ -7485,6 +7566,83 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMyTrackerReads: {
+        parameters: {
+            query?: {
+                manga?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerReads"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    syncMyTrackerReads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackerReadRequest"];
+            };
+        };
+        responses: {
+            /** @description what was marked, or would be (plan) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerReadSync"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setMyTrackerReads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    off: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description the state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerReads"];
+                };
             };
             default: components["responses"]["Error"];
         };

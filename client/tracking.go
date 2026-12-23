@@ -153,6 +153,7 @@ type trackerAPI interface {
 	GetListEntryContext(ctx context.Context, id int) (metadata.ListEntryState, bool, error)
 	SetListEntryContext(ctx context.Context, id int, entry metadata.ListEntry) error
 	RemoveListEntryContext(ctx context.Context, id int) error
+	GetListProgressContext(ctx context.Context) (map[int]int, error)
 	User() metadata.User
 }
 
@@ -212,6 +213,28 @@ func (e expiring) SetListEntryContext(ctx context.Context, id int, entry metadat
 
 func (e expiring) RemoveListEntryContext(ctx context.Context, id int) error {
 	return e.check(ctx, e.trackerAPI.RemoveListEntryContext(ctx, id))
+}
+
+func (e expiring) GetListProgressContext(ctx context.Context) (map[int]int, error) {
+	list, err := e.trackerAPI.GetListProgressContext(ctx)
+	return list, e.check(ctx, err)
+}
+
+// ListProgress is the chapters read of the user's whole list on the tracker, by its ids,
+// nil when they have no account there.
+func ListProgress(ctx context.Context, user string, code metadata.IDCode) (map[int]int, error) {
+	account, err := TrackerAccount(user, code)
+	if err != nil || account == "" {
+		return nil, err
+	}
+	api, err := tracker(ctx, user, code)
+	if err != nil {
+		return nil, err
+	}
+	if api == nil {
+		return nil, fmt.Errorf("%w: log in again", ErrNotLoggedIn)
+	}
+	return api.GetListProgressContext(ctx)
 }
 
 // TrackerScoreFormat is the user's score format on the tracker, as their account there had

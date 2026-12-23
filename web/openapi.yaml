@@ -440,6 +440,81 @@ paths:
           description: removed
         default:
           $ref: '#/components/responses/Error'
+  /v1/me/tracking/reads:
+    get:
+      summary: Marking read what your trackers say
+      description: Your read.from_trackers, the job's next run and your last sync; with manga, that library manga's own switch.
+      operationId: getMyTrackerReads
+      tags: [v1, auth]
+      x-mangal-scope: progress
+      parameters:
+        - name: manga
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: the state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerReads'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      summary: Mark read what your trackers say you read
+      description: One list request (paged) to each tracker. Only the library mangas you track there, up to the tracker's chapters read, and only when it has more than the last time. Nothing is marked unread or sent to a tracker.
+      operationId: syncMyTrackerReads
+      tags: [v1, auth]
+      x-mangal-scope: progress
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackerReadRequest'
+      responses:
+        '200':
+          description: what was marked, or would be (plan)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerReadSync'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/me/tracking/reads/{id}:
+    put:
+      summary: Leave a library manga out of your reads from the trackers, or back in
+      operationId: setMyTrackerReads
+      tags: [v1, auth]
+      x-mangal-scope: progress
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [off]
+              properties:
+                off:
+                  type: boolean
+      responses:
+        '200':
+          description: the state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackerReads'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/me/tracking/sync:
     post:
       summary: Send your pending tracking now
@@ -7660,6 +7735,92 @@ components:
           description: your API key there, without it the one kept stays (same address only)
         no_trackers:
           type: boolean
+    TrackerReads:
+      type: object
+      x-go-type: core.TrackerReads
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [auto]
+      properties:
+        auto:
+          type: boolean
+          description: your read.from_trackers, the scheduled job syncs yours
+        off:
+          type: boolean
+          description: the library manga is left out
+        job_off:
+          type: boolean
+          description: jobs.trackers.enabled is off
+        next:
+          type: string
+          format: date-time
+          description: the job's next run, none without one
+        last:
+          $ref: '#/components/schemas/TrackerReadRun'
+    TrackerReadRun:
+      type: object
+      x-go-type: core.TrackerReadRun
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [at, marked]
+      properties:
+        at:
+          type: string
+          format: date-time
+        marked:
+          type: integer
+          description: the chapters marked read
+        error:
+          type: string
+    TrackerReadRequest:
+      type: object
+      x-go-type: core.TrackerReadOptions
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      properties:
+        plan:
+          type: boolean
+          description: only say what it would mark
+    TrackerReadSync:
+      type: object
+      x-go-type: core.TrackerReadSync
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [mangas, marked]
+      properties:
+        mangas:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackerReadManga'
+        marked:
+          type: integer
+        error:
+          type: string
+          description: why some trackers couldn't be asked
+    TrackerReadManga:
+      type: object
+      x-go-type: core.TrackerReadManga
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [manga, title, progress, trackers, chapters]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        title:
+          type: string
+        progress:
+          type: integer
+          description: the highest chapters read of the trackers that are ahead
+        trackers:
+          type: array
+          items:
+            type: string
+        chapters:
+          type: array
+          items:
+            type: number
+            format: float
     ReaderSyncRequest:
       type: object
       x-go-type: core.ReaderSyncOptions

@@ -65,6 +65,10 @@ func (f *fakeTracker) SetListEntryContext(_ context.Context, id int, entry metad
 	return nil
 }
 
+func (f *fakeTracker) GetListProgressContext(context.Context) (map[int]int, error) {
+	return nil, nil
+}
+
 func (f *fakeTracker) RemoveListEntryContext(_ context.Context, id int) error {
 	if f.err != nil {
 		return f.err

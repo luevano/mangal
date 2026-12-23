@@ -29,6 +29,13 @@ type Tracking interface {
 	// or a start date there is taken), with the user's other pending rows; the zero key
 	// sends only those.
 	Sync(ctx context.Context, key storage.TrackKey) (TrackSync, error)
+	// Reads is the state of marking read what the trackers say (read.from_trackers), with a
+	// library manga's own switch when manga isn't 0.
+	Reads(ctx context.Context, manga int64) (TrackerReads, error)
+	// SetReads leaves a library manga out of it (off), or back in.
+	SetReads(ctx context.Context, manga int64, off bool) (TrackerReads, error)
+	// SyncReads asks the trackers for the user's lists and marks read what they have more of.
+	SyncReads(ctx context.Context, opts TrackerReadOptions) (TrackerReadSync, error)
 }
 
 // Track is a manga's tracking on a tracker.

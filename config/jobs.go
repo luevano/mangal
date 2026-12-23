@@ -168,6 +168,12 @@ var Jobs = configJobs{
 		Interval: durationEntry("jobs.readers.interval", "30m",
 			"How often `mangal serve` asks the connected readers (Komga, Kavita) what was read since the last time, 15m at the shortest. Read on each run.", false),
 	},
+	Trackers: configJobsReaders{
+		Enabled: boolEntry("jobs.trackers.enabled", true,
+			"Whether `mangal serve` marks read what the trackers say its users read (those with read.from_trackers on) every jobs.trackers.interval."),
+		Interval: durationEntry("jobs.trackers.interval", "24h",
+			"How often `mangal serve` asks the trackers (AniList, Kitsu, MyAnimeList, MangaUpdates) for your lists, 1h at the shortest. Read on each run.", false),
+	},
 	Health: configJobsHealth{
 		Providers: providersEntry("jobs.health.providers", ProviderSettings{}, validateDuration,
 			"Network health checks (A2, a probe of each provider) per provider id: off (not asked) or on. A provider that avoids unattended requests (MangaPlus: a lockout risk) is off unless set on."),

@@ -37,6 +37,8 @@ var (
 		"Sync your reading progress to MangaUpdates, for the mangas you track there (if you're logged in).", permProgress, nil}
 	UserReadAnilistOnDownload = UserSetting{"read.history.anilist_on_download", false,
 		"Set your AniList reading progress when you download chapters too, as if read (tracked mangas, if you're logged in; never lowers it).", permProgress, nil}
+	UserReadFromTrackers = UserSetting{"read.from_trackers", false,
+		"Mark read, on a schedule (jobs.trackers), what your trackers say you read of the library mangas you track there. Nothing is marked unread or sent back.", permProgress, nil}
 	UserTimezone = UserSetting{"display.user_timezone", "",
 		"Your own time zone for every time shown (an IANA name like America/Mexico_City or UTC), over display.timezone; device for your device's own zone. Empty follows display.timezone.",
 		"read", func(s string) error {
@@ -48,7 +50,7 @@ var (
 )
 
 // UserSettings are every user setting.
-var UserSettings = []UserSetting{UserTimezone, UserReadAnilist, UserReadAnilistOnDownload, UserReadKitsu, UserReadLocal, UserReadMangaUpdates, UserReadMyAnimeList}
+var UserSettings = []UserSetting{UserTimezone, UserReadAnilist, UserReadAnilistOnDownload, UserReadFromTrackers, UserReadKitsu, UserReadLocal, UserReadMangaUpdates, UserReadMyAnimeList}
 
 // UserSettingOf is the user setting with the key, false when it isn't one.
 func UserSettingOf(key string) (UserSetting, bool) {

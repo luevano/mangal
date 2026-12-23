@@ -14,6 +14,7 @@ import (
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/progress"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core/jobs"
@@ -149,7 +150,7 @@ type KindsOptions struct {
 }
 
 // The kinds' order on the Jobs screen.
-var kindOrder = []jobs.Kind{jobs.KindCheck, jobs.KindSourceCheck, jobs.KindSourceURLs, jobs.KindReaders, jobs.KindScan, jobs.KindHealth}
+var kindOrder = []jobs.Kind{jobs.KindCheck, jobs.KindSourceCheck, jobs.KindSourceURLs, jobs.KindReaders, jobs.KindTrackers, jobs.KindScan, jobs.KindHealth}
 
 // Kinds is the JobKinds over the manager m: the jobs started run there.
 func (c *Core) Kinds(m *jobs.Manager, opts KindsOptions) JobKinds {
@@ -177,6 +178,8 @@ const (
 	kindMinGap = 15 * time.Minute
 	// readersStartDelay is kindStartDelay for the readers: a request to the LAN.
 	readersStartDelay = time.Minute
+	// trackersMinGap is the shortest jobs.trackers.interval: a list request per user.
+	trackersMinGap = time.Hour
 )
 
 func (k *localKinds) kv() storage.KV { return k.core.kindsKV() }
@@ -245,7 +248,7 @@ func kindNames() []string {
 }
 
 // ParseJobKind is a kind of the Jobs screen by its name (check, sources, urls, readers,
-// scan, health).
+// trackers, scan, health).
 func ParseJobKind(name string) (jobs.Kind, error) {
 	var kind jobs.Kind
 	if err := kind.UnmarshalText([]byte(name)); err != nil || !slices.Contains(kindOrder, kind) {
@@ -363,6 +366,27 @@ func (k *localKinds) get(ctx context.Context, kind jobs.Kind, details bool) (Job
 			jk.Next = since.Add(readersStartDelay)
 			if jk.Last != nil && jk.Last.Finished.Add(max(interval, kindMinGap)).After(jk.Next) {
 				jk.Next = jk.Last.Finished.Add(max(interval, kindMinGap))
+			}
+		}
+	case jobs.KindTrackers:
+		jk.Title, jk.About = "Tracker reads", "marks read what the trackers say was read, for the users who turned it on"
+		jk.Enabled = config.Jobs.Trackers.Enabled.Current()
+		jk.Schedule, jk.ScheduleKey = config.Jobs.Trackers.Interval.Current(), config.Jobs.Trackers.Interval.Key
+		users, err := k.core.trackerReadUsers()
+		if err != nil {
+			return jk, err
+		}
+		interval := kindInterval(jk)
+		switch jk.NoNext = noNext(jk, since); {
+		case jk.NoNext != "":
+		case interval == 0:
+			jk.NoNext = "turned off (" + jk.ScheduleKey + " is 0)"
+		case len(users) == 0:
+			jk.NoNext = "no user turned it on (read.from_trackers)"
+		default:
+			jk.Next = since.Add(kindStartDelay)
+			if jk.Last != nil && jk.Last.Finished.Add(max(interval, trackersMinGap)).After(jk.Next) {
+				jk.Next = jk.Last.Finished.Add(max(interval, trackersMinGap))
 			}
 		}
 	case jobs.KindScan:
@@ -675,6 +699,8 @@ func (k *localKinds) Set(ctx context.Context, kind jobs.Kind, s JobSettings) (Jo
 			key = config.Jobs.URLs.Enabled.Key
 		case jobs.KindReaders:
 			key = config.Jobs.Readers.Enabled.Key
+		case jobs.KindTrackers:
+			key = config.Jobs.Trackers.Enabled.Key
 		default:
 			return jk, invalid("%s is manual: it can't be turned off", jk.Title)
 		}
@@ -752,6 +778,8 @@ func (k *localKinds) Run(ctx context.Context, kind jobs.Kind, all bool) (Job, er
 		spec, err = k.urlsSpec(all)
 	case jobs.KindReaders:
 		spec, err = k.readersSpec(all)
+	case jobs.KindTrackers:
+		spec, err = k.trackersSpec(all)
 	case jobs.KindScan:
 		spec = k.scanSpec()
 	case jobs.KindHealth:
@@ -1029,6 +1057,67 @@ func (k *localKinds) readersSpec(all bool) (jobs.Spec, error) {
 		p.Message(cmp.Or(run.Error, run.Summary))
 		k.record(jobs.KindReaders, run, nil)
 		// a reader that's off isn't a failed job, told every time: the run and the reader have the error
+		return ctx.Err()
+	}}, nil
+}
+
+// trackerReadUsers are the users who turned read.from_trackers on.
+func (c *Core) trackerReadUsers() ([]string, error) {
+	names := []string{HistoryUser(context.Background())}
+	users, err := c.env.Storage.Users().List()
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range users {
+		names = append(names, u.Name)
+	}
+	slices.Sort(names)
+	var out []string
+	for _, user := range slices.Compact(names) {
+		on, _, err := client.UserSettingOf(c.env.Storage, user, config.UserReadFromTrackers)
+		if err != nil {
+			return nil, err
+		}
+		if on == true {
+			out = append(out, user)
+		}
+	}
+	return out, nil
+}
+
+func (k *localKinds) trackersSpec(all bool) (jobs.Spec, error) {
+	users, err := k.core.trackerReadUsers()
+	if err != nil {
+		return jobs.Spec{}, err
+	}
+	if len(users) == 0 {
+		return jobs.Spec{}, fmt.Errorf("%w: no user turned it on (read.from_trackers)", ErrNothingToDo)
+	}
+	return jobs.Spec{Kind: jobs.KindTrackers, Title: "tracker reads", Run: func(ctx context.Context, p *jobs.Progress) error {
+		run := JobRun{Job: p.ID(), All: all, Started: k.core.env.Now()}
+		marked := 0
+		var errs []string
+		for i, user := range users {
+			p.Step(i, len(users))
+			p.Running("asking the trackers")
+			res, err := k.core.Tracking.SyncReads(WithHistoryUser(ctx, user), TrackerReadOptions{})
+			marked += res.Marked
+			if err != nil {
+				res.Error = err.Error()
+			}
+			if res.Error != "" {
+				errs = append(errs, cmp.Or(user, "mangal")+": "+res.Error)
+			}
+			if ctx.Err() != nil {
+				break
+			}
+		}
+		run.Finished = k.core.env.Now()
+		run.say(Text{"jobs.summary.trackers", map[string]string{"n": strconv.Itoa(marked), "users": strconv.Itoa(len(users))}})
+		run.Error = strings.Join(errs, "; ")
+		p.Message(cmp.Or(run.Error, run.Summary))
+		k.record(jobs.KindTrackers, run, nil)
+		// a login that fails isn't a failed job: the run and the user's status have the error
 		return ctx.Err()
 	}}, nil
 }
