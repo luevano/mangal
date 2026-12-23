@@ -48,6 +48,13 @@ func TestDuplicates(t *testing.T) {
 	if got := dups[0].Mangas[0].Line("/dl"); got != "2  One-Punch Man  40 chapters  mango-mangadex  mango-mangadex/One-Punch Man (2012) [alid-74347]" {
 		t.Errorf("line %q", got)
 	}
+	// OPM shares an id with One-Punch Man, Berserk's copy an id and most of its title
+	if s := Similar(1, mangas, dups); len(s) != 1 || s[2] < 1 {
+		t.Errorf("like OPM: %v, want 2", s)
+	}
+	if s := Similar(3, mangas, nil); len(s) != 1 || s[4] == 0 {
+		t.Errorf("like Berserk by title: %v, want 4", s)
+	}
 	if Duplicates(mangas[2:3], nil, nil) != nil {
 		t.Error("one manga has no duplicates")
 	}

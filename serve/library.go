@@ -74,6 +74,14 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 			}
 		}
 	}
+	var likeness map[int64]float64
+	if p.SimilarTo != nil {
+		dups, err := c.Library.Duplicates(ctx)
+		if err != nil {
+			return nil, err
+		}
+		likeness = library.Similar(*p.SimilarTo, mangas, dups)
+	}
 	q := strings.ToLower(deref(p.Q))
 	var list []apiv1.LibraryManga
 	providers := map[string]bool{}
@@ -96,6 +104,8 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 			continue
 		case deref(p.Duplicates) && !duplicates[m.ID]:
 			continue
+		case p.SimilarTo != nil && likeness[m.ID] == 0:
+			continue
 		case p.Watched != nil && *p.Watched != isWatched:
 			continue
 		case p.Added != nil && *p.Added != (m.State == storage.StateAdded):
@@ -103,7 +113,11 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 		}
 		list = append(list, apiconv.LibraryManga(m, c.Env().Root(), isWatched))
 	}
-	err = sortBy(list, string(deref(p.Sort)), map[string]sortCol[apiv1.LibraryManga]{
+	sort := string(deref(p.Sort))
+	if likeness != nil {
+		sort = ""
+	}
+	err = sortBy(list, sort, map[string]sortCol[apiv1.LibraryManga]{
 		"title":    textCol(func(m apiv1.LibraryManga) string { return m.Title }),
 		"chapters": numCol(func(m apiv1.LibraryManga) int { return m.Chapters }),
 		"size":     optCol(func(m apiv1.LibraryManga) *int64 { return m.Size }),
@@ -122,6 +136,9 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 	})
 	if err != nil {
 		return nil, err
+	}
+	if likeness != nil {
+		slices.SortStableFunc(list, func(a, b apiv1.LibraryManga) int { return cmp.Compare(likeness[b.Id], likeness[a.Id]) })
 	}
 	shown := page(list, p.Limit, p.Offset)
 	for i := range shown {

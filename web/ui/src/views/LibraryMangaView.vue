@@ -21,7 +21,9 @@ import type { LibraryChapter, LibrarySource, ProviderChapter } from '@/api/schem
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
-import BindMenu from '@/components/BindMenu.vue'
+import ExpandLine from '@/components/ExpandLine.vue'
+import MangaSettingsDialog, { type MangaAction } from '@/components/MangaSettingsDialog.vue'
+import { useWatching } from '@/stores/watching'
 import OriginDialog from '@/components/OriginDialog.vue'
 import ListedAge from '@/components/ListedAge.vue'
 import LoadState from '@/components/LoadState.vue'
@@ -31,7 +33,6 @@ import SortTh from '@/components/SortTh.vue'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import { rewriteMetadata } from '@/composables/rewriteMetadata'
-import WatchItem from '@/components/WatchItem.vue'
 import DropMenu from '@/components/DropMenu.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import MetaIDs from '@/components/MetaIDs.vue'
@@ -383,25 +384,134 @@ function downloadMissing(one?: ProviderChapter) {
 }
 
 const info = computed(() => detail.data.value?.info)
-const canRemove = computed(() =>
-  detail.data.value?.missing
-    ? st.allows('POST /v1/library/forget')
-    : st.allows('POST /v1/library/delete')
-)
-const moreActions = computed(
-  () =>
-    canRemove.value ||
-    [
-      'POST /v1/library/move',
-      'POST /v1/library/mangas/{id}/retitle',
-      'POST /v1/library/mangas/{id}/hold',
-      'POST /v1/library/merge',
-      'POST /v1/library/rename',
-      'POST /v1/library/mark',
-      'POST /v1/library/rewrite-metadata',
-      'PUT /v1/library/mangas/{id}/versions/processing'
-    ].some((op) => st.allows(op as Parameters<typeof st.allows>[0]))
-)
+// what can be done to the manga, once for More and for its settings
+const settingsOpen = ref(false)
+const moreShowing = ref(false)
+const watching = useWatching()
+const watchActions = computed(() => {
+  const s = currentSource.value
+  if (!s) return []
+  const watched = watchOf(s)?.id
+  const m = {
+    provider: s.provider,
+    mangaId: s.manga_id,
+    title: manga.value?.title,
+    changed: () => detail.load()
+  }
+  return [
+    {
+      key: 'more-watch',
+      section: 'watch' as const,
+      icon: watched ? 'bi-eye-slash' : 'bi-eye',
+      label: t(watched ? 'watches.item.stop' : 'watches.item.watch'),
+      if: st.allows(watched ? 'DELETE /v1/watches/{id}' : 'POST /v1/watches'),
+      run: () => (watched ? watching.stop(watched, m) : watching.start(m))
+    }
+  ]
+})
+const actions = computed(() => {
+  const d = detail.data.value
+  if (!d) return []
+  const list: (MangaAction & { if: boolean })[] = [
+    {
+      key: 'move',
+      section: 'provider',
+      icon: 'bi-arrow-left-right',
+      label: moveWord.value,
+      if: st.allows('POST /v1/library/move'),
+      run: () => (moveOpen.value = true)
+    },
+    {
+      key: 'retitle',
+      section: 'provider',
+      icon: 'bi-input-cursor-text',
+      label: t('library.action.retitle'),
+      tip: t('library.action.retitle_tip'),
+      if: st.allows('POST /v1/library/mangas/{id}/retitle'),
+      run: () => (retitleOpen.value = true)
+    },
+    {
+      key: 'rebind',
+      section: 'bindings',
+      icon: 'bi-search',
+      label: t('metadata.bind.rebind_all'),
+      settingsOnly: true,
+      if: st.allows('POST /v1/library/links'),
+      run: () => metaIDs.value?.bind()
+    },
+    ...watchActions.value,
+    {
+      key: 'hold',
+      section: 'watch',
+      icon: 'bi-pause-circle',
+      label: t('library.action.hold'),
+      if: st.allows('POST /v1/library/mangas/{id}/hold'),
+      run: () => (holdOpen.value = true)
+    },
+    {
+      key: 'merge',
+      section: 'folder',
+      icon: 'bi-intersect',
+      label: t('library.action.merge'),
+      if: st.allows('POST /v1/library/merge'),
+      run: () => (mergeOpen.value = true)
+    },
+    {
+      key: 'rename',
+      section: 'folder',
+      icon: 'bi-pencil',
+      label: t('library.action.rename'),
+      if: st.allows('POST /v1/library/rename'),
+      run: rename
+    },
+    {
+      key: 'mark',
+      section: 'folder',
+      icon: 'bi-tag',
+      label: t('library.action.write_marker'),
+      if: !d.marker && !d.missing && st.allows('POST /v1/library/mark'),
+      run: mark
+    },
+    {
+      key: 'rewrite-metadata',
+      section: 'bindings',
+      icon: 'bi-file-earmark-text',
+      label: t('library.action.rewrite'),
+      tip: t('library.action.rewrite_tip'),
+      if: !d.missing && st.allows('POST /v1/library/rewrite-metadata'),
+      run: () => plan.open(rewriteMetadata([id.value], d.manga.title))
+    },
+    {
+      key: 'processing',
+      section: 'processing',
+      icon: 'bi-sliders',
+      label: t('library.action.processing'),
+      tip: t('library.action.processing_tip'),
+      if: st.allows('PUT /v1/library/mangas/{id}/versions/processing'),
+      run: () => (processingOpen.value = true)
+    },
+    {
+      key: 'forget',
+      section: 'remove',
+      icon: 'bi-eraser',
+      label: t('library.action.forget'),
+      danger: true,
+      if: !!d.missing && st.allows('POST /v1/library/forget'),
+      run: forget
+    },
+    {
+      key: 'delete-manga',
+      section: 'remove',
+      icon: 'bi-trash',
+      label: t('library.action.delete'),
+      danger: true,
+      if: !d.missing && st.allows('POST /v1/library/delete'),
+      run: deleteManga
+    }
+  ]
+  return list.filter((a) => a.if)
+})
+const moreActions = computed(() => actions.value.filter((a) => !a.settingsOnly))
 // the metadata ids, one badge each: the sources' bindings and the manga's own ids (the
 // default ★ is the downloads' metadata: the current source's, which comes first), where
 // each comes from in the tooltip
@@ -707,17 +817,26 @@ const mergeOpen = ref(false)
 const mergeQ = ref('')
 const mergeOther = ref<number>()
 const mergeKeepThis = ref(true)
+const mergeList = (query: { q?: string; similar_to?: number }) =>
+  mergeOpen.value
+    ? ok(client.GET('/v1/library/mangas', { params: { query: { ...query, limit: 30 } } }))
+    : Promise.resolve(undefined)
 const candidates = useLoad(
-  () =>
-    mergeOpen.value
-      ? ok(
-          client.GET('/v1/library/mangas', {
-            params: { query: { q: mergeQ.value.trim() || undefined, limit: 30 } }
-          })
-        )
-      : Promise.resolve(undefined),
+  () => mergeList({ q: mergeQ.value.trim() || undefined }),
   [mergeOpen, mergeQ]
 )
+// the ones that may be the same manga, the rest behind a line; a search is in all of them
+const similar = useLoad(() => mergeList({ similar_to: id.value }), [mergeOpen])
+const likely = computed(() => (mergeQ.value.trim() ? [] : (similar.data.value?.mangas ?? [])))
+const others = computed(() =>
+  (candidates.data.value?.mangas ?? []).filter(
+    (m) => m.id !== id.value && !likely.value.some((x) => x.id === m.id)
+  )
+)
+const mergeRest = computed(
+  () => (candidates.data.value?.total ?? 0) - (candidates.data.value?.mangas.length ?? 0)
+)
+const mergeManga = (n?: number) => [...likely.value, ...others.value].find((m) => m.id === n)
 const mergeSides = computed(() => {
   const side = (value: boolean, m?: { title: string; dir?: string; chapters?: number }) => ({
     value,
@@ -729,13 +848,7 @@ const mergeSides = computed(() => {
       .filter(Boolean)
       .join(' · ')
   })
-  return [
-    side(true, manga.value),
-    side(
-      false,
-      candidates.data.value?.mangas.find((m) => m.id === mergeOther.value)
-    )
-  ]
+  return [side(true, manga.value), side(false, mergeManga(mergeOther.value))]
 })
 function planMerge() {
   if (!mergeOther.value) return
@@ -743,9 +856,7 @@ function planMerge() {
     ? [id.value, mergeOther.value]
     : [mergeOther.value, id.value]
   const titleOf = (n: number) =>
-    (n === id.value
-      ? manga.value?.title
-      : candidates.data.value?.mangas.find((m) => m.id === n)?.title) ?? `#${n}`
+    (n === id.value ? manga.value?.title : mergeManga(n)?.title) ?? `#${n}`
   plan.open({
     close: () => (mergeOpen.value = false),
     title: t('library.title.merge', { other: titleOf(other), keep: titleOf(keep) }),
@@ -809,103 +920,32 @@ const watchOf = (s: LibrarySource) =>
           @click="read(next)"
         />
         <ZipButton v-if="sorted.length" :manga="manga.id" />
-        <BindMenu v-if="st.allows('POST /v1/library/links')" @pick="(s) => metaIDs?.bind(s)" />
-        <DropMenu v-if="moreActions" align="end" data-test="more-actions">
-          <template #toggle><i class="bi bi-gear me-1" />{{ t('library.more') }}</template>
-          <button
-            v-if="st.allows('POST /v1/library/move')"
-            class="opens dropdown-item"
-            data-test="move"
-            @click="moveOpen = true"
-          >
-            <i class="bi bi-arrow-left-right me-2" />{{ moveWord }}
-          </button>
-          <button
-            v-if="st.allows('POST /v1/library/mangas/{id}/retitle')"
-            class="opens dropdown-item"
-            data-test="retitle"
-            :title="t('library.action.retitle_tip')"
-            @click="retitleOpen = true"
-          >
-            <i class="bi bi-input-cursor-text me-2" />{{ t('library.action.retitle') }}
-          </button>
-          <WatchItem
-            v-if="currentSource"
-            :provider="currentSource.provider"
-            :manga-id="currentSource.manga_id"
-            :watch="watchOf(currentSource)?.id"
-            :title="manga.title"
-            data-test="more-watch"
-            @changed="detail.load()"
-          />
-          <button
-            v-if="st.allows('POST /v1/library/mangas/{id}/hold')"
-            class="opens dropdown-item"
-            data-test="hold"
-            @click="holdOpen = true"
-          >
-            <i class="bi bi-pause-circle me-2" />{{ t('library.action.hold') }}
-          </button>
-          <button
-            v-if="st.allows('POST /v1/library/merge')"
-            class="opens dropdown-item"
-            data-test="merge"
-            @click="mergeOpen = true"
-          >
-            <i class="bi bi-intersect me-2" />{{ t('library.action.merge') }}
-          </button>
-          <button
-            v-if="st.allows('POST /v1/library/rename')"
-            class="opens dropdown-item"
-            @click="rename"
-          >
-            <i class="bi bi-pencil me-2" />{{ t('library.action.rename') }}
-          </button>
-          <button
-            v-if="
-              !detail.data.value.marker &&
-              !detail.data.value.missing &&
-              st.allows('POST /v1/library/mark')
-            "
-            class="opens dropdown-item"
-            @click="mark"
-          >
-            <i class="bi bi-tag me-2" />{{ t('library.action.write_marker') }}
-          </button>
-          <button
-            v-if="!detail.data.value.missing && st.allows('POST /v1/library/rewrite-metadata')"
-            class="opens dropdown-item"
-            data-test="rewrite-metadata"
-            :title="t('library.action.rewrite_tip')"
-            @click="plan.open(rewriteMetadata([id], manga.title))"
-          >
-            <i class="bi bi-file-earmark-text me-2" />{{ t('library.action.rewrite') }}
-          </button>
-          <button
-            v-if="st.allows('PUT /v1/library/mangas/{id}/versions/processing')"
-            class="opens dropdown-item"
-            data-test="processing"
-            :title="t('library.action.processing_tip')"
-            @click="processingOpen = true"
-          >
-            <i class="bi bi-sliders me-2" />{{ t('library.action.processing') }}
-          </button>
-          <template v-if="canRemove">
-            <div class="dropdown-divider" />
+        <!-- again on More, open: every setting by section -->
+        <DropMenu
+          v-if="moreActions.length"
+          align="end"
+          data-test="more-actions"
+          @opened="moreShowing = true"
+          @closed="moreShowing = false"
+          @toggled="(open) => !open && (settingsOpen = true)"
+        >
+          <template #toggle
+            ><i class="bi bi-gear me-1" />{{ t('library.more')
+            }}<i
+              class="bi bi-chevron-right corner-more"
+              :class="{ shown: moreShowing }"
+              :title="t('library.settings.again')"
+          /></template>
+          <template v-for="(a, i) in moreActions" :key="a.key">
+            <div v-if="a.danger && i && !moreActions[i - 1]!.danger" class="dropdown-divider" />
             <button
-              v-if="detail.data.value.missing"
-              class="opens dropdown-item text-danger"
-              @click="forget"
+              class="opens dropdown-item"
+              :class="{ 'text-danger': a.danger }"
+              :title="a.tip"
+              :data-test="a.key"
+              @click="a.run()"
             >
-              <i class="bi bi-eraser me-2" />{{ t('library.action.forget') }}
-            </button>
-            <button
-              v-else
-              class="opens dropdown-item text-danger"
-              data-test="delete-manga"
-              @click="deleteManga"
-            >
-              <i class="bi bi-trash me-2" />{{ t('library.action.delete') }}
+              <i class="bi me-2" :class="a.icon" />{{ a.label }}
             </button>
           </template>
         </DropMenu>
@@ -1670,6 +1710,46 @@ const watchOf = (s: LibrarySource) =>
     @close="repackPaths = []"
     @queued="(_job, paths) => repackQueued(paths)"
   />
+  <MangaSettingsDialog
+    v-if="manga"
+    :open="settingsOpen"
+    :title="moveName ?? ''"
+    :actions="actions"
+    @close="settingsOpen = false"
+  >
+    <template #provider>
+      <SourceBadge
+        v-for="s in manga.sources"
+        :key="s.provider + s.manga_id"
+        :source="s"
+        :star="s.current && manga.sources.length > 1"
+      />
+      <span v-if="!manga.sources.length" class="text-secondary">{{
+        t('library.badge.no_provider')
+      }}</span>
+    </template>
+    <template #bindings
+      ><MetaIDs
+        :ids="metaBadges"
+        :library="manga.id"
+        :title="manga.title"
+        :folder="manga.dir"
+        unbound
+    /></template>
+    <template #watch>
+      <WatchBadge v-for="w in detail.data.value?.watches" :id="w.id" :key="w.id" :watch="w" />
+      <span v-if="!detail.data.value?.watches.length" class="text-secondary">{{
+        t('library.settings.not_watched')
+      }}</span>
+      <span v-if="manga.hold" class="badge" :class="stateClass.hold">{{
+        t('library.badge.on_hold', { hold: manga.hold })
+      }}</span>
+    </template>
+    <template #folder
+      ><FileChip :path="manga.library_path ?? manga.path" :title="manga.path"
+    /></template>
+    <template #processing>{{ processing.label.value }}</template>
+  </MangaSettingsDialog>
   <ProcessingDialog
     :open="processingOpen"
     :manga="id"
@@ -1730,12 +1810,25 @@ const watchOf = (s: LibrarySource) =>
       :placeholder="t('library.merge_search')"
       data-test="merge-search"
     />
-    <MangaChoices
-      v-model="mergeOther"
-      whole
-      class="mb-2"
-      :mangas="(candidates.data.value?.mangas ?? []).filter((x) => x.id !== id)"
-    />
+    <MangaChoices v-if="mergeQ.trim()" v-model="mergeOther" whole class="mb-2" :mangas="others" />
+    <template v-else>
+      <LoadState :loading="similar.loading.value" :error="similar.error.value" />
+      <template v-if="similar.data.value">
+        <div class="small text-secondary mb-1" data-test="merge-similar">
+          {{ t(likely.length ? 'library.merge_suggested' : 'library.merge_no_suggested') }}
+        </div>
+        <MangaChoices v-model="mergeOther" whole class="mb-2" :mangas="likely" />
+      </template>
+      <ExpandLine v-if="others.length" class="mb-2" data-test="merge-others">
+        <template #head
+          ><span class="small">{{ t('library.merge_others') }}</span></template
+        >
+        <MangaChoices v-model="mergeOther" whole :mangas="others" />
+        <p v-if="mergeRest > 0" class="small text-secondary mt-2 mb-0">
+          {{ t('library.merge_more', { n: mergeRest }) }}
+        </p>
+      </ExpandLine>
+    </template>
     <template v-if="mergeOther">
       <div class="small text-secondary mb-1">{{ t('library.merge_keep') }}</div>
       <ChoiceBoxes v-model="mergeKeepThis" :choices="mergeSides" test="merge-keep" columns />

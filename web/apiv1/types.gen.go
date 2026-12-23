@@ -3679,6 +3679,9 @@ type ListLibraryMangasParams struct {
 	// Duplicates only the mangas sharing a metadata id with another
 	Duplicates *bool `form:"duplicates,omitempty" json:"duplicates,omitempty"`
 
+	// SimilarTo only the mangas that may be the same as this library manga (its id), sharing a metadata id or with a similar title, the likeliest first (sort is ignored)
+	SimilarTo *int64 `form:"similar_to,omitempty" json:"similar_to,omitempty"`
+
 	// Watched only the watched mangas (true) or the others (false)
 	Watched *bool `form:"watched,omitempty" json:"watched,omitempty"`
 
@@ -4001,6 +4004,12 @@ type GetProviderMangaParams struct {
 
 	// Q a title to search when the provider can't get a manga by id
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// MatchProviderMangaParams defines parameters for MatchProviderManga.
+type MatchProviderMangaParams struct {
+	// MangaId the provider's manga id
+	MangaId MangaIDRequiredParam `form:"manga_id" json:"manga_id"`
 }
 
 // RefreshProviderMangaParams defines parameters for RefreshProviderManga.

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import CodeText from '@/components/CodeText.vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch as whenChanged } from 'vue'
 import { change } from '@/api/changes'
 import { errorMessage } from '@/api/errors'
 import type { AddBinding, AddLibraryRequest, MetadataResult, Plan } from '@/api/schemas'
@@ -11,6 +11,9 @@ import FileChip from '@/components/FileChip.vue'
 import ChaptersField from '@/components/ChaptersField.vue'
 import { validChapters } from '@/composables/chapterRange'
 import MetaIDs, { type MetaID } from '@/components/MetaIDs.vue'
+import FormSection from '@/components/FormSection.vue'
+import WatchFields from '@/components/WatchFields.vue'
+import { watchBody, watchOptions } from '@/composables/watchOptions'
 import HelpText from '@/components/HelpText.vue'
 import PickBox from '@/components/PickBox.vue'
 import ProviderName from '@/components/ProviderName.vue'
@@ -51,12 +54,10 @@ const plan = usePlan()
 
 const bindings = ref<AddBinding[]>()
 const form = reactive({
-  watch: '' as '' | 'paused' | 'started',
-  from: undefined as number | undefined,
-  schedule: '',
   download: '' as '' | 'all' | 'some',
   chapters: ''
 })
+const watch = ref(watchOptions(''))
 // its processing of new chapter downloads (MANGA-52): the server's default unless picked
 const processing = ref<ProcessingChoice>({ pick: 'default' })
 const processingInfo = useLoad(
@@ -78,10 +79,14 @@ function body(): AddLibraryRequest {
   const stored = storedOf(processing.value)
   if (stored) b.processing = stored
   if (asSourceOf.value) b.as_source_of = asSourceOf.value
-  if (form.watch) {
-    b.watch = form.watch
-    if (form.from !== undefined && String(form.from) !== '') b.watch_from = Number(form.from)
-    if (form.schedule.trim()) b.watch_schedule = form.schedule.trim()
+  if (watch.value.watch) {
+    const { from, schedule, gaps } = watchBody(watch.value)
+    Object.assign(b, {
+      watch: watch.value.watch,
+      watch_from: from,
+      watch_schedule: schedule,
+      watch_gaps: gaps
+    })
   }
   if (form.download === 'all') b.download = 'all'
   if (form.download === 'some' && validChapters(form.chapters)) b.download = form.chapters
@@ -114,19 +119,17 @@ async function replan() {
   if (mine === round) planning.value = false
 }
 
-watch(
+whenChanged(
   () => props.open,
   (open) => {
     if (!open) return
     bindings.value = undefined
+    watch.value = watchOptions('')
     processing.value = { pick: 'default' }
     asSourceOf.value = undefined
     other.value = undefined
     planned.value = undefined
     Object.assign(form, {
-      watch: '',
-      from: undefined,
-      schedule: '',
       download: '',
       chapters: ''
     })
@@ -135,7 +138,7 @@ watch(
   { immediate: true }
 )
 
-watch(asSourceOf, () => {
+whenChanged(asSourceOf, () => {
   if (props.open) replan()
 })
 
@@ -188,10 +191,11 @@ function add() {
       }}
     </div>
     <template v-if="planned">
-      <section class="add-section" data-test="add-section">
-        <h6 class="add-head">
-          <i class="bi bi-folder2" /> {{ t('provider_manga.add_dialog.folder') }}
-        </h6>
+      <FormSection
+        icon="bi-folder2"
+        :title="t('provider_manga.add_dialog.folder')"
+        data-test="add-section"
+      >
         <template v-if="other">
           <div class="d-flex flex-wrap gap-1 mb-2" role="radiogroup">
             <PickBox
@@ -233,12 +237,9 @@ function add() {
           t('provider_manga.add_dialog.shared', { title: other?.Title })
         }}</HelpText>
         <HelpText v-else>{{ t('provider_manga.add_dialog.folder_help') }}</HelpText>
-      </section>
+      </FormSection>
 
-      <section class="add-section">
-        <h6 class="add-head">
-          <i class="bi bi-link-45deg" /> {{ t('provider_manga.add_dialog.bindings') }}
-        </h6>
+      <FormSection icon="bi-link-45deg" :title="t('provider_manga.add_dialog.bindings')">
         <MetaIDs
           :ids="ids"
           :title="title"
@@ -256,57 +257,16 @@ function add() {
         <HelpText v-if="!bindings?.length" data-test="add-no-bindings">{{
           t('provider_manga.add_dialog.no_bindings')
         }}</HelpText>
-      </section>
+      </FormSection>
 
-      <section class="add-section">
-        <h6 class="add-head"><i class="bi bi-eye" /> {{ t('provider_manga.add_dialog.watch') }}</h6>
+      <FormSection icon="bi-eye" :title="t('provider_manga.add_dialog.watch')">
         <span v-if="detail?.Watched" class="badge text-bg-light border">{{
           t('provider_manga.add_dialog.watched')
         }}</span>
-        <template v-else>
-          <div class="d-inline-flex flex-wrap gap-1 me-2" role="radiogroup">
-            <PickBox
-              v-for="(label, w) in {
-                '': t('provider_manga.add_dialog.watch_none'),
-                paused: t('provider_manga.add_dialog.watch_paused'),
-                started: t('provider_manga.add_dialog.watch_started')
-              }"
-              :id="`add-watch-${w || 'off'}`"
-              :key="w"
-              group="add-watch"
-              :checked="form.watch === w"
-              data-test="add-watch"
-              @pick="form.watch = w"
-              >{{ label }}</PickBox
-            >
-          </div>
-          <div v-if="form.watch" class="row g-2 mt-1">
-            <div class="col-sm-4">
-              <input
-                v-model.number="form.from"
-                type="number"
-                step="any"
-                class="form-control form-control-sm"
-                :placeholder="t('provider_manga.add_dialog.from_placeholder')"
-                :title="t('provider_manga.add_dialog.from_tip')"
-              />
-            </div>
-            <div class="col-sm-8">
-              <input
-                v-model="form.schedule"
-                class="form-control form-control-sm"
-                :placeholder="t('provider_manga.add_dialog.schedule_placeholder')"
-                :title="t('provider_manga.add_dialog.schedule_tip')"
-              />
-            </div>
-          </div>
-        </template>
-      </section>
+        <WatchFields v-else v-model="watch" optional />
+      </FormSection>
 
-      <section class="add-section">
-        <h6 class="add-head">
-          <i class="bi bi-download" /> {{ t('provider_manga.add_dialog.download') }}
-        </h6>
+      <FormSection icon="bi-download" :title="t('provider_manga.add_dialog.download')">
         <div class="d-inline-flex flex-wrap gap-1 me-2" role="radiogroup">
           <PickBox
             v-for="(label, d) in {
@@ -328,12 +288,9 @@ function add() {
           v-model="form.chapters"
           data-test="add-chapters"
         />
-      </section>
+      </FormSection>
 
-      <section class="add-section">
-        <h6 class="add-head">
-          <i class="bi bi-gear-wide-connected" /> {{ t('provider_manga.add_dialog.processing') }}
-        </h6>
+      <FormSection icon="bi-gear-wide-connected" :title="t('provider_manga.add_dialog.processing')">
         <ProcessingPicker
           v-model="processing"
           :info="processingInfo.data.value"
@@ -341,7 +298,7 @@ function add() {
           id-prefix="add-proc"
         />
         <HelpText>{{ t('provider_manga.add_dialog.processing_help') }}</HelpText>
-      </section>
+      </FormSection>
 
       <div
         v-for="(w, i) in planned.warnings ?? []"
@@ -390,17 +347,3 @@ function add() {
     </template>
   </ModalShell>
 </template>
-
-<style scoped>
-.add-section {
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--bs-border-radius);
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 0.75rem;
-}
-.add-head {
-  font-size: 0.875rem;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-}
-</style>

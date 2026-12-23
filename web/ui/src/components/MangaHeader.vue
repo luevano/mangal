@@ -249,6 +249,11 @@ onBeforeUnmount(() => resize.disconnect())
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+/* the icon that stands for all of them: which ones */
+.manga-badges :deep(.meta-ids:has(.links-lead:is(:hover, :focus-within))) {
+  border-color: var(--mg-accent);
+  box-shadow: 0 0 0 1px var(--mg-accent);
+}
 .manga-badges :deep(.meta-ids > *) {
   font-size: 1rem;
   height: var(--ids-badge-h);

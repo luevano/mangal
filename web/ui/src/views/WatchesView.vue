@@ -9,6 +9,8 @@ import GoToRow from '@/components/GoToRow.vue'
 import client, { ok } from '@/api/client'
 import type { CheckResponse, Watch } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
+import WatchFields from '@/components/WatchFields.vue'
+import { watchBody, watchOptions } from '@/composables/watchOptions'
 import LiveLog from '@/components/LiveLog.vue'
 import LoadState from '@/components/LoadState.vue'
 import SectionHead from '@/components/SectionHead.vue'
@@ -113,14 +115,11 @@ function remove() {
 }
 
 const addOpen = ref(false)
-const add = ref({ provider: '', manga_id: '', from: '' })
+const add = ref({ provider: '', manga_id: '' })
+const addOptions = ref(watchOptions())
 function submitAdd() {
   addOpen.value = false
-  const body: { provider: string; manga_id: string; from?: number } = {
-    provider: add.value.provider,
-    manga_id: add.value.manga_id
-  }
-  if (add.value.from !== '') body.from = Number(add.value.from)
+  const body = { ...add.value, ...watchBody(addOptions.value) }
   action
     .run(
       () => ok(client.POST('/v1/watches', { body })),
@@ -265,7 +264,6 @@ function submitAdd() {
     @submit="submitAdd"
   >
     <ProviderMangaField v-model="add" />
-    <label class="form-label small mb-0">{{ t('watches.add.from') }}</label>
-    <input v-model="add.from" type="number" step="any" class="form-control form-control-sm" />
+    <WatchFields v-model="addOptions" class="mt-2" />
   </FormModal>
 </template>

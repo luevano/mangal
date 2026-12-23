@@ -52,6 +52,7 @@
       "api": [
         "searchProvider",
         "getProviderManga",
+        "matchProviderManga",
         "refreshProviderManga",
         "listProviderChapters",
         "proxyImage"

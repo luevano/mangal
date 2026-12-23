@@ -8,6 +8,8 @@ import type { MetadataResult, MetadataSource } from '@/api/schemas'
 import { sourceSearchURL } from '@/composables/format'
 import SiteIcon from '@/components/SiteIcon.vue'
 import SearchBar from '@/components/SearchBar.vue'
+import ExpandLine from '@/components/ExpandLine.vue'
+import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import MetadataCard from '@/components/MetadataCard.vue'
 import MatchPill from '@/components/MatchPill.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -100,6 +102,19 @@ const tops = computed(() => {
   }
   return out
 })
+// the line has every id, a site that isn't searched too (nothing to see under it)
+const topGroups = computed(() =>
+  (['bound', 'folder'] as const)
+    .map((kind) => {
+      const list = tops.value.filter((x) => x.kind === kind)
+      const ids =
+        kind === 'bound'
+          ? (props.bound ?? []).filter((b) => !props.sources || props.sources.includes(b.source))
+          : list.map((x) => ({ source: x.source.code, id: x.id }))
+      return { kind, tops: list, ids }
+    })
+    .filter((g) => g.ids.length)
+)
 const now = ref<Record<string, MetadataResult | null | undefined>>({})
 function loadBound() {
   now.value = {}
@@ -213,23 +228,20 @@ onScopeDispose(() => abort?.abort())
         </template>
       </p>
       <p v-if="error" class="small text-danger">{{ error }}</p>
-      <!-- what the manga has now, and what its folder name says, before the results -->
-      <div
-        v-for="top in tops"
-        :key="top.kind + top.source.code"
-        class="card mb-3 bound-now"
-        :data-test="top.kind === 'bound' ? 'metadata-bound-now' : 'metadata-folder'"
+      <!-- what the manga has now, and what its folder name says: a line each, open to see them -->
+      <ExpandLine
+        v-for="g in topGroups"
+        :key="g.kind"
+        class="card small mb-2 px-2 py-1"
+        :data-test="g.kind === 'bound' ? 'metadata-bound-now' : 'metadata-folder'"
       >
-        <div class="card-header py-1 small d-flex align-items-center gap-2">
-          <SiteIcon :source="top.source.code" />
-          <template v-if="top.kind === 'bound'">{{
-            t('metadata.picker.bound_now_on', { site: top.source.name })
-          }}</template>
-          <template v-else>{{
-            t('metadata.picker.in_folder', { site: top.source.name, id: top.id })
-          }}</template>
-        </div>
-        <div class="card-body p-2">
+        <template #head>
+          {{
+            t(g.kind === 'bound' ? 'metadata.picker.bound_label' : 'metadata.picker.folder_label')
+          }}
+          <MetaIDBadge v-for="i in g.ids" :key="i.source" :id="i.id" :source="i.source" />
+        </template>
+        <div v-for="top in g.tops" :key="top.key" class="border-top py-2">
           <MetadataCard v-if="now[top.key]" :r="now[top.key]!" :source="top.source.code">
             <button
               v-if="top.kind === 'folder'"
@@ -240,7 +252,7 @@ onScopeDispose(() => abort?.abort())
               {{ t('metadata.picker.pick') }}
             </button>
           </MetadataCard>
-          <span v-else-if="now[top.key] === null" class="small">{{
+          <span v-else-if="now[top.key] === null">{{
             t('metadata.picker.not_on_site', { site: top.source.name, id: top.id })
           }}</span>
           <span
@@ -250,7 +262,7 @@ onScopeDispose(() => abort?.abort())
             :aria-label="t('metadata.picker.loading')"
           />
         </div>
-      </div>
+      </ExpandLine>
       <section
         v-for="s in searches"
         :key="s.source.code"
@@ -389,8 +401,7 @@ onScopeDispose(() => abort?.abort())
   box-shadow: inset 3px 0 0 var(--mg-crumb-border);
 }
 /* the id bound now: marked like the crumbs' current step */
-.bound-pick,
-.bound-now .card-header {
+.bound-pick {
   background-color: var(--mg-picked-bg);
   box-shadow: inset 3px 0 0 var(--mg-picked-edge);
 }

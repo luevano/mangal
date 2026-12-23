@@ -8,6 +8,7 @@ import JobBar from '@/components/JobBar.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import PlanDialog from '@/components/PlanDialog.vue'
 import LoginDialog from '@/components/LoginDialog.vue'
+import WatchDialog from '@/components/WatchDialog.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import { useStatus } from '@/stores/status'
 import { useEvents } from '@/stores/events'
@@ -103,6 +104,7 @@ onUnmounted(() => clearInterval(timer))
     </main>
     <JobBar />
   </template>
+  <WatchDialog />
   <PlanDialog />
   <ConfirmDialog />
   <LoginDialog />

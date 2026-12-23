@@ -306,6 +306,30 @@ func (a *API) GetProviderManga(ctx context.Context, request apiv1.GetProviderMan
 	})
 }
 
+// MatchProviderManga implements apiv1.StrictServerInterface.
+func (a *API) MatchProviderManga(ctx context.Context, request apiv1.MatchProviderMangaRequestObject) (apiv1.MatchProviderMangaResponseObject, error) {
+	return withClient(ctx, a, request.Provider, func(c *libmangal.Client) (apiv1.MatchProviderMangaResponseObject, error) {
+		none := apiv1.MatchProviderManga200JSONResponse{}
+		m, err := providerManga(ctx, c, request.Params.MangaId, "")
+		if err != nil {
+			return nil, err
+		}
+		svc, err := a.services(ctx)
+		if err != nil {
+			return nil, err
+		}
+		have, err := svc.Env().Storage.Bindings().Get(c.Info().ID, m.Info().ID)
+		if err != nil || len(have) > 0 {
+			return none, err
+		}
+		b, found, err := client.MatchBinding(ctx, c, m)
+		if err != nil || !found {
+			return none, err
+		}
+		return apiv1.MatchProviderManga200JSONResponse(core.BindingsOf([]storage.Binding{b})), nil
+	})
+}
+
 // ListProviderChapters implements apiv1.StrictServerInterface.
 func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProviderChaptersRequestObject) (apiv1.ListProviderChaptersResponseObject, error) {
 	return withClient(ctx, a, request.Provider, func(c *libmangal.Client) (apiv1.ListProviderChaptersResponseObject, error) {

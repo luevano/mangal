@@ -420,7 +420,7 @@
       "old_provider_folder": "in the provider's old folder (a rename makes it {name})",
       "watch_relinked": "re-linked to the new manga",
       "follows_already": "follows it already",
-      "bindings_copied": "Bindings copied"
+      "bindings_kept": "Bindings kept"
     },
     "origin": {
       "manga": "manga",
@@ -1771,7 +1771,22 @@
       "unavailable": "Chapter {chapters} can't be downloaded from the provider: left out. | Chapters {chapters} can't be downloaded from the provider: left out."
     },
     "merge_this": "this one",
-    "merge_other": "the other one"
+    "merge_other": "the other one",
+    "merge_suggested": "Similar title, or the same metadata id",
+    "merge_no_suggested": "No manga in the library looks like this one.",
+    "merge_others": "Other mangas",
+    "merge_more": "{n} more: search for the title",
+    "settings": {
+      "title": "Settings of {title}",
+      "again": "Again: all settings",
+      "provider": "Provider",
+      "bindings": "Metadata",
+      "watch": "Watch and hold",
+      "not_watched": "Not watched",
+      "folder": "Folder",
+      "processing": "Processing",
+      "remove": "Remove"
+    }
   },
   "chapters": {
     "column": {
@@ -2493,8 +2508,7 @@
   },
   "metadata": {
     "bind": {
-      "title": "Give the manga a metadata id (the same for every user)",
-      "search_all": "Search all"
+      "rebind_all": "Rebind all"
     },
     "badge": {
       "title": "{site} {id}: the manga's metadata id, the same for every user",
@@ -2529,7 +2543,8 @@
       "make_primary": "Make {site} {id} the primary",
       "bind_manga": "Bind {title}",
       "bind_manga_to": "Bind {title} to {site}",
-      "replace_manga": "Replace the {site} id of {title}"
+      "replace_manga": "Replace the {site} id of {title}",
+      "rebind_manga": "Rebind all of {title}"
     },
     "menu": {
       "the_primary": "The primary"
@@ -2555,8 +2570,6 @@
       "turned_off": "it's turned off.",
       "turn_on": "Turn it on",
       "ask_turn_on": "Ask an admin to turn it on.",
-      "bound_now_on": "Bound now on {site}: a pick there replaces it",
-      "in_folder": "In the folder's name: {site} {id}, not bound",
       "pick": "Pick",
       "not_on_site": "{site} {id} isn't on the site",
       "loading": "Loading",
@@ -2570,14 +2583,17 @@
       "bind_tip": "Bind {site} {id}",
       "open_on": "Open on {site}",
       "open": "Open",
-      "details": "Details"
+      "details": "Details",
+      "bound_label": "Bound now",
+      "folder_label": "In the folder's name, not bound"
     },
     "conflict": "its sources disagree on this site: one of them may be another manga",
     "conflict_on": "this one is on {sources}",
     "scope": {
       "library": "The bindings of {title} in your library: changing one here changes the library manga's",
       "online": "This online manga's bindings: adding it to the library keeps them"
-    }
+    },
+    "proposed": "Not bound yet: found by a search. Adding it to the library or downloading from it binds it."
   },
   "reader": {
     "next": {
@@ -2702,13 +2718,6 @@
       "no_bindings": "None: name and metadata from the provider.",
       "watch": "Watch",
       "watched": "watched already",
-      "watch_none": "No watch",
-      "watch_paused": "Add it paused",
-      "watch_started": "Add it and start",
-      "from_placeholder": "done up to chapter",
-      "from_tip": "The watch treats the chapters up to it as done",
-      "schedule_placeholder": "schedule (watch.schedule)",
-      "schedule_tip": "A cron schedule, e.g. 0 */8 * * *; empty: the watch.schedule setting",
       "download": "Download now",
       "download_none": "Nothing",
       "download_all": "All chapters",
@@ -2991,8 +3000,7 @@
       "tip": "Remove"
     },
     "add": {
-      "title": "Add a watch",
-      "from": "From chapter (the last one you have)"
+      "title": "Add a watch"
     },
     "stop": {
       "title": "Stop watching {title}?",
@@ -3000,7 +3008,8 @@
     },
     "item": {
       "watch": "Watch",
-      "stop": "Stop watching"
+      "stop": "Stop watching",
+      "title": "Watch {title}"
     },
     "badge": {
       "watched": "watched",
@@ -3061,6 +3070,19 @@
     "relink_form": {
       "title": "Re-link the watch of {title}",
       "submit": "Re-link"
+    },
+    "options": {
+      "none": "No watch",
+      "started": "Start now",
+      "paused": "Paused",
+      "from": "Done up to chapter",
+      "from_placeholder": "last downloaded",
+      "from_tip": "The watch takes the chapters up to it as done. Empty: the last chapter the library has",
+      "schedule": "Schedule",
+      "schedule_default": "{schedule} (default)",
+      "schedule_placeholder": "the default (watch.schedule)",
+      "schedule_tip": "A cron schedule, e.g. 0 */8 * * *",
+      "gaps": "Also get missing older chapters"
     }
   },
   "accounts": {
@@ -3361,7 +3383,10 @@
       "source_help": "New chapters and the watch come from it; the folder and title follow the settings (the plan shows how)."
     },
     "title_original": "Get the original again",
-    "original_help": "The chapter from {provider} as it is there, kept as a version: the one in use stays."
+    "original_help": "The chapter from {provider} as it is there, kept as a version: the one in use stays.",
+    "fill_as": "Downloaded as",
+    "change_format": "Change the format",
+    "fill_as_help": "The manga's own processing, or the server's default: click it to change it."
   },
   "cli": {
     "chapter_detail": {

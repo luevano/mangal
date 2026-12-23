@@ -28,6 +28,14 @@ const now = computed(() => {
   const list = d.value.Manga.Sources ?? []
   return list.find((s) => s.Current) ?? list[0]
 })
+// it keeps every id: the ones copied to the new provider's manga, and its own (a binding of
+// the same site comes first)
+const bindings = computed(() => {
+  const list = (d.value.Bindings ?? []).map((b) => ({ source: b.source, id: b.id }))
+  for (const m of d.value.Manga.MetadataIDs ?? [])
+    if (!list.some((b) => b.source === m.code)) list.push({ source: m.code, id: m.raw })
+  return list
+})
 const from = computed(() => rel(d.value.From, d.value.Root))
 const to = computed(() => rel(d.value.Dir, d.value.Root))
 </script>
@@ -102,8 +110,8 @@ const to = computed(() => rel(d.value.Dir, d.value.Root))
       <span v-if="d.Watch" class="badge text-bg-info">{{ t('plan.move.watch_relinked') }}</span>
       <span v-else class="badge text-bg-light border">{{ t('plan.move.follows_already') }}</span>
     </PlanFact>
-    <PlanFact v-if="d.Bindings?.length" :label="t('plan.move.bindings_copied')">
-      <MetaIDBadge v-for="b in d.Bindings" :key="b.source" :source="b.source" :id="b.id" />
+    <PlanFact v-if="bindings.length" :label="t('plan.move.bindings_kept')">
+      <MetaIDBadge v-for="b in bindings" :key="b.source" :source="b.source" :id="b.id" />
     </PlanFact>
   </PlanFacts>
 </template>

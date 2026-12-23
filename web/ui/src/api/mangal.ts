@@ -2185,6 +2185,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/providers/{provider}/manga/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The metadata a provider's manga would be bound to
+         * @description What adding the manga to the library or downloading it binds when it has no bindings: the id its provider gives, else the metadata search's best match. Nothing is saved; empty when it has bindings or nothing was found.
+         */
+        get: operations["matchProviderManga"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/providers/{provider}/manga/refresh": {
         parameters: {
             query?: never;
@@ -6744,6 +6764,8 @@ export interface operations {
                 sort?: "title" | "-title" | "chapters" | "-chapters" | "status" | "-status" | "size" | "-size" | "latest" | "-latest" | "last_download" | "-last_download" | "start_date" | "-start_date" | "end_date" | "-end_date";
                 /** @description only the mangas sharing a metadata id with another */
                 duplicates?: boolean;
+                /** @description only the mangas that may be the same as this library manga (its id), sharing a metadata id or with a similar title, the likeliest first (sort is ignored) */
+                similar_to?: number;
                 /** @description only the watched mangas (true) or the others (false) */
                 watched?: boolean;
                 /** @description only the mangas added before downloading, without chapters yet (true), or the others (false) */
@@ -9168,6 +9190,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderManga"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    matchProviderManga: {
+        parameters: {
+            query: {
+                /** @description the provider's manga id */
+                manga_id: components["parameters"]["MangaIDRequiredParam"];
+            };
+            header?: never;
+            path: {
+                /** @description a provider id */
+                provider: components["parameters"]["ProviderPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the bindings it would get */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Binding"][];
                 };
             };
             default: components["responses"]["Error"];

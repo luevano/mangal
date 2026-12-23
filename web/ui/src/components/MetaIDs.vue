@@ -12,6 +12,7 @@ import { computed, ref } from 'vue'
 import { fetchJSON } from '@/api/client'
 import { change } from '@/api/changes'
 import type { ApplyFields, ChangeResponse, MetadataResult, MetadataSource } from '@/api/schemas'
+import LinksLead from '@/components/LinksLead.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
@@ -30,6 +31,8 @@ export interface MetaID {
   primary?: boolean
   // where it comes from (the tooltip)
   why?: string
+  // found by a search, not saved: what adding or downloading the manga would bind
+  proposed?: boolean
   // its own, so it can be unbound (not one bound on a source)
   own?: boolean
   // the binding's origin (picked, provided, automatic), an automatic one's score and
@@ -45,7 +48,7 @@ export interface MetaID {
 // from that site, unbind), for a library manga (library: its links) or a provider's (provider
 // and mangaId: its bindings). unbound: the sites without an id yet, greyed, a click binds one.
 // compact: those only their icon and the link (the library list). bind(source?) opens the
-// search from outside (the Bind menu)
+// search from outside
 // folder: the folder's name, its tags ([alid-N]) are offered in the search when not bound
 const props = defineProps<{
   ids: MetaID[]
@@ -95,16 +98,8 @@ const missing = computed(() =>
     ? sources.value.filter((s) => !props.ids.some((i) => i.source === s.code))
     : []
 )
-// whose links these are: an icon before the first badge (wrapping with it)
-const lead = computed(() =>
-  props.scope
-    ? {
-        icon: props.scope === 'library' ? 'bi-collection' : 'bi-globe2',
-        title: t(`metadata.scope.${props.scope}`, { title: props.title ?? '' }),
-        test: `links-scope-${props.scope}`
-      }
-    : undefined
-)
+// the ids it has: a proposed one isn't bound yet
+const bound = computed(() => props.ids.filter((i) => !i.proposed))
 const name = (source: string) =>
   sources.value.find((s) => s.code === source)?.name ?? sourceNames[source] ?? source
 
@@ -201,7 +196,7 @@ function planLink(
 const pickerTitle = computed(() => {
   const args = { title: props.title ?? '', site: name(only.value ?? '') }
   if (!only.value) return t('metadata.title.bind_manga', args)
-  return props.ids.some((i) => i.source === only.value)
+  return bound.value.some((i) => i.source === only.value)
     ? t('metadata.title.replace_manga', args)
     : t('metadata.title.bind_manga_to', args)
 })
@@ -211,7 +206,7 @@ function picked(r: MetadataResult, src: MetadataSource, before?: MetadataResult)
     emit('set', r, primary.value)
     return
   }
-  const current = props.ids.find((i) => i.source === r.source)
+  const current = bound.value.find((i) => i.source === r.source)
   planLink(
     r.source,
     r.id,
@@ -229,6 +224,14 @@ function unbind(m: MetaID) {
     '',
     t('metadata.title.unbind', { site: name(m.source), id: m.id }),
     t('plan.verb.unbind')
+  )
+}
+function bindProposed(m: MetaID) {
+  planLink(
+    m.source,
+    m.id,
+    t('metadata.title.bind', { site: name(m.source), id: m.id, title: props.title ?? '' }),
+    t('plan.verb.bind')
   )
 }
 function approve(m: MetaID) {
@@ -257,17 +260,16 @@ function makePrimary(m: MetaID) {
 
 <template>
   <span class="meta-ids d-inline-flex flex-wrap gap-1">
-    <i
-      v-if="lead && !ids.length"
-      class="bi align-self-center"
-      :class="lead.icon"
-      :title="lead.title"
-      :data-test="lead.test"
+    <LinksLead
+      v-if="scope && !ids.length"
+      :scope="scope"
+      :title="title"
+      :bindable="canBind"
+      @bind="bind()"
     />
     <MetaIDBadge
       v-for="(m, i) in ids"
       :key="m.source + m.id"
-      :lead="i === 0 ? lead : undefined"
       :source="m.source"
       :id="m.id"
       :star="m.default && ids.length > 1"
@@ -276,11 +278,23 @@ function makePrimary(m: MetaID) {
       :score="m.score"
       :approved="m.approved"
       :conflict="m.conflict"
+      :proposed="m.proposed"
       :menu="canBind || canApprove || canUnbind"
       data-test="meta-badge"
     >
+      <template v-if="i === 0 && scope" #lead
+        ><LinksLead :scope="scope" :title="title" :bindable="canBind" @bind="bind()"
+      /></template>
       <button
-        v-if="canApprove && m.origin === 'automatic' && !m.approved"
+        v-if="canBind && m.proposed"
+        class="opens dropdown-item"
+        data-test="bind-proposed"
+        @click="bindProposed(m)"
+      >
+        <i class="bi bi-link-45deg me-2" />{{ t('plan.verb.bind') }}
+      </button>
+      <button
+        v-if="canApprove && !m.proposed && m.origin === 'automatic' && !m.approved"
         class="dropdown-item"
         :class="{ opens: !local }"
         data-test="approve"
@@ -307,9 +321,9 @@ function makePrimary(m: MetaID) {
         data-test="is-primary"
         ><i class="bi bi-star-fill me-2 star-gold" />{{ t('metadata.menu.the_primary') }}</span
       >
-      <hr v-if="canUnbind && m.own !== false" class="dropdown-divider" />
+      <hr v-if="canUnbind && !m.proposed && m.own !== false" class="dropdown-divider" />
       <button
-        v-if="canUnbind && m.own !== false"
+        v-if="canUnbind && !m.proposed && m.own !== false"
         class="dropdown-item text-danger"
         :class="{ opens: !local }"
         @click="unbind(m)"
@@ -334,7 +348,7 @@ function makePrimary(m: MetaID) {
       :title="pickerTitle"
       :query="title"
       :sources="only ? [only] : undefined"
-      :bound="ids"
+      :bound="bound"
       :folder="tags"
       @close="open = false"
       @pick="picked"

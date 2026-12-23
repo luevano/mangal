@@ -30,9 +30,11 @@ const group = useId()
         :data-test="`${test}-${c.value}`"
         @pick="model = c.value"
       >
-        <slot :choice="c"
-          ><i v-if="c.icon" class="bi me-1" :class="c.icon" />{{ c.label
-          }}<span v-if="c.badge" class="badge text-bg-info ms-2">{{ c.badge }}</span></slot
+        <span :class="{ 'choice-name': c.help }"
+          ><slot :choice="c"
+            ><i v-if="c.icon" class="bi me-1" :class="c.icon" />{{ c.label
+            }}<span v-if="c.badge" class="badge text-bg-info ms-2">{{ c.badge }}</span></slot
+          ></span
         >
         <span v-if="c.help" class="d-block small text-secondary">{{ c.help }}</span>
       </PickBox>
@@ -44,6 +46,10 @@ const group = useId()
 .choice-boxes {
   display: grid;
   gap: 0.375rem;
+}
+.choice-name {
+  font-weight: 600;
+  color: var(--bs-emphasis-color);
 }
 .choice-columns {
   grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));

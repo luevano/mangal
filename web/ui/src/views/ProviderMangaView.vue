@@ -27,7 +27,6 @@ import ReadNextButton from '@/components/ReadNextButton.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import SettingLink from '@/components/SettingLink.vue'
-import BindMenu from '@/components/BindMenu.vue'
 import ListedAge from '@/components/ListedAge.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
@@ -163,11 +162,32 @@ const libDetail = useLoad(() => {
     ? ok(client.GET('/v1/library/mangas/{id}', { params: { path: { id: lib } } }))
     : Promise.resolve(undefined)
 }, [() => pm.data.value?.library, () => changes.version])
+// bound to nothing yet: what adding or downloading it would bind, shown as not saved. Asked
+// after the page: it may search the metadata site
+const proposed = useLoad(() => {
+  const d = pm.data.value
+  return d && !d.library && !d.bindings.length
+    ? ok(
+        client.GET('/v1/providers/{provider}/manga/match', {
+          params: { path: { provider: provider.value }, query: { manga_id: mangaID.value } }
+        })
+      )
+    : Promise.resolve([])
+}, [() => pm.data.value])
 const badges = computed(() => {
   const d = pm.data.value
   if (!d) return []
   const lib = libDetail.data.value
   if (d.library && lib) return libraryBadges(lib.bindings, lib.manga.metadata_ids, providers.name)
+  if (!d.bindings.length)
+    return (proposed.data.value ?? []).map((b) => ({
+      source: b.source,
+      id: b.id,
+      origin: b.origin,
+      score: b.score,
+      proposed: true,
+      why: t('metadata.proposed')
+    }))
   return d.bindings.map((b) => ({
     source: b.source,
     id: b.id,
@@ -343,7 +363,6 @@ function read(c: ProviderChapter) {
         >
           <i class="bi bi-plus-lg" /> {{ t('provider_manga.add') }}
         </button>
-        <BindMenu v-if="st.allows('PUT /v1/bindings')" @pick="(s) => metaIDs?.bind(s)" />
       </template>
       <template #badges>
         <PublicationBadge
@@ -408,7 +427,7 @@ function read(c: ProviderChapter) {
       <!-- the ids come from the bindings: a new one reloads it -->
       <TrackingPanel
         v-if="st.allows('GET /v1/providers/{provider}/tracking')"
-        :key="badges.map((b) => b.source + b.id).join() + trackingKey"
+        :key="badges.map((b) => ('proposed' in b ? '' : b.source + b.id)).join() + trackingKey"
         :provider="provider"
         :manga-id="mangaID"
         :title="pm.data.value.manga.title"

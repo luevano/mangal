@@ -141,6 +141,48 @@ func Duplicates(mangas []storage.Manga, bindings []storage.Binding, watched func
 	return dups
 }
 
+// similarTitle is the lowest title score (metadata.TitleScore) two mangas are suggested as
+// the same at: a suggestion, so lower than what a metadata search binds by itself.
+const similarTitle = 0.6
+
+// Similar are the mangas that may be the same as the one with the id, and how likely: more
+// than 1 when they share a metadata id (dups, Duplicates' groups), else their titles' score
+// (the providers' titles and the folder's name too).
+func Similar(id int64, mangas []storage.Manga, dups []Duplicate) map[int64]float64 {
+	out := map[int64]float64{}
+	i := slices.IndexFunc(mangas, func(m storage.Manga) bool { return m.ID == id })
+	if i < 0 {
+		return out
+	}
+	titles := func(m storage.Manga) []string {
+		list := []string{m.Title, m.Dir}
+		for _, s := range m.Sources {
+			list = append(list, s.Title)
+		}
+		return list
+	}
+	mine := titles(mangas[i])
+	for _, m := range mangas {
+		if m.ID == id {
+			continue
+		}
+		if score := metadata.TitleScore(mine, titles(m)); score >= similarTitle {
+			out[m.ID] = score
+		}
+	}
+	for _, d := range dups {
+		if !slices.ContainsFunc(d.Mangas, func(m DuplicateManga) bool { return m.Manga.ID == id }) {
+			continue
+		}
+		for _, m := range d.Mangas {
+			if m.Manga.ID != id {
+				out[m.Manga.ID] = max(out[m.Manga.ID], 0) + 1
+			}
+		}
+	}
+	return out
+}
+
 func pair(a, b int64) [2]int64 {
 	if a > b {
 		a, b = b, a

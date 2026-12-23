@@ -58,7 +58,7 @@ describe('AddToLibraryDialog', () => {
     await w.find('[data-test=add-bindings] .dropdown-toggle').trigger('click')
     await w.find('[data-test=approve]').trigger('click')
     await flushPromises()
-    await w.find('#add-watch-started').setValue(true)
+    await w.find('[data-test=watch-started]').setValue(true)
     // some of its chapters: only a selection can be sent
     await w.find('#add-download-some').setValue(true)
     await w.find('[data-test=add-chapters]').setValue('1, 5-')

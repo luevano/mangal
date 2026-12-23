@@ -31,8 +31,8 @@ const props = defineProps<{
   menu?: boolean
   // its site is named right before it: the icon only
   unnamed?: boolean
-  // an icon kept right before it (whose links these are), wrapping with it
-  lead?: { icon: string; title: string; test: string }
+  // found by a search, not saved: outlined
+  proposed?: boolean
 }>()
 const sources = useMetadataSources()
 const { t } = useI18n()
@@ -89,13 +89,8 @@ const title = computed(() =>
 
 <template>
   <span class="d-inline-flex align-items-center gap-1">
-    <i
-      v-if="lead"
-      class="bi text-secondary"
-      :class="lead.icon"
-      :title="lead.title"
-      :data-test="lead.test"
-    />
+    <!-- kept right before it, wrapping with it (whose links these are) -->
+    <slot name="lead" />
     <LinkBadge
       v-if="!menu"
       :value="id"
@@ -111,7 +106,15 @@ const title = computed(() =>
           :cutoff="cutoff"
           data-test="match-pill" /></template
     ></LinkBadge>
-    <DropMenu v-else toggle-class="badge text-bg-secondary border-0" :title="title">
+    <DropMenu
+      v-else
+      :toggle-class="
+        proposed
+          ? 'badge bg-transparent text-body-secondary proposed'
+          : 'badge text-bg-secondary border-0'
+      "
+      :title="title"
+    >
       <template #toggle
         ><SiteIcon :source="source" /> {{ name
         }}<i v-if="star" class="bi bi-star-fill ms-1 star-gold" /><i
@@ -150,6 +153,9 @@ const title = computed(() =>
 </template>
 
 <style scoped>
+:deep(.proposed) {
+  border: 1px dashed currentColor;
+}
 .origin-mark {
   opacity: 0.7;
 }

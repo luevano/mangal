@@ -17,6 +17,7 @@ export interface Manga {
   Parent: string
   Dir: string
   Chapters: number
+  MetadataIDs?: { raw: string; code: string }[] | null
   Sources: { Provider: string; MangaID: string; Title: string; Current?: boolean }[] | null
 }
 export interface Download {

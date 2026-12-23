@@ -9,6 +9,7 @@ import type { ChangeResponse, VersionFetchRequest } from '@/api/schemas'
 import ChaptersField from '@/components/ChaptersField.vue'
 import { validChapters } from '@/composables/chapterRange'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
+import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import FormModal from '@/components/FormModal.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
@@ -301,6 +302,12 @@ function submit() {
         :placeholder="t('fill.chapters_placeholder')"
         data-test="fetch-chapters"
       />
+      <div class="d-flex flex-wrap align-items-center gap-2 small mt-3" data-test="fill-as">
+        <span>{{ t('version_fetch.fill_as') }}</span>
+        <DownloadProcessingBadge :library="manga" :title="title" />
+        <SettingLink setting="download.format">{{ t('version_fetch.change_format') }}</SettingLink>
+      </div>
+      <HelpText>{{ t('version_fetch.fill_as_help') }}</HelpText>
     </template>
     <section v-if="mode === 'versions'" class="mt-3" data-test="fetch-options">
       <div class="d-flex flex-wrap align-items-center gap-2 small mb-2">

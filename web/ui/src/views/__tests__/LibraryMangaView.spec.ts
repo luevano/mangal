@@ -245,6 +245,36 @@ describe('LibraryMangaView badges', () => {
     )
   })
 
+  it('More again opens every setting by section, each to its own form', async () => {
+    const { w, posts } = await render([source])
+    const more = w.find('[data-test=more-actions] button')
+    await more.trigger('click')
+    expect(w.find('[data-test=more-actions] [data-test=move]').exists()).toBe(true)
+    expect(document.querySelector('[data-test=manga-settings]')).toBeNull()
+    await more.trigger('click')
+    const box = document.querySelector('[data-test=manga-settings]')!
+    const sections = [...box.querySelectorAll('.form-section')].map((s) =>
+      s.getAttribute('data-test')
+    )
+    expect(sections).toEqual([
+      'settings-provider',
+      'settings-bindings',
+      'settings-watch',
+      'settings-folder',
+      'settings-processing',
+      'settings-remove'
+    ])
+    // Watch asks how first (the app's WatchDialog), nothing is watched by the click
+    ;(box.querySelector('[data-test=settings-more-watch]') as HTMLElement).click()
+    await flushPromises()
+    const { useWatching } = await import('@/stores/watching')
+    expect(useWatching().asked).toMatchObject({ provider: 'mango-mangadex', mangaId: 'md1' })
+    expect(posts).toEqual([])
+    ;(box.querySelector('[data-test=settings-move]') as HTMLElement).click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('Change the provider of Berserk')
+  })
+
   it('without the permissions the badges are plain', async () => {
     const { w } = await render([], ['read'])
     expect(w.find('span[data-test=no-provider]').exists()).toBe(true)

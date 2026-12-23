@@ -194,14 +194,15 @@ func TestWebUI(t *testing.T) {
 	step().MustElementR("[data-test=library-table] a", "^Berserk$").MustClick()
 	// bind: the bound id is marked (no pick); another one plans the replace, the bound one
 	// and the pick side by side (cancelled here)
-	step().MustElement("[data-test=bind] button").MustClick()
+	step().MustElement("[data-test=links-scope-library]").MustClick()
 	step().MustElement("[data-test=bind-any]").MustClick()
 	step().MustElementR("[data-test=metadata-result]", "Berserk \\(1989\\)").MustElement("[data-test=metadata-bound]")
 	step().MustElementR("[data-test=metadata-result]", "Prototype").MustElement("[data-test=metadata-pick]").MustClick()
 	step().MustElementR("[data-test=plan-dialog] .modal-title", "Replace AniList 30002 with 1")
 	step().MustElementR("[data-test=plan-compare]", "Prototype")
-	// (the fake AniList doesn't know 1: the plan stops there)
+	// (the fake AniList doesn't know 1: the plan stops there); closed, back at the search
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	step().MustElement("[data-test=metadata-picker] .btn-close").MustClick()
 
 	// read marks: every chapter ticked and marked unread, continue at the first; marked read
 	// up to it, nothing to continue

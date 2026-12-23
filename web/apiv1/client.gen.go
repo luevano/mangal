@@ -1615,6 +1615,13 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/providers/{provider}/manga (the `GetProviderManga` operationId).
 	GetProviderManga(ctx context.Context, provider ProviderPathParam, params *GetProviderMangaParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MatchProviderManga The metadata a provider's manga would be bound to
+	//
+	// What adding the manga to the library or downloading it binds when it has no bindings: the id its provider gives, else the metadata search's best match. Nothing is saved; empty when it has bindings or nothing was found.
+	//
+	// Corresponds with GET /v1/providers/{provider}/manga/match (the `MatchProviderManga` operationId).
+	MatchProviderManga(ctx context.Context, provider ProviderPathParam, params *MatchProviderMangaParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RefreshProviderManga Refresh a provider's manga, asking the site again
 	//
 	// Gets the manga and its chapters from the site again, replacing the cached copy. Once per manga every providers.refresh_cooldown (429 with Retry-After within it).
@@ -5490,6 +5497,23 @@ func (c *Client) GetProviderManga(ctx context.Context, provider ProviderPathPara
 	return c.Client.Do(req)
 }
 
+// MatchProviderManga The metadata a provider's manga would be bound to
+//
+// What adding the manga to the library or downloading it binds when it has no bindings: the id its provider gives, else the metadata search's best match. Nothing is saved; empty when it has bindings or nothing was found.
+//
+// Corresponds with GET /v1/providers/{provider}/manga/match (the `MatchProviderManga` operationId).
+func (c *Client) MatchProviderManga(ctx context.Context, provider ProviderPathParam, params *MatchProviderMangaParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMatchProviderMangaRequest(c.Server, provider, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RefreshProviderManga Refresh a provider's manga, asking the site again
 //
 // Gets the manga and its chapters from the site again, replacing the cached copy. Once per manga every providers.refresh_cooldown (429 with Retry-After within it).
@@ -9050,6 +9074,18 @@ func NewListLibraryMangasRequest(server string, params *ListLibraryMangasParams)
 		if params.Duplicates != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "duplicates", *params.Duplicates, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SimilarTo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "similar_to", *params.SimilarTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -13578,6 +13614,63 @@ func NewGetProviderMangaRequest(server string, provider ProviderPathParam, param
 	return req, nil
 }
 
+// NewMatchProviderMangaRequest constructs an http.Request for the MatchProviderManga method
+func NewMatchProviderMangaRequest(server string, provider ProviderPathParam, params *MatchProviderMangaParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider", provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/providers/%s/manga/match", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "manga_id", params.MangaId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewRefreshProviderMangaRequest constructs an http.Request for the RefreshProviderManga method
 func NewRefreshProviderMangaRequest(server string, provider ProviderPathParam, params *RefreshProviderMangaParams) (*http.Request, error) {
 	var err error
@@ -16962,6 +17055,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/providers/{provider}/manga (the `GetProviderManga` operationId).
 	GetProviderMangaWithResponse(ctx context.Context, provider ProviderPathParam, params *GetProviderMangaParams, reqEditors ...RequestEditorFn) (*GetProviderMangaResponse, error)
+
+	// MatchProviderMangaWithResponse The metadata a provider's manga would be bound to
+	//
+	// What adding the manga to the library or downloading it binds when it has no bindings: the id its provider gives, else the metadata search's best match. Nothing is saved; empty when it has bindings or nothing was found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/providers/{provider}/manga/match (the `MatchProviderManga` operationId).
+	MatchProviderMangaWithResponse(ctx context.Context, provider ProviderPathParam, params *MatchProviderMangaParams, reqEditors ...RequestEditorFn) (*MatchProviderMangaResponse, error)
 
 	// RefreshProviderMangaWithResponse Refresh a provider's manga, asking the site again
 	//
@@ -24159,6 +24261,54 @@ func (r GetProviderMangaResponse) ContentType() string {
 	return ""
 }
 
+type MatchProviderMangaResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Binding
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MatchProviderMangaResponse) GetJSON200() *[]Binding {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r MatchProviderMangaResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MatchProviderMangaResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MatchProviderMangaResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MatchProviderMangaResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MatchProviderMangaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RefreshProviderMangaResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -28623,6 +28773,21 @@ func (c *ClientWithResponses) GetProviderMangaWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetProviderMangaResponse(rsp)
+}
+
+// MatchProviderMangaWithResponse The metadata a provider's manga would be bound to
+//
+// What adding the manga to the library or downloading it binds when it has no bindings: the id its provider gives, else the metadata search's best match. Nothing is saved; empty when it has bindings or nothing was found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/providers/{provider}/manga/match (the `MatchProviderManga` operationId).
+func (c *ClientWithResponses) MatchProviderMangaWithResponse(ctx context.Context, provider ProviderPathParam, params *MatchProviderMangaParams, reqEditors ...RequestEditorFn) (*MatchProviderMangaResponse, error) {
+	rsp, err := c.MatchProviderManga(ctx, provider, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMatchProviderMangaResponse(rsp)
 }
 
 // RefreshProviderMangaWithResponse Refresh a provider's manga, asking the site again
@@ -34036,6 +34201,39 @@ func ParseGetProviderMangaResponse(rsp *http.Response) (*GetProviderMangaRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ProviderManga
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMatchProviderMangaResponse parses an HTTP response from a MatchProviderMangaWithResponse call
+func ParseMatchProviderMangaResponse(rsp *http.Response) (*MatchProviderMangaResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MatchProviderMangaResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Binding
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
