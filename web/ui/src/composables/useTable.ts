@@ -58,13 +58,15 @@ function valuesOf<T>(c: Column<T>, r: T): string[] {
 // is in the route's query (sort=-col, hide.col=value per hidden value; a prefix tells two tables
 // apart), so a reload or a shared link keeps it. With server, the server sorts and filters (the
 // view sends server's params): the rows are the list as it is. defaultSort (col, -col for
-// descending) is the order without a sort in the query, shown like a chosen one.
+// descending) is the order without a sort in the query, shown like a chosen one. match is the
+// page's own filter (its text box): taken here, so the values it leaves no row for stay listed.
 export function useTable<T>(
   list_: Ref<T[] | undefined>,
   cols: Record<string, Column<T>>,
   prefix = '',
   server = false,
-  defaultSort = ''
+  defaultSort = '',
+  match?: (r: T) => boolean
 ): Table<T> {
   const route = useRoute()
   const router = useRouter()
@@ -96,14 +98,15 @@ export function useTable<T>(
     replace({ [hideKey(col)]: values })
   }
 
-  // the rows past every filter but the column's own: its values are the ones left to pick
+  // the rows past match and every filter but the column's own: what its values count
   function passing(skip?: string): T[] {
     const hides = Object.keys(cols)
       .filter((c) => c !== skip && cols[c]!.filter)
       .map((c) => ({ c: cols[c]!, hide: new Set(hidden(c)) }))
       .filter((h) => h.hide.size)
-    return (list_.value ?? []).filter((r) =>
-      hides.every((h) => valuesOf(h.c, r).some((v) => !h.hide.has(v)))
+    return (list_.value ?? []).filter(
+      (r) =>
+        (!match || match(r)) && hides.every((h) => valuesOf(h.c, r).some((v) => !h.hide.has(v)))
     )
   }
 
@@ -121,11 +124,12 @@ export function useTable<T>(
       ])
       return [...vs].map((value) => ({ value })).sort(byLabel)
     }
+    // every value of the list stays, at 0 when the other filters leave it no row
     const counts = new Map<string, number>()
+    for (const r of list_.value ?? []) for (const v of valuesOf(c, r)) counts.set(v, 0)
     for (const r of passing(col))
       for (const v of new Set(valuesOf(c, r))) counts.set(v, (counts.get(v) ?? 0) + 1)
-    // a hidden value stays listed (to tick it back) even when nothing else has it, and so do
-    // the ones it can have
+    // so do a hidden one no row has anymore (to tick it back) and the ones it can have
     for (const v of [...hidden(col), ...(c.all?.() ?? [])]) if (!counts.has(v)) counts.set(v, 0)
     return [...counts.entries()].map(([value, count]) => ({ value, count })).sort(byLabel)
   }

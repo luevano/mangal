@@ -40,16 +40,11 @@ const { data, loading, error } = useLoad(
   [() => n.version]
 )
 const text = useQueryRef('text')
-const shown = computed(() => {
-  const q = text.value.trim().toLowerCase()
-  const list = data.value?.notifications
-  return q ? list?.filter((x) => x.text.toLowerCase().includes(q)) : list
-})
 // the audience as the column says it: yours, or the server's for a group
 const fromLabel = (a: string) =>
   a === 'yours' ? t('notifications.yours') : t('notifications.from_server', { audience: a })
 const table: Table<Notification> = useTable(
-  shown,
+  computed(() => data.value?.notifications),
   {
     at: { sort: (x) => x.at },
     level: { sort: (x) => x.level, filter: (x) => x.level },
@@ -64,7 +59,8 @@ const table: Table<Notification> = useTable(
   },
   '',
   false,
-  '-at'
+  '-at',
+  (x) => x.text.toLowerCase().includes(text.value.trim().toLowerCase())
 )
 const pager = usePager(table.rows, 100)
 const canChange = computed(() => st.allows('POST /v1/notifications/mark'))

@@ -74,26 +74,28 @@ const mangaRef = (f: HealthFinding) =>
 const mangaTitle = computed(
   () => (report.value?.findings ?? []).map(mangaRef).find(Boolean)?.title ?? `#${manga.value}`
 )
-const shown = computed(() => {
+const match = (f: HealthFinding) => {
+  if (manga.value && !mangaRef(f)) return false
   const t = q.value.toLowerCase()
-  return (report.value?.findings ?? [])
-    .filter((f) => !manga.value || mangaRef(f))
-    .filter(
-      (f) =>
-        !t ||
-        [
-          f.subject.name ?? '',
-          tCode(f.message_code, f.message_args, f.message),
-          f.check,
-          f.key
-        ].some((x) => x.toLowerCase().includes(t))
+  return (
+    !t ||
+    [f.subject.name ?? '', tCode(f.message_code, f.message_args, f.message), f.check, f.key].some(
+      (x) => x.toLowerCase().includes(t)
     )
-})
-const table = useTable(shown, {
-  severity: { filter: (f) => f.severity, all: () => ['error', 'warning', 'info'] },
-  category: { filter: (f) => f.category },
-  check: { filter: (f) => f.check }
-})
+  )
+}
+const table = useTable(
+  computed(() => report.value?.findings),
+  {
+    severity: { filter: (f) => f.severity, all: () => ['error', 'warning', 'info'] },
+    category: { filter: (f) => f.category },
+    check: { filter: (f) => f.check }
+  },
+  '',
+  false,
+  '',
+  match
+)
 const findings = table.rows
 const pager = usePager(findings, 100)
 
