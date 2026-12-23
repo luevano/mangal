@@ -33,6 +33,13 @@ func ListOf(chapters []mangadata.Chapter) []libmangal.MangaVolume {
 // volume 1 is a mistake). A list with one volume says nothing: sites
 // without volumes put everything in 1.
 func Assign(list []libmangal.MangaVolume) []storage.ChapterVolume {
+	out, _ := AssignAll(list)
+	return out
+}
+
+// AssignAll is Assign, with the volumes it leaves a chapter out of: listed there by some
+// uploads, but not fitting between its neighbours.
+func AssignAll(list []libmangal.MangaVolume) ([]storage.ChapterVolume, []storage.Misplaced) {
 	in := map[float32][]float32{}
 	loose := map[float32]bool{}
 	numbers := map[float32][]float32{}
@@ -50,7 +57,7 @@ func Assign(list []libmangal.MangaVolume) []storage.ChapterVolume {
 		}
 	}
 	if len(numbers) < 2 {
-		return nil
+		return nil, nil
 	}
 	var out []storage.ChapterVolume
 	if restart(numbers) {
@@ -59,7 +66,7 @@ func Assign(list []libmangal.MangaVolume) []storage.ChapterVolume {
 				out = append(out, storage.ChapterVolume{Number: n, Apart: v, Volume: v})
 			}
 		}
-		return out
+		return out, nil
 	}
 	all := slices.Sorted(maps.Keys(in))
 	volume := make([]float32, len(all))
@@ -91,6 +98,18 @@ func Assign(list []libmangal.MangaVolume) []storage.ChapterVolume {
 			volume[i] = in[n][j]
 		}
 	}
+	var misplaced []storage.Misplaced
+	for i, n := range all {
+		if !loose[n] && len(in[n]) < 2 {
+			continue
+		}
+		before, after := around(i, sure)
+		for _, v := range slices.Compact(slices.Sorted(slices.Values(in[n]))) {
+			if v != volume[i] && (v < before || after != 0 && v > after) {
+				misplaced = append(misplaced, storage.Misplaced{Number: n, Volume: v})
+			}
+		}
+	}
 	sure = slices.Clone(volume)
 	for i := range all {
 		if before, after := around(i, sure); volume[i] == 0 && before == after {
@@ -102,5 +121,9 @@ func Assign(list []libmangal.MangaVolume) []storage.ChapterVolume {
 			out = append(out, storage.ChapterVolume{Number: n, Volume: volume[i]})
 		}
 	}
-	return out
+	for i := range misplaced {
+		j, _ := slices.BinarySearch(all, misplaced[i].Number)
+		misplaced[i].Belongs = volume[j]
+	}
+	return out, misplaced
 }

@@ -39,6 +39,9 @@ type FillReq struct {
 	// sites again, except Fresh's (provider ids).
 	Cached bool
 	Fresh  []string
+	// Missing, when given, gets these chapters the library manga of Provider's MangaID lacks
+	// instead of its unavailable ones (Chapters, ByVolume and FromTitles don't apply).
+	Missing []VolumeChapterRef
 }
 
 // FillChapter is a chapter of a fill: Title is the file's, OwnTitle the manga's own provider's
@@ -153,6 +156,9 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 		return FillPlan{}, invalid("give the provider to get the chapters from")
 	case req.From.Provider == req.Provider:
 		return FillPlan{}, invalid("the chapters come from another provider than %s", req.Provider)
+	}
+	if req.Missing != nil {
+		return c.planMissing(ctx, req)
 	}
 	report(ctx, library.Progress{Message: "listing the chapters on " + req.Provider})
 	ctx, lists := withLists(ctx, req.Cached, req.Fresh)

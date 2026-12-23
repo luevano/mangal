@@ -40,7 +40,10 @@ function toggle() {
   emit('toggled', open.value)
   if (open.value) emit('opened')
 }
-defineExpose({ close: () => (open.value = false) })
+defineExpose({
+  open: () => open.value || toggle(),
+  close: () => (open.value = false)
+})
 watch(open, (v) => v || emit('closed'))
 
 // the menu stays inside the window: shifted sideways when it would open past an edge (a

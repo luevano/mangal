@@ -1163,6 +1163,24 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/volumes/source (the `PreviewVolumeSource` operationId).
 	PreviewVolumeSource(ctx context.Context, id IDParam, body PreviewVolumeSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListChapterSourcesWithBody Which providers have chapters the library lacks
+	//
+	// The manga's providers and the site its volumes are looked up on, what each has of the chapters (by the chapter list mangal keeps, or with check asking those not listed yet, one list each), and which one to get them from.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/sources (the `ListChapterSources` operationId).
+	ListChapterSourcesWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListChapterSources Which providers have chapters the library lacks
+	//
+	// The manga's providers and the site its volumes are looked up on, what each has of the chapters (by the chapter list mangal keeps, or with check asking those not listed yet, one list each), and which one to get them from.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/sources (the `ListChapterSources` operationId).
+	ListChapterSources(ctx context.Context, id IDParam, body ListChapterSourcesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// TagLibraryVolumesWithBody Set which volume chapters are in, by hand
 	//
 	// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
@@ -4661,6 +4679,44 @@ func (c *Client) PreviewVolumeSourceWithBody(ctx context.Context, id IDParam, co
 // Corresponds with POST /v1/library/mangas/{id}/volumes/source (the `PreviewVolumeSource` operationId).
 func (c *Client) PreviewVolumeSource(ctx context.Context, id IDParam, body PreviewVolumeSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPreviewVolumeSourceRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListChapterSourcesWithBody Which providers have chapters the library lacks
+//
+// The manga's providers and the site its volumes are looked up on, what each has of the chapters (by the chapter list mangal keeps, or with check asking those not listed yet, one list each), and which one to get them from.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/sources (the `ListChapterSources` operationId).
+func (c *Client) ListChapterSourcesWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChapterSourcesRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListChapterSources Which providers have chapters the library lacks
+//
+// The manga's providers and the site its volumes are looked up on, what each has of the chapters (by the chapter list mangal keeps, or with check asking those not listed yet, one list each), and which one to get them from.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/sources (the `ListChapterSources` operationId).
+func (c *Client) ListChapterSources(ctx context.Context, id IDParam, body ListChapterSourcesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChapterSourcesRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12207,6 +12263,53 @@ func NewPreviewVolumeSourceRequestWithBody(server string, id IDParam, contentTyp
 	return req, nil
 }
 
+// NewListChapterSourcesRequest calls the generic ListChapterSources builder with application/json body
+func NewListChapterSourcesRequest(server string, id IDParam, body ListChapterSourcesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewListChapterSourcesRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewListChapterSourcesRequestWithBody constructs an http.Request for the ListChapterSources method, with any body, and a specified content type
+func NewListChapterSourcesRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/volumes/sources", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewTagLibraryVolumesRequest calls the generic TagLibraryVolumes builder with application/json body
 func NewTagLibraryVolumesRequest(server string, id IDParam, body TagLibraryVolumesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -18330,6 +18433,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/volumes/source (the `PreviewVolumeSource` operationId).
 	PreviewVolumeSourceWithResponse(ctx context.Context, id IDParam, body PreviewVolumeSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewVolumeSourceResponse, error)
 
+	// ListChapterSourcesWithBodyWithResponse Which providers have chapters the library lacks
+	//
+	// The manga's providers and the site its volumes are looked up on, what each has of the chapters (by the chapter list mangal keeps, or with check asking those not listed yet, one list each), and which one to get them from.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/sources (the `ListChapterSources` operationId).
+	ListChapterSourcesWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ListChapterSourcesResponse, error)
+
+	// ListChapterSourcesWithResponse Which providers have chapters the library lacks
+	//
+	// The manga's providers and the site its volumes are looked up on, what each has of the chapters (by the chapter list mangal keeps, or with check asking those not listed yet, one list each), and which one to get them from.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/sources (the `ListChapterSources` operationId).
+	ListChapterSourcesWithResponse(ctx context.Context, id IDParam, body ListChapterSourcesJSONRequestBody, reqEditors ...RequestEditorFn) (*ListChapterSourcesResponse, error)
+
 	// TagLibraryVolumesWithBodyWithResponse Set which volume chapters are in, by hand
 	//
 	// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
@@ -24088,6 +24209,54 @@ func (r PreviewVolumeSourceResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PreviewVolumeSourceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListChapterSourcesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChapterSources
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListChapterSourcesResponse) GetJSON200() *ChapterSources {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListChapterSourcesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListChapterSourcesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListChapterSourcesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListChapterSourcesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListChapterSourcesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30830,6 +30999,36 @@ func (c *ClientWithResponses) PreviewVolumeSourceWithResponse(ctx context.Contex
 	return ParsePreviewVolumeSourceResponse(rsp)
 }
 
+// ListChapterSourcesWithBodyWithResponse Which providers have chapters the library lacks
+//
+// The manga's providers and the site its volumes are looked up on, what each has of the chapters (by the chapter list mangal keeps, or with check asking those not listed yet, one list each), and which one to get them from.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/sources (the `ListChapterSources` operationId).
+func (c *ClientWithResponses) ListChapterSourcesWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ListChapterSourcesResponse, error) {
+	rsp, err := c.ListChapterSourcesWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListChapterSourcesResponse(rsp)
+}
+
+// ListChapterSourcesWithResponse Which providers have chapters the library lacks
+//
+// The manga's providers and the site its volumes are looked up on, what each has of the chapters (by the chapter list mangal keeps, or with check asking those not listed yet, one list each), and which one to get them from.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/sources (the `ListChapterSources` operationId).
+func (c *ClientWithResponses) ListChapterSourcesWithResponse(ctx context.Context, id IDParam, body ListChapterSourcesJSONRequestBody, reqEditors ...RequestEditorFn) (*ListChapterSourcesResponse, error) {
+	rsp, err := c.ListChapterSources(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListChapterSourcesResponse(rsp)
+}
+
 // TagLibraryVolumesWithBodyWithResponse Set which volume chapters are in, by hand
 //
 // Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
@@ -36030,6 +36229,39 @@ func ParsePreviewVolumeSourceResponse(rsp *http.Response) (*PreviewVolumeSourceR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest VolumeSource
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListChapterSourcesResponse parses an HTTP response from a ListChapterSourcesWithResponse call
+func ParseListChapterSourcesResponse(rsp *http.Response) (*ListChapterSourcesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListChapterSourcesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChapterSources
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

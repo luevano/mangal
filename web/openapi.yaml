@@ -1418,6 +1418,38 @@ paths:
                 $ref: '#/components/schemas/VolumeLookup'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/volumes/sources:
+    post:
+      summary: Which providers have chapters the library lacks
+      description: The manga's providers and the site its volumes are looked up on, what each has of the chapters (by the chapter list mangal keeps, or with check asking those not listed yet, one list each), and which one to get them from.
+      operationId: listChapterSources
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [chapters]
+              properties:
+                chapters:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/VolumeChapterRef'
+                check:
+                  type: boolean
+      responses:
+        '200':
+          description: the providers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChapterSources'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/volumes/info:
     put:
       summary: Set a volume's title and main cover
@@ -7840,6 +7872,77 @@ components:
           $ref: '#/components/schemas/VolumeMake'
         book:
           $ref: '#/components/schemas/VolumeBook'
+        misplaced:
+          type: array
+          description: chapters a site also lists in it that don't fit, left out of it (not dismissed)
+          items:
+            $ref: '#/components/schemas/MisplacedChapter'
+    MisplacedChapter:
+      type: object
+      x-go-type: core.MisplacedChapter
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [number, volume, site, key]
+      properties:
+        number:
+          type: number
+          format: float
+        volume:
+          type: number
+          format: float
+          description: where the site also lists it
+        belongs:
+          type: number
+          format: float
+          description: the volume it seems to be of, when known
+        site:
+          type: string
+          description: the provider that lists it
+        key:
+          type: string
+          description: its health finding's key, to dismiss it
+    ChapterSources:
+      type: object
+      x-go-type: core.ChapterSources
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [sources]
+      properties:
+        sources:
+          type: array
+          description: the manga's provider first, then its other ones, then the site its volumes are looked up on
+          items:
+            $ref: '#/components/schemas/ChapterSource'
+    ChapterSource:
+      type: object
+      x-go-type: core.ChapterSource
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [provider, manga_id, have, asked]
+      properties:
+        provider:
+          type: string
+        manga_id:
+          type: string
+        current:
+          type: boolean
+          description: the manga's provider, its chapters download as its own
+        default:
+          type: boolean
+          description: the one to get them from
+        checked:
+          type: boolean
+        have:
+          type: array
+          items:
+            $ref: '#/components/schemas/VolumeChapterRef'
+        asked:
+          type: integer
+        reason:
+          type: string
+          description: why it lacks some, unchecked, disabled, error, unavailable or not_listed
+        error:
+          type: string
     VolumeBook:
       type: object
       description: what a volume's file has in it, or would, front to back
@@ -9788,6 +9891,13 @@ components:
           description: the providers (ids) to ask for their chapter list again even when mangal keeps it
           items:
             type: string
+        missing:
+          type: array
+          description: >-
+            get these chapters the library manga of this provider's manga_id lacks, instead of its
+            unavailable ones (chapters, by_volume and from_titles don't apply)
+          items:
+            $ref: '#/components/schemas/VolumeChapterRef'
     Listing:
       type: object
       required: [provider, at, cache]

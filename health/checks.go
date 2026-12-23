@@ -62,6 +62,7 @@ var checks = []check{
 	{id: "L14", category: Library, needs: []part{partLibrary, partSourceFinds}, run: checkSourcesByAniList, network: true},
 	{id: "L15", category: Library, needs: []part{partLibrary}, run: checkGoneChapters},
 	{id: "L16", category: Library, needs: []part{partLibrary, partFS}, run: checkOrphanVersions},
+	{id: "L17", category: Library, needs: []part{partLibrary}, run: checkMisplaced},
 	{id: "A1", category: Global, needs: []part{partAccounts}, wants: []part{partWatches}, run: checkAccounts},
 	{id: "A2", category: Global, needs: []part{partLibrary, partProbes}, wants: []part{partWatches}, run: checkProviders, network: true},
 	{id: "A3", category: Global, needs: []part{partConfig}, run: checkConfig},

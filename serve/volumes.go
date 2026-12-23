@@ -178,3 +178,17 @@ func (a *API) changeAsJob(ctx context.Context, req core.Change, apply bool, expe
 	j := apiconv.Job(core.JobOf(job))
 	return apiv1.ChangeJSONResponse{Applied: true, Job: &j, Result: &core.OpResult{Kind: req.Kind(), Summary: "queued: " + job.Title}}, nil
 }
+
+// ListChapterSources implements apiv1.StrictServerInterface.
+func (a *API) ListChapterSources(ctx context.Context, request apiv1.ListChapterSourcesRequestObject) (apiv1.ListChapterSourcesResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b := deref(request.Body)
+	sources, err := c.Volumes.ChapterSources(ctx, request.Id, b.Chapters, deref(b.Check))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.ListChapterSources200JSONResponse(sources), nil
+}

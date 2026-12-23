@@ -76,7 +76,7 @@ it('shows what changes before setting, gets the missing in place, then sets them
   await w.get('[data-test=set-volume-include]').trigger('click')
   await flushPromises()
   expect(w.find('[data-test=set-volume-together]').exists()).toBe(false)
-  expect(posts.every((p) => p.path === 'tag/plan')).toBe(true)
+  expect(posts.every((p) => p.path === 'tag/plan' || p.path === 'sources')).toBe(true)
 
   // one that fails says why
   await w.get('[data-test=set-volume-download]').trigger('click')

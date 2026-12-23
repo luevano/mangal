@@ -55,6 +55,14 @@ func (r remoteVolumes) Lookup(ctx context.Context, manga int64, from core.Volume
 	return answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
 }
 
+func (r remoteVolumes) ChapterSources(ctx context.Context, manga int64, chapters []core.VolumeChapterRef, check bool) (core.ChapterSources, error) {
+	resp, err := r.c.API.ListChapterSourcesWithResponse(ctx, manga, apiv1.ListChapterSourcesJSONRequestBody{Chapters: chapters, Check: &check})
+	if err != nil {
+		return core.ChapterSources{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+}
+
 func (r remoteVolumes) Set(ctx context.Context, manga int64, v storage.VolumeInfo) (core.VolumeList, error) {
 	resp, err := r.c.API.SetLibraryVolumeWithResponse(ctx, manga, v)
 	if err != nil {

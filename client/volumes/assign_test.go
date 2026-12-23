@@ -34,3 +34,14 @@ func TestAssign(t *testing.T) {
 	require.Equal(t, float32(1), tags.Of(storage.Download{Volume: 9, Chapter: 1}))
 	require.Equal(t, float32(9), tags.Of(storage.Download{Volume: 9, Chapter: 7}))
 }
+
+func TestAssignMisplaced(t *testing.T) {
+	vol := func(n float32, chapters ...float32) libmangal.MangaVolume {
+		return libmangal.MangaVolume{Number: n, Chapters: chapters}
+	}
+	// 9 is also in 1, which it doesn't fit; 4 is in 1 and 2, between which it goes
+	_, got := AssignAll([]libmangal.MangaVolume{vol(0, 4, 9), vol(1, 1, 2, 9), vol(2, 4, 5)})
+	require.Equal(t, []storage.Misplaced{{Number: 9, Volume: 1}}, got)
+	_, got = AssignAll([]libmangal.MangaVolume{vol(1, 1, 2, 5), vol(2, 3, 4), vol(3, 5, 6)})
+	require.Equal(t, []storage.Misplaced{{Number: 5, Volume: 1, Belongs: 3}}, got)
+}

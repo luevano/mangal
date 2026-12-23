@@ -25,7 +25,8 @@ func (a *API) FillProviderManga(ctx context.Context, request apiv1.FillProviderM
 	}
 	plan, err := c.PlanFill(ctx, core.FillReq{
 		Provider: request.Provider, MangaID: deref(b.MangaId), Query: deref(b.Query), Chapters: deref(b.Chapters), FromTitles: deref(b.FromTitles), Cached: true, Fresh: deref(b.Fresh), ByVolume: b.ByVolume,
-		From: core.RetitleFrom{Provider: b.From, MangaID: deref(b.FromMangaId), Query: deref(b.FromQuery), Selector: deref(b.Selector)},
+		From:    core.RetitleFrom{Provider: b.From, MangaID: deref(b.FromMangaId), Query: deref(b.FromQuery), Selector: deref(b.Selector)},
+		Missing: deref(b.Missing),
 	})
 	if err != nil {
 		if !errors.Is(err, core.ErrNotFound) && !errors.Is(err, core.ErrInvalid) {

@@ -58,6 +58,14 @@ const canManage = computed(() => st.allows('POST /v1/library/mangas/{id}/volumes
 const canLayout = computed(() => st.allows('POST /v1/library/layout'))
 const laidOut = computed(() => !!layout.value && layout.value.kind !== 'none')
 const loaded = (l: VolumeList) => (list.data.value = l)
+const canDismiss = computed(() => st.allows('POST /v1/health/dismiss'))
+async function dismiss(key: string) {
+  const r = await action.run(
+    () => ok(client.POST('/v1/health/dismiss', { body: { dismiss: [key] } })),
+    t('volumes.misplaced.dismissed')
+  )
+  if (r) await list.load()
+}
 
 const lookupOpen = ref(props.lookup ?? false)
 function used(l: VolumeList) {
@@ -147,11 +155,13 @@ function apply(volume?: number) {
 }
 // the volumes with nothing downloaded, only listed once asked for
 const showAll = ref(false)
-const empty = computed(() => (list.data.value?.volumes ?? []).filter((v) => !v.chapters.length))
+const empty = computed(() =>
+  (list.data.value?.volumes ?? []).filter((v) => !v.chapters.length && !v.misplaced)
+)
 const shown = computed(() =>
   showAll.value
     ? list.data.value?.volumes
-    : list.data.value?.volumes.filter((v) => v.chapters.length)
+    : list.data.value?.volumes.filter((v) => v.chapters.length || v.misplaced)
 )
 </script>
 
@@ -220,6 +230,8 @@ const shown = computed(() =>
         :can-apply="canLayout && layout?.kind === 'folders'"
         :can-file="canLayout"
         :download="download"
+        :can-dismiss="canDismiss"
+        @dismiss="dismiss"
         @edit="edit(v)"
         @apply="apply(v.number)"
         @preview="previewing = v.number"

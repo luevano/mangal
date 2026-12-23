@@ -144,13 +144,22 @@ func (l Library) ClearChapterVolumes(manga int64, chapters []ChapterVolume) erro
 
 // LookedUpVolumes replaces the volumes looked up before by found (from source), keeping the
 // ones set by hand, and records the lookup's time.
-func (l Library) LookedUpVolumes(manga int64, source string, found []ChapterVolume, at time.Time) error {
+func (l Library) LookedUpVolumes(manga int64, source string, found []ChapterVolume, misplaced []Misplaced, at time.Time) error {
 	return l.volumesTx(manga, func(tx *sql.Tx) error {
 		// nothing found doesn't drop what an earlier lookup knew
 		if len(found) != 0 {
 			for _, q := range []string{`DELETE FROM chapter_volumes WHERE manga = ? AND source != ?`,
 				`UPDATE chapter_volumes SET site_volume = 0, site = '' WHERE manga = ? AND source = ?`} {
 				if _, err := tx.Exec(q, manga, VolumeManual); err != nil {
+					return err
+				}
+			}
+			if _, err := tx.Exec(`DELETE FROM volume_strays WHERE manga = ?`, manga); err != nil {
+				return err
+			}
+			for _, s := range misplaced {
+				if _, err := tx.Exec(`INSERT OR REPLACE INTO volume_strays (manga, number, volume, belongs, site) VALUES (?, ?, ?, ?, ?)`,
+					manga, s.Number, s.Volume, s.Belongs, source); err != nil {
 					return err
 				}
 			}
@@ -279,6 +288,7 @@ func (l Library) volumesTx(manga int64, fn func(tx *sql.Tx) error) error {
 func mergeVolumes(tx *sql.Tx, keep, other int64) error {
 	for _, q := range []string{
 		`UPDATE OR IGNORE chapter_volumes SET manga = ? WHERE manga = ?`,
+		`UPDATE OR IGNORE volume_strays SET manga = ? WHERE manga = ?`,
 		`UPDATE OR IGNORE volumes SET manga = ?, cover = 0 WHERE manga = ?`,
 	} {
 		if _, err := tx.Exec(q, keep, other); err != nil {
@@ -353,12 +363,15 @@ func (l Library) VolumeTags(manga int64, downloads []Download) (VolumeTags, erro
 var carryOver = []string{
 	`CREATE TEMP TABLE carry_mangas AS SELECT id, volumes_checked FROM main.library_mangas`,
 	`CREATE TEMP TABLE carry_tags AS SELECT * FROM main.chapter_volumes`,
+	`CREATE TEMP TABLE carry_strays AS SELECT * FROM main.volume_strays`,
 	`CREATE TEMP TABLE carry_volumes AS SELECT * FROM main.volumes`,
 	`CREATE TEMP TABLE carry_covers AS SELECT manga, file, volume, volume_manual FROM main.covers`,
 }
 
 var carryBack = []string{
 	`DELETE FROM main.chapter_volumes WHERE manga IN (SELECT id FROM temp.carry_mangas)`,
+	`DELETE FROM main.volume_strays WHERE manga IN (SELECT id FROM temp.carry_mangas)`,
+	`INSERT INTO main.volume_strays SELECT * FROM temp.carry_strays WHERE manga IN (SELECT id FROM main.library_mangas)`,
 	`DELETE FROM main.volumes WHERE manga IN (SELECT id FROM temp.carry_mangas)`,
 	`INSERT INTO main.chapter_volumes SELECT * FROM temp.carry_tags WHERE manga IN (SELECT id FROM main.library_mangas)`,
 	`INSERT INTO main.volumes SELECT * FROM temp.carry_volumes WHERE manga IN (SELECT id FROM main.library_mangas)`,
@@ -366,7 +379,7 @@ var carryBack = []string{
 WHERE EXISTS (SELECT 1 FROM temp.carry_covers c WHERE c.manga = covers.manga AND c.file = covers.file)`,
 	`UPDATE main.library_mangas SET volumes_checked = (SELECT c.volumes_checked FROM temp.carry_mangas c WHERE c.id = library_mangas.id)
 WHERE id IN (SELECT id FROM temp.carry_mangas)`,
-	`DROP TABLE temp.carry_mangas`, `DROP TABLE temp.carry_tags`, `DROP TABLE temp.carry_volumes`, `DROP TABLE temp.carry_covers`,
+	`DROP TABLE temp.carry_mangas`, `DROP TABLE temp.carry_strays`, `DROP TABLE temp.carry_tags`, `DROP TABLE temp.carry_volumes`, `DROP TABLE temp.carry_covers`,
 }
 
 // BuiltJSON is v as VolumeFile.Built keeps it.
