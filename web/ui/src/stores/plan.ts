@@ -100,6 +100,13 @@ export const usePlan = defineStore('plan', () => {
     }
   )
 
+  // the events say how it goes; read again too, for a stream that dropped
+  watch(step, (now, _, onCleanup) => {
+    if (now !== 'working') return
+    const timer = setInterval(() => useJobs().load(), 3000)
+    onCleanup(() => clearInterval(timer))
+  })
+
   function reset() {
     queued.value = undefined
     plan.value = undefined
