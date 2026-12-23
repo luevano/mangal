@@ -909,7 +909,7 @@ type ClientInterface interface {
 
 	// ListLibraryTracking Your tracking of a library manga
 	//
-	// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
+	// One per tracker (AniList, Kitsu, MyAnimeList, MangaUpdates): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
 	//
 	// Corresponds with GET /v1/library/mangas/{id}/tracking (the `ListLibraryTracking` operationId).
 	ListLibraryTracking(ctx context.Context, id IDParam, params *ListLibraryTrackingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1380,14 +1380,14 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/logs/files (the `ListLogFiles` operationId).
 	ListLogFiles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListMyAccounts Your AniList, Kitsu and MyAnimeList accounts (your reads sync there)
+	// ListMyAccounts Your AniList, Kitsu, MyAnimeList and MangaUpdates accounts (your reads sync there)
 	//
 	// Corresponds with GET /v1/me/accounts (the `ListMyAccounts` operationId).
 	ListMyAccounts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LoginMyAccountWithBody Log into your account of a tracker
 	//
-	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
+	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu and MangaUpdates: name and password (not kept).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1396,7 +1396,7 @@ type ClientInterface interface {
 
 	// LoginMyAccount Log into your account of a tracker
 	//
-	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
+	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu and MangaUpdates: name and password (not kept).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1778,7 +1778,7 @@ type ClientInterface interface {
 	// RecordReadWithBody Record a chapter read in the web reader
 	//
 	// Records it in the read history (your read.history.local) and sets the reading progress
-	// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
+	// on AniList, Kitsu, MyAnimeList and MangaUpdates (your read.history.*, logged in; the manga's bindings,
 	// else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 	//
 	// Takes any type of body and a specified content type.
@@ -1789,7 +1789,7 @@ type ClientInterface interface {
 	// RecordRead Record a chapter read in the web reader
 	//
 	// Records it in the read history (your read.history.local) and sets the reading progress
-	// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
+	// on AniList, Kitsu, MyAnimeList and MangaUpdates (your read.history.*, logged in; the manga's bindings,
 	// else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 	//
 	// Takes a body of the `application/json` content type.
@@ -3887,7 +3887,7 @@ func (c *Client) GetLibrarySourceURL(ctx context.Context, id IDParam, params *Ge
 
 // ListLibraryTracking Your tracking of a library manga
 //
-// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
+// One per tracker (AniList, Kitsu, MyAnimeList, MangaUpdates): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
 //
 // Corresponds with GET /v1/library/mangas/{id}/tracking (the `ListLibraryTracking` operationId).
 func (c *Client) ListLibraryTracking(ctx context.Context, id IDParam, params *ListLibraryTrackingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4978,7 +4978,7 @@ func (c *Client) ListLogFiles(ctx context.Context, reqEditors ...RequestEditorFn
 	return c.Client.Do(req)
 }
 
-// ListMyAccounts Your AniList, Kitsu and MyAnimeList accounts (your reads sync there)
+// ListMyAccounts Your AniList, Kitsu, MyAnimeList and MangaUpdates accounts (your reads sync there)
 //
 // Corresponds with GET /v1/me/accounts (the `ListMyAccounts` operationId).
 func (c *Client) ListMyAccounts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4995,7 +4995,7 @@ func (c *Client) ListMyAccounts(ctx context.Context, reqEditors ...RequestEditor
 
 // LoginMyAccountWithBody Log into your account of a tracker
 //
-// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
+// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu and MangaUpdates: name and password (not kept).
 //
 // Takes any type of body and a specified content type.
 //
@@ -5014,7 +5014,7 @@ func (c *Client) LoginMyAccountWithBody(ctx context.Context, source LoginMyAccou
 
 // LoginMyAccount Log into your account of a tracker
 //
-// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
+// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu and MangaUpdates: name and password (not kept).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -5916,7 +5916,7 @@ func (c *Client) PutReaderPosition(ctx context.Context, body PutReaderPositionJS
 // RecordReadWithBody Record a chapter read in the web reader
 //
 // Records it in the read history (your read.history.local) and sets the reading progress
-// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
+// on AniList, Kitsu, MyAnimeList and MangaUpdates (your read.history.*, logged in; the manga's bindings,
 // else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 //
 // Takes any type of body and a specified content type.
@@ -5937,7 +5937,7 @@ func (c *Client) RecordReadWithBody(ctx context.Context, contentType string, bod
 // RecordRead Record a chapter read in the web reader
 //
 // Records it in the read history (your read.history.local) and sets the reading progress
-// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
+// on AniList, Kitsu, MyAnimeList and MangaUpdates (your read.history.*, logged in; the manga's bindings,
 // else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 //
 // Takes a body of the `application/json` content type.
@@ -16656,7 +16656,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListLibraryTrackingWithResponse Your tracking of a library manga
 	//
-	// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
+	// One per tracker (AniList, Kitsu, MyAnimeList, MangaUpdates): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17163,7 +17163,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/logs/files (the `ListLogFiles` operationId).
 	ListLogFilesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListLogFilesResponse, error)
 
-	// ListMyAccountsWithResponse Your AniList, Kitsu and MyAnimeList accounts (your reads sync there)
+	// ListMyAccountsWithResponse Your AniList, Kitsu, MyAnimeList and MangaUpdates accounts (your reads sync there)
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17172,7 +17172,7 @@ type ClientWithResponsesInterface interface {
 
 	// LoginMyAccountWithBodyWithResponse Log into your account of a tracker
 	//
-	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
+	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu and MangaUpdates: name and password (not kept).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17181,7 +17181,7 @@ type ClientWithResponsesInterface interface {
 
 	// LoginMyAccountWithResponse Log into your account of a tracker
 	//
-	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
+	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu and MangaUpdates: name and password (not kept).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17621,7 +17621,7 @@ type ClientWithResponsesInterface interface {
 	// RecordReadWithBodyWithResponse Record a chapter read in the web reader
 	//
 	// Records it in the read history (your read.history.local) and sets the reading progress
-	// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
+	// on AniList, Kitsu, MyAnimeList and MangaUpdates (your read.history.*, logged in; the manga's bindings,
 	// else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -17632,7 +17632,7 @@ type ClientWithResponsesInterface interface {
 	// RecordReadWithResponse Record a chapter read in the web reader
 	//
 	// Records it in the read history (your read.history.local) and sets the reading progress
-	// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
+	// on AniList, Kitsu, MyAnimeList and MangaUpdates (your read.history.*, logged in; the manga's bindings,
 	// else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -28033,7 +28033,7 @@ func (c *ClientWithResponses) GetLibrarySourceURLWithResponse(ctx context.Contex
 
 // ListLibraryTrackingWithResponse Your tracking of a library manga
 //
-// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
+// One per tracker (AniList, Kitsu, MyAnimeList, MangaUpdates): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -28912,7 +28912,7 @@ func (c *ClientWithResponses) ListLogFilesWithResponse(ctx context.Context, reqE
 	return ParseListLogFilesResponse(rsp)
 }
 
-// ListMyAccountsWithResponse Your AniList, Kitsu and MyAnimeList accounts (your reads sync there)
+// ListMyAccountsWithResponse Your AniList, Kitsu, MyAnimeList and MangaUpdates accounts (your reads sync there)
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -28927,7 +28927,7 @@ func (c *ClientWithResponses) ListMyAccountsWithResponse(ctx context.Context, re
 
 // LoginMyAccountWithBodyWithResponse Log into your account of a tracker
 //
-// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
+// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu and MangaUpdates: name and password (not kept).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28942,7 +28942,7 @@ func (c *ClientWithResponses) LoginMyAccountWithBodyWithResponse(ctx context.Con
 
 // LoginMyAccountWithResponse Log into your account of a tracker
 //
-// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
+// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu and MangaUpdates: name and password (not kept).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -29694,7 +29694,7 @@ func (c *ClientWithResponses) PutReaderPositionWithResponse(ctx context.Context,
 // RecordReadWithBodyWithResponse Record a chapter read in the web reader
 //
 // Records it in the read history (your read.history.local) and sets the reading progress
-// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
+// on AniList, Kitsu, MyAnimeList and MangaUpdates (your read.history.*, logged in; the manga's bindings,
 // else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -29711,7 +29711,7 @@ func (c *ClientWithResponses) RecordReadWithBodyWithResponse(ctx context.Context
 // RecordReadWithResponse Record a chapter read in the web reader
 //
 // Records it in the read history (your read.history.local) and sets the reading progress
-// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
+// on AniList, Kitsu, MyAnimeList and MangaUpdates (your read.history.*, logged in; the manga's bindings,
 // else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).

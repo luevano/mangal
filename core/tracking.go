@@ -12,7 +12,7 @@ import (
 )
 
 // Tracking is the ctx's user's (HistoryUser) tracking of their mangas: their reads sync to
-// the trackers (AniList, Kitsu, MyAnimeList) a manga is tracked on, nothing is sent for the
+// the trackers (AniList, Kitsu, MyAnimeList, MangaUpdates) a manga is tracked on, nothing is sent for the
 // others. A manga is a library manga (key.Manga) or a provider's manga (key.Provider and
 // key.MangaID): its library manga when the library has the source, else tracked by the
 // source until it joins the library.
@@ -20,7 +20,7 @@ type Tracking interface {
 	// Of is the manga's tracking, one per tracker; remote adds what the trackers have
 	// (a request to each tracker it has an id on and the user is logged into).
 	Of(ctx context.Context, key storage.TrackKey, remote bool) ([]Track, error)
-	// Set tracks the manga on the tracker (anilist, kitsu, myanimelist) or changes it.
+	// Set tracks the manga on the tracker (anilist, kitsu, myanimelist, mangaupdates) or changes it.
 	Set(ctx context.Context, key storage.TrackKey, tracker string, req TrackReq) (Track, error)
 	// Off stops tracking it there; onTracker removes it from the user's list there too
 	// (else nothing is sent to the tracker).
@@ -33,7 +33,7 @@ type Tracking interface {
 
 // Track is a manga's tracking on a tracker.
 type Track struct {
-	// Tracker is anilist, kitsu or myanimelist, Name its name.
+	// Tracker is anilist, kitsu, myanimelist or mangaupdates, Name its name.
 	Tracker string `json:"tracker"`
 	Name    string `json:"name"`
 	// LibraryManga is the library manga tracked, 0 for a provider's manga outside it.
@@ -71,6 +71,8 @@ type Track struct {
 	ScoreFormat metadata.ScoreFormat   `json:"score_format"`
 	Scores      []metadata.ScoreChoice `json:"scores"`
 	HasPrivate  bool                   `json:"has_private,omitempty"`
+	// NoDates is true when it has no start and finish dates: the row's are mangal's own.
+	NoDates bool `json:"no_dates,omitempty"`
 	// Pending is true while the tracker doesn't have the row yet (not logged in, a failed
 	// send, the tracker off): it's sent on the next read, login or Sync.
 	Pending bool      `json:"pending,omitempty"`
@@ -130,12 +132,12 @@ type TrackReq struct {
 	ID *string `json:"id,omitempty"`
 }
 
-// TrackerCode is the tracker's source code (anilist/al, kitsu/kt, myanimelist/mal), an
-// ErrInvalid error for anything else.
+// TrackerCode is the tracker's source code (anilist/al, kitsu/kt, myanimelist/mal,
+// mangaupdates/mu), an ErrInvalid error for anything else.
 func TrackerCode(tracker string) (metadata.IDCode, error) {
 	src, err := client.ParseMetadataSource(tracker)
 	if err != nil || client.TrackerKey(src.Code) == "" {
-		return "", invalid("%q isn't a tracker: anilist (al), kitsu (kt) or myanimelist (mal)", tracker)
+		return "", invalid("%q isn't a tracker: anilist (al), kitsu (kt), myanimelist (mal) or mangaupdates (mu)", tracker)
 	}
 	return src.Code, nil
 }
@@ -173,7 +175,7 @@ func (t *localTracking) Of(ctx context.Context, key storage.TrackKey, remote boo
 	for _, src := range client.TrackerSources {
 		format := client.TrackerScoreFormat(user, src.Code)
 		tr := Track{Tracker: client.TrackerKey(src.Code), Name: src.Name, LibraryManga: key.Manga, Off: client.TrackerOff(user, src.Code), Suggestion: suggestion,
-			Statuses: client.TrackerStatuses(src.Code), Scores: format.Scores(), HasPrivate: client.TrackerPrivate(src.Code)}
+			Statuses: client.TrackerStatuses(src.Code), Scores: format.Scores(), HasPrivate: client.TrackerPrivate(src.Code), NoDates: !client.TrackerDates(src.Code)}
 		tr.Enabled = tr.Off == ""
 		if tr.Account, err = client.TrackerAccount(user, src.Code); err != nil {
 			return nil, err

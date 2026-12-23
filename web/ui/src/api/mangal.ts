@@ -184,7 +184,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your AniList, Kitsu and MyAnimeList accounts (your reads sync there) */
+        /** Your AniList, Kitsu, MyAnimeList and MangaUpdates accounts (your reads sync there) */
         get: operations["listMyAccounts"];
         put?: never;
         post?: never;
@@ -205,7 +205,7 @@ export interface paths {
         put?: never;
         /**
          * Log into your account of a tracker
-         * @description AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
+         * @description AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu and MangaUpdates: name and password (not kept).
          */
         post: operations["loginMyAccount"];
         delete?: never;
@@ -579,7 +579,7 @@ export interface paths {
         };
         /**
          * Your tracking of a library manga
-         * @description One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
+         * @description One per tracker (AniList, Kitsu, MyAnimeList, MangaUpdates): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
          */
         get: operations["listLibraryTracking"];
         put?: never;
@@ -2426,7 +2426,7 @@ export interface paths {
         /**
          * Record a chapter read in the web reader
          * @description Records it in the read history (your read.history.local) and sets the reading progress
-         *     on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
+         *     on AniList, Kitsu, MyAnimeList and MangaUpdates (your read.history.*, logged in; the manga's bindings,
          *     else the library manga's ids), like the TUI's read. The reader skips it in incognito.
          */
         post: operations["recordRead"];
@@ -3177,7 +3177,7 @@ export interface components {
         };
         Tracking: {
             /** @enum {string} */
-            tracker: "anilist" | "kitsu" | "myanimelist";
+            tracker: "anilist" | "kitsu" | "myanimelist" | "mangaupdates";
             name: string;
             /**
              * Format: int64
@@ -3210,7 +3210,7 @@ export interface components {
             /** @description the highest chapter in your read history of the manga */
             suggestion: number;
             status?: components["schemas"]["ListStatus"];
-            /** @description the score in the tracker's own scale (AniList 0-100, Kitsu 2-20, MyAnimeList 0-10), 0 none */
+            /** @description the score in the tracker's own scale (AniList 0-100, Kitsu 2-20, MyAnimeList 0-10, MangaUpdates 10-100), 0 none */
             score: number;
             /** @description the score as your format there shows it (score_format) */
             score_label: string;
@@ -3224,6 +3224,8 @@ export interface components {
             scores: components["schemas"]["ScoreChoice"][];
             /** @description the tracker has private entries (AniList, Kitsu) */
             has_private?: boolean;
+            /** @description the tracker has no start and finish dates (MangaUpdates), these are mangal's own */
+            no_dates?: boolean;
             /** @description the tracker doesn't have it yet (not logged in, a failed send, the tracker off); sent on the next read, login or sync */
             pending?: boolean;
             /** Format: date-time */
@@ -6196,7 +6198,7 @@ export interface components {
         TrackingRemoteParam: boolean;
         /** @description remove it from your list on the tracker too (you need to be logged in there) */
         OnTrackerParam: boolean;
-        TrackerParam: "anilist" | "kitsu" | "myanimelist";
+        TrackerParam: "anilist" | "kitsu" | "myanimelist" | "mangaupdates";
         /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
         ApplyParam: boolean;
         /** @description at most this many (0 for all) */
@@ -6449,7 +6451,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                source: "anilist" | "kitsu" | "myanimelist";
+                source: "anilist" | "kitsu" | "myanimelist" | "mangaupdates";
             };
             cookie?: never;
         };
@@ -6651,7 +6653,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                source: "anilist" | "kitsu" | "myanimelist";
+                source: "anilist" | "kitsu" | "myanimelist" | "mangaupdates";
             };
             cookie?: never;
         };

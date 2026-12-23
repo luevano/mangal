@@ -6,6 +6,7 @@ import (
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/metadata/kitsu"
+	"github.com/luevano/libmangal/metadata/mangaupdates"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/storage/legacy"
 	"golang.org/x/oauth2"
@@ -89,7 +90,7 @@ func (a Auth) GetAuthHistory(provider string, userHistory *UserHistory) (bool, e
 	return a.get(CacheDBNameMangalAuth, BucketNameAuthHistory, k, userHistory)
 }
 
-// AuthAccount is the user's account of the provider (anilist, kitsu, myanimelist) their
+// AuthAccount is the user's account of the provider (anilist, kitsu, myanimelist, mangaupdates) their
 // reads sync to: the last one they logged into, empty after a logout or without one.
 func (a Auth) AuthAccount(user, provider string) (string, error) {
 	var out bool
@@ -105,9 +106,10 @@ func (a Auth) AuthAccount(user, provider string) (string, error) {
 
 // authKeys are the keys of each user's logins (their accounts, the logouts).
 var authKeys = []string{
-	AnilistAuthHistory, KitsuAuthHistory, MyAnimeListAuthHistory,
-	anilistLoggedOut, kitsuLoggedOut, myAnimeListLoggedOut,
+	AnilistAuthHistory, KitsuAuthHistory, MyAnimeListAuthHistory, MangaUpdatesAuthHistory,
+	anilistLoggedOut, kitsuLoggedOut, myAnimeListLoggedOut, mangaUpdatesLoggedOut,
 	AnilistAuthHistory + scoreFormat, KitsuAuthHistory + scoreFormat, MyAnimeListAuthHistory + scoreFormat,
+	MangaUpdatesAuthHistory + scoreFormat,
 }
 
 const scoreFormat = "/score_format"
@@ -229,6 +231,57 @@ func (a Auth) SetKitsuLoggedOut(out bool) error { return a.setLoggedOut(kitsuLog
 
 // KitsuLoggedOut is true if the user logged out of Kitsu (and didn't log in since).
 func (a Auth) KitsuLoggedOut() (bool, error) { return a.loggedOut(kitsuLoggedOut) }
+
+// MangaUpdatesAuthHistory is the auth history of MangaUpdates, and the owner of its logins.
+const MangaUpdatesAuthHistory = "mangaupdates"
+
+// MangaUpdatesToken is a saved MangaUpdates session.
+type MangaUpdatesToken struct {
+	mangaupdates.Token
+	// Expired is when MangaUpdates rejected the session, zero while it hasn't.
+	Expired time.Time `json:"expired,omitzero"`
+}
+
+// SetMangaUpdatesAuthData stores the session of the username (never the password).
+func (a Auth) SetMangaUpdatesAuthData(username string, token MangaUpdatesToken) error {
+	return a.set(CacheDBNameMangalAuth, MangaUpdatesAuthHistory, username, token)
+}
+
+// GetMangaUpdatesAuthData populates the session of the username.
+func (a Auth) GetMangaUpdatesAuthData(username string, token *MangaUpdatesToken) (bool, error) {
+	return a.get(CacheDBNameMangalAuth, MangaUpdatesAuthHistory, username, token)
+}
+
+// DeleteMangaUpdatesAuthData deletes the session of the username, no error if not found.
+func (a Auth) DeleteMangaUpdatesAuthData(username string) error {
+	store, err := a.store(CacheDBNameMangalAuth, MangaUpdatesAuthHistory)
+	if err != nil {
+		return err
+	}
+	return store.Delete(username)
+}
+
+// ExpireMangaUpdatesAuthData marks the username's session as expired (MangaUpdates
+// rejected it): it isn't tried again.
+func (a Auth) ExpireMangaUpdatesAuthData(username string) error {
+	var token MangaUpdatesToken
+	found, err := a.GetMangaUpdatesAuthData(username, &token)
+	if err != nil || !found {
+		return err
+	}
+	token.Expired = time.Now()
+	return a.SetMangaUpdatesAuthData(username, token)
+}
+
+const mangaUpdatesLoggedOut = MangaUpdatesAuthHistory + "/logged_out"
+
+// SetMangaUpdatesLoggedOut saves whether the user logged out of MangaUpdates.
+func (a Auth) SetMangaUpdatesLoggedOut(out bool) error {
+	return a.setLoggedOut(mangaUpdatesLoggedOut, out)
+}
+
+// MangaUpdatesLoggedOut is true if the user logged out of MangaUpdates (and didn't log in since).
+func (a Auth) MangaUpdatesLoggedOut() (bool, error) { return a.loggedOut(mangaUpdatesLoggedOut) }
 
 // SetMyAnimeListAuthData stores the oauth2 Token of the username (with its refresh token).
 func (a Auth) SetMyAnimeListAuthData(username string, token *oauth2.Token) error {

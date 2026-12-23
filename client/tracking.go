@@ -12,6 +12,7 @@ import (
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/internal/logins"
 	"github.com/luevano/mangal/v5/client/kitsu"
+	"github.com/luevano/mangal/v5/client/mangaupdates"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
@@ -20,8 +21,8 @@ import (
 )
 
 // TrackerSources are the metadata sources a library manga can be tracked on (their reading
-// progress synced): AniList, Kitsu and MyAnimeList.
-var TrackerSources = MetadataSources[:3]
+// progress synced): AniList, Kitsu, MyAnimeList and MangaUpdates.
+var TrackerSources = MetadataSources[:4]
 
 // ErrNoTrackerID is a library manga without an id of the tracker: it can't be tracked
 // there until it's linked or bound.
@@ -31,7 +32,7 @@ var ErrNoTrackerID = errors.New("no id of the tracker")
 var ErrNotLoggedIn = errors.New("not logged in")
 
 // TrackerKey is the tracker's name in the logins and the API (anilist, kitsu,
-// myanimelist), "" for a source that isn't one.
+// myanimelist, mangaupdates), "" for a source that isn't one.
 func TrackerKey(code metadata.IDCode) string {
 	switch code {
 	case metadata.IDCodeAnilist:
@@ -40,6 +41,8 @@ func TrackerKey(code metadata.IDCode) string {
 		return cache.KitsuAuthHistory
 	case metadata.IDCodeMyAnimeList:
 		return cache.MyAnimeListAuthHistory
+	case metadata.IDCodeMangaUpdates:
+		return cache.MangaUpdatesAuthHistory
 	}
 	return ""
 }
@@ -101,6 +104,11 @@ func TrackerOff(user string, code metadata.IDCode) string {
 			return TrackerOffNotSetUp
 		}
 		setting = config.UserReadMyAnimeList
+	case metadata.IDCodeMangaUpdates:
+		if !config.Metadata.MangaUpdates.Enabled.Get() {
+			return TrackerOffServer
+		}
+		setting = config.UserReadMangaUpdates
 	default:
 		return TrackerOffServer
 	}
@@ -160,6 +168,9 @@ func tracker(ctx context.Context, user string, code metadata.IDCode) (trackerAPI
 	if err != nil || api == nil {
 		return api, err
 	}
+	if code == metadata.IDCodeMangaUpdates {
+		api = expiring{api, user}
+	}
 	if f, ok := api.User().(metadata.ScoreFormatter); ok {
 		if saved, err := auth().ScoreFormat(user, TrackerKey(code)); err == nil && saved != f.ScoreFormat() {
 			if err := auth().SetScoreFormat(user, TrackerKey(code), f.ScoreFormat()); err != nil {
@@ -168,6 +179,39 @@ func tracker(ctx context.Context, user string, code metadata.IDCode) (trackerAPI
 		}
 	}
 	return api, nil
+}
+
+// expiring is MangaUpdates' API: its sessions have no expiry to check, one rejected while
+// in use marks the saved login expired.
+type expiring struct {
+	trackerAPI
+	user string
+}
+
+func (e expiring) check(ctx context.Context, err error) error {
+	if errors.Is(err, metadata.ErrUnauthorized) {
+		account, aerr := TrackerAccount(e.user, metadata.IDCodeMangaUpdates)
+		if aerr == nil && account != "" {
+			aerr = mangaupdates.Expire(ctx, account)
+		}
+		if aerr != nil {
+			log.Warn("mark %s's MangaUpdates login expired: %s", e.user, aerr)
+		}
+	}
+	return err
+}
+
+func (e expiring) GetListEntryContext(ctx context.Context, id int) (metadata.ListEntryState, bool, error) {
+	state, found, err := e.trackerAPI.GetListEntryContext(ctx, id)
+	return state, found, e.check(ctx, err)
+}
+
+func (e expiring) SetListEntryContext(ctx context.Context, id int, entry metadata.ListEntry) error {
+	return e.check(ctx, e.trackerAPI.SetListEntryContext(ctx, id, entry))
+}
+
+func (e expiring) RemoveListEntryContext(ctx context.Context, id int) error {
+	return e.check(ctx, e.trackerAPI.RemoveListEntryContext(ctx, id))
 }
 
 // TrackerScoreFormat is the user's score format on the tracker, as their account there had
@@ -182,19 +226,29 @@ func TrackerScoreFormat(user string, code metadata.IDCode) metadata.ScoreFormat 
 		return metadata.ScoreKitsuAdvanced
 	case metadata.IDCodeMyAnimeList:
 		return metadata.ScoreMyAnimeList
+	case metadata.IDCodeMangaUpdates:
+		return metadata.ScoreMangaUpdates
 	}
 	return metadata.ScoreAnilist100
 }
 
 // TrackerStatuses are the list statuses of the tracker: every tracker has them all (Kitsu's
-// rereading is reading again, reconsuming).
+// rereading is reading again, reconsuming; MangaUpdates has no list for it, see its
+// SetListEntry).
 func TrackerStatuses(metadata.IDCode) []metadata.ListStatus {
 	return metadata.ListStatuses
 }
 
-// TrackerPrivate is true when the tracker has private entries (not MyAnimeList).
+// TrackerPrivate is true when the tracker has private entries (not MyAnimeList nor
+// MangaUpdates).
 func TrackerPrivate(code metadata.IDCode) bool {
-	return code != metadata.IDCodeMyAnimeList
+	return code != metadata.IDCodeMyAnimeList && code != metadata.IDCodeMangaUpdates
+}
+
+// TrackerDates is true when the tracker has start and finish dates (not MangaUpdates):
+// without them the ones here are mangal's own.
+func TrackerDates(code metadata.IDCode) bool {
+	return code != metadata.IDCodeMangaUpdates
 }
 
 // maxScore is the tracker's highest raw score.
@@ -223,6 +277,8 @@ var trackerFor = func(ctx context.Context, user string, code metadata.IDCode) (t
 			ensure, get = kitsu.EnsureLogin, kitsu.Kitsu
 		case metadata.IDCodeMyAnimeList:
 			ensure, get = myanimelist.EnsureLogin, myanimelist.MyAnimeList
+		case metadata.IDCodeMangaUpdates:
+			ensure, get = mangaupdates.EnsureLogin, mangaupdates.MangaUpdates
 		}
 		if !loggedIn(ctx, ensure, get) {
 			return nil, nil
@@ -239,6 +295,8 @@ var trackerFor = func(ctx context.Context, user string, code metadata.IDCode) (t
 		forAccount = kitsu.ForAccount
 	case metadata.IDCodeMyAnimeList:
 		forAccount = myanimelist.ForAccount
+	case metadata.IDCodeMangaUpdates:
+		forAccount = mangaupdates.ForAccount
 	}
 	return forAccount(ctx, account)
 }
@@ -402,7 +460,7 @@ func send(ctx context.Context, tracking storage.Tracking, bindings storage.Bindi
 			if row.Pending&storage.PendingScore == 0 {
 				after.Score = remote.Score
 			}
-			if row.Pending&storage.PendingFinished == 0 {
+			if row.Pending&storage.PendingFinished == 0 && TrackerDates(row.Source) {
 				after.Finished = ""
 				if !remote.FinishDate.IsZero() {
 					after.Finished = remote.FinishDate.Format(time.DateOnly)
@@ -535,10 +593,14 @@ func (e TrackEdit) Validate(code metadata.IDCode) error {
 			return fmt.Errorf("id %q isn't a positive integer", *e.ID)
 		}
 	}
+	if !TrackerDates(code) && (e.Started != nil && *e.Started != "" || e.Finished != nil && *e.Finished != "") {
+		return fmt.Errorf("%s has no start or finish dates", trackerName(code))
+	}
 	if e.Status != nil && !slices.Contains(TrackerStatuses(code), *e.Status) {
 		return fmt.Errorf("%s has no status %q", trackerName(code), *e.Status)
 	}
-	if e.Score != nil && (*e.Score < 0 || *e.Score > maxScore(code) || (code == metadata.IDCodeKitsu && *e.Score == 1)) {
+	if e.Score != nil && (*e.Score < 0 || *e.Score > maxScore(code) || (code == metadata.IDCodeKitsu && *e.Score == 1) ||
+		(code == metadata.IDCodeMangaUpdates && *e.Score > 0 && *e.Score < 10)) {
 		return fmt.Errorf("score %d isn't one of %s's", *e.Score, trackerName(code))
 	}
 	if e.Private != nil && !TrackerPrivate(code) {
@@ -560,6 +622,14 @@ func (e TrackEdit) Validate(code metadata.IDCode) error {
 func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, code metadata.IDCode, edit TrackEdit) (synced bool, syncErr, err error) {
 	if TrackerKey(code) == "" {
 		return false, nil, fmt.Errorf("%q isn't a tracker", code)
+	}
+	// MangaUpdates' ids are also given as its pages have them (base 36)
+	if src, _ := MetadataSourceOf(code); code == metadata.IDCodeMangaUpdates && edit.ID != nil && *edit.ID != "" {
+		id, err := src.ParseID(*edit.ID)
+		if err != nil {
+			return false, nil, err
+		}
+		edit.ID = &id
 	}
 	if err := edit.Validate(code); err != nil {
 		return false, nil, err

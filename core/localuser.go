@@ -2,8 +2,10 @@ package core
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/storage"
@@ -70,5 +72,8 @@ func seedTracking(st storage.Storage) (int, error) {
 	if config.Incognito {
 		return 0, nil
 	}
-	return st.SeedTracking(client.EnabledTrackers)
+	// not on MangaUpdates, a tracker since: nothing of anyone's starts syncing there
+	return st.SeedTracking(func(user string) []metadata.IDCode {
+		return slices.DeleteFunc(client.EnabledTrackers(user), func(c metadata.IDCode) bool { return c == metadata.IDCodeMangaUpdates })
+	})
 }

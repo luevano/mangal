@@ -217,7 +217,7 @@ func TestMyAccounts(t *testing.T) {
 	kid := basic("kid", "a long password")
 	var list []apiv1.TrackerAccount
 	rec := do(h, "GET", "/api/v1/me/accounts", "", "192.0.2.1:1", kid, nil)
-	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || len(list) != 3 || list[1].Source != "kitsu" || deref(list[1].Account) != "kidsname" {
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || len(list) != 4 || list[1].Source != "kitsu" || deref(list[1].Account) != "kidsname" {
 		t.Fatalf("kid's accounts %d %s", rec.Code, rec.Body)
 	}
 	if rec := do(h, "POST", "/api/v1/me/accounts/anilist/login", `{"paste":"x"}`, "192.0.2.1:1", kid, nil); rec.Code != http.StatusBadRequest {

@@ -10,6 +10,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/kitsu"
+	"github.com/luevano/mangal/v5/client/mangaupdates"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
@@ -245,6 +246,7 @@ func (s *Scheduler) resetLogins() {
 		anilist.ResetLogin()
 		kitsu.ResetLogin()
 		myanimelist.ResetLogin()
+		mangaupdates.ResetLogin()
 		log.Info("logins or secrets changed")
 	}
 	s.auth = fp

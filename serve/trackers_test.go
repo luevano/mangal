@@ -294,7 +294,7 @@ func TestV1Tracking(t *testing.T) {
 		t.Fatal(err)
 	}
 	var list []core.Track
-	if code := s.call(t, "GET", "/api/v1/library/mangas/1/tracking", "", &list); code != http.StatusOK || len(list) != 3 ||
+	if code := s.call(t, "GET", "/api/v1/library/mangas/1/tracking", "", &list); code != http.StatusOK || len(list) != 4 ||
 		list[0].Tracker != "anilist" || list[0].ID != "21087" || list[0].Tracked || list[1].ID != "" {
 		t.Fatalf("list %d %+v", code, list)
 	}
@@ -348,7 +348,7 @@ func TestV1Tracking(t *testing.T) {
 		t.Fatal(err)
 	}
 	list = nil
-	if code := s.call(t, "GET", "/api/v1/providers/fake/tracking?manga_id=monster", "", &list); code != http.StatusOK || len(list) != 3 ||
+	if code := s.call(t, "GET", "/api/v1/providers/fake/tracking?manga_id=monster", "", &list); code != http.StatusOK || len(list) != 4 ||
 		list[1].ID != "77" || list[1].Tracked || list[1].LibraryManga != 0 {
 		t.Fatalf("provider list %d %+v", code, list)
 	}

@@ -393,7 +393,7 @@ type Options struct {
 
 // Login is a saved login that needs attention.
 type Login struct {
-	// Service is AniList, Kitsu or MyAnimeList.
+	// Service is AniList, Kitsu, MyAnimeList or MangaUpdates.
 	Service string
 	Message string
 	// Source is the site to log in to again.

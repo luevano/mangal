@@ -2675,7 +2675,7 @@
     "first": "That's the first chapter.",
     "stay": "Stay",
     "keys": "Keys ({mode})",
-    "help_note": "The mode and fit are remembered per manga. A chapter read to its end is recorded in the read history and synced (AniList, MyAnimeList, Kitsu per the config), unless incognito.",
+    "help_note": "The mode and fit are remembered per manga. A chapter read to its end is recorded in the read history and synced (AniList, MyAnimeList, Kitsu, MangaUpdates per the config), unless incognito.",
     "close": "Close",
     "key": {
       "scroll": "scroll",
@@ -3185,7 +3185,7 @@
     },
     "trackers": {
       "title": "Your trackers",
-      "intro": "Your reads sync to your own accounts (your read.history.anilist, .kitsu, .myanimelist settings say which, on Config).",
+      "intro": "Your reads sync to your own accounts (your read.history.anilist, .kitsu, .myanimelist, .mangaupdates settings say which, on Config).",
       "col": {
         "tracker": "Tracker",
         "account": "Account",
@@ -3238,6 +3238,7 @@
       "title": "Log in to {name}",
       "submit": "Log in",
       "kitsu_name": "Kitsu email or name",
+      "mangaupdates_name": "MangaUpdates user name",
       "password": "password (not kept)",
       "get_link": "Get the login link",
       "steps": "1. {open} and allow mangal: when it comes back to this server, this ends by itself. 2. Else paste {what}:",
@@ -4348,6 +4349,13 @@
       "binding": "Binding {site} \"{title}\"",
       "searching_on": "Searching \"{query}\" on {site}"
     },
+    "mangaupdates": {
+      "user_name": "User name",
+      "password": "Password",
+      "form_hint": "your MangaUpdates account, only the session token is saved, never the password",
+      "logging_in": "Logging in",
+      "rejected": "Wrong user name or password"
+    },
     "kitsu": {
       "email": "Email",
       "or_user_name": "(or user name)",
@@ -4423,7 +4431,7 @@
       "this_machine": "this machine",
       "server_machine": "the server's machine",
       "switching_user": "Switching the user",
-      "switched_user": "mangal on {where} is {user} now: their history, searches and AniList/Kitsu/MyAnimeList",
+      "switched_user": "mangal on {where} is {user} now: their history, searches and AniList/Kitsu/MyAnimeList/MangaUpdates",
       "ending_logins": "Ending the logins",
       "ended_logins": "Ended the logins of {user}",
       "press_again_user": "Press {key} again to remove the user {user}",
