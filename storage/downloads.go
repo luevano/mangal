@@ -23,6 +23,9 @@ type Download struct {
 	Chapter      float32
 	ChapterTitle string
 	ChapterURL   string
+	// ByVolume, when recording, is for a chapter whose number restarts each volume: it's a
+	// chapter of its own, not another volume's with the number. Not read back.
+	ByVolume bool `json:"-"`
 
 	Format string
 	// Pages is 0 if unknown (e.g. it was already there when first recorded).
@@ -213,4 +216,18 @@ FROM downloads d LEFT JOIN library_chapters c ON c.id = d.chapter_id `+where, ar
 		return nil, fmt.Errorf("list downloads: %w", err)
 	}
 	return downloads, nil
+}
+
+// ApartNumbers are the numbers the downloads (of one manga, read from the library) keep in
+// several chapters: they restart each volume.
+func ApartNumbers(downloads []Download) map[float32]bool {
+	chapter := map[float32]int64{}
+	apart := map[float32]bool{}
+	for _, d := range downloads {
+		if id, ok := chapter[d.Chapter]; ok && id != d.ChapterID {
+			apart[d.Chapter] = true
+		}
+		chapter[d.Chapter] = d.ChapterID
+	}
+	return apart
 }
