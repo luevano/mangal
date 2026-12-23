@@ -314,22 +314,15 @@ async function sendNow() {
 <template>
   <LoadState :loading="list.loading.value && !list.data.value" :error="list.error.value" />
   <template v-if="list.data.value">
-    <div class="d-flex flex-wrap gap-2 mb-2">
+    <div class="tracking-head d-flex flex-wrap mb-2">
       <span
         class="small fw-semibold align-self-center"
-        :title="t('tracking.title_tip')"
+        :title="`${t('tracking.title_tip')} ${t(
+          list.data.value[0]?.library_manga ? 'tracking.scope_library' : 'tracking.scope_online'
+        )}`"
         data-test="tracking-title"
-        ><i class="bi bi-person me-1" />{{ t('tracking.title')
-        }}<i
-          class="bi ms-1 text-secondary"
-          :class="list.data.value[0]?.library_manga ? 'bi-collection' : 'bi-globe2'"
-          :title="
-            t(
-              list.data.value[0]?.library_manga ? 'tracking.scope_library' : 'tracking.scope_online'
-            )
-          "
-          data-test="tracking-scope"
-      /></span>
+        ><i class="bi bi-person me-1" />{{ t('tracking.title') }}</span
+      >
       <button
         class="btn btn-sm btn-outline-secondary py-0"
         :disabled="list.loading.value"
@@ -345,10 +338,11 @@ async function sendNow() {
         class="btn btn-sm btn-outline-secondary py-0"
         :disabled="action.busy.value"
         data-test="tracking-sync"
-        :title="t('tracking.sync_tip')"
+        :title="`${t('tracking.sync')}: ${t('tracking.sync_tip')}`"
+        :aria-label="t('tracking.sync')"
         @click="sendNow"
       >
-        <i class="bi bi-arrow-repeat me-1" />{{ t('tracking.sync') }}
+        <i class="bi bi-cloud-upload" />
       </button>
     </div>
     <ul class="list-group" data-test="tracking">
@@ -610,3 +604,17 @@ async function sendNow() {
     />
   </template>
 </template>
+
+<style scoped>
+/* the title, both syncs and the switch on one line in the narrow column beside the cover */
+.tracking-head {
+  gap: 0.35rem;
+}
+.tracking-head :deep(.btn) {
+  --bs-btn-padding-x: 0.4rem;
+  --bs-btn-font-size: 0.8rem;
+}
+.tracking-head :deep(.small) {
+  font-size: 0.8rem;
+}
+</style>

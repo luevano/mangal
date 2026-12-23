@@ -1487,7 +1487,13 @@
       "library_manga": "Library manga",
       "forget_it": "Forget it",
       "scan_or_forget": "Scan the library (it finds folders that moved), or forget the manga?",
-      "bind": "Bind {title}"
+      "bind": "Bind {title}",
+      "clear_filter": "Clear filter",
+      "state_title": "State",
+      "state": {
+        "open": "open",
+        "dismissed": "dismissed"
+      }
     },
     "done": {
       "renamed": "renamed {n} folder | renamed {n} folders",
@@ -1940,7 +1946,9 @@
     "filters": "Filters",
     "filter": "Filter",
     "by": "Filter by {fields}",
-    "clear": "Clear every filter"
+    "clear": "Clear every filter",
+    "hidden": "{n} chapter hidden by the column filters. | {n} chapters hidden by the column filters.",
+    "show_all": "Show all"
   },
   "goto": {
     "its_page": "{name}: go to its page",
@@ -2792,7 +2800,8 @@
       "zoom_strip": "zoom in, out, back: what you're reading stays in place"
     },
     "zoom": "Zoom",
-    "zoom_reset": "Back to 100% (0)"
+    "zoom_reset": "Back to 100% (0)",
+    "show_menu": "Show the bars (m)"
   },
   "provider_manga": {
     "refresh": {
@@ -2969,10 +2978,10 @@
       "sent_error": "Sent {sent}, {pending} pending ({error})"
     },
     "prompt_id": "Your {name} id of it (the number in its {name} address)",
-    "title_tip": "Your own entry on each tracker, for you alone (the metadata ids under the title are the same for everyone)",
-    "title": "Your tracking",
+    "title_tip": "Your own entry on each tracker, for you alone (the metadata ids under the title are the same for everyone).",
+    "title": "Tracking",
     "remote_tip": "What the trackers have (a request to each)",
-    "remote": "Ask the trackers",
+    "remote": "Sync trackers",
     "sync_tip": "Send it now, checked against the trackers (and anything pending)",
     "sync": "Send now",
     "logged_out_tip": "Not logged in to {name}: turned on, it's saved and sent when you log in",
@@ -3011,15 +3020,16 @@
     "scope_library": "Tracked as the library manga (its page and its sources' pages share it)",
     "scope_online": "Tracked as this online manga (not in the library)",
     "reads": {
-      "synced": "synced",
-      "next": "next",
-      "never": "never synced",
-      "auto": "Automatic",
+      "synced": "Last synced {at}.",
+      "next": "Next {at}.",
+      "never": "Never synced.",
+      "auto": "Automatic sync",
       "auto_tip": "Mark read on a schedule what your trackers say you read of this manga.",
-      "opt_in": "Turn on automatic sync",
-      "opt_in_tip": "Mark read on a schedule what your trackers say you read of the mangas you track (your read.from_trackers).",
       "turned_on": "Your trackers are now read on a schedule.",
-      "job_off": "job off"
+      "job_off": "job off",
+      "confirm_title": "Turn on automatic sync?",
+      "confirm_verb": "Turn it on",
+      "confirm": "This is for your whole account, not only this manga. What your trackers say you read is marked read here on a schedule, for every manga you track. Afterwards this switch is each manga's own, to leave one out. To turn all of it off, go to your account's page."
     }
   },
   "covers": {
@@ -3601,7 +3611,8 @@
     "original_help": "The chapter from {provider} as it is there, kept as a version: the one in use stays.",
     "fill_as": "Downloaded as",
     "change_format": "Change the format",
-    "fill_as_help": "The manga's own processing, or the server's default: click it to change it."
+    "fill_as_help": "The manga's own processing, or the server's default: click it to change it.",
+    "title_missing": "Get chapter {chapters} from another provider | Get chapters {chapters} from another provider"
   },
   "cli": {
     "chapter_detail": {
@@ -5960,7 +5971,6 @@
       "button": "Files: {kind}",
       "tip": "How the files follow the volumes, and what new volume files get.",
       "apply": "Update files",
-      "apply_tip": "Move and write the files so they follow this setting. You see the plan first.",
       "apply_one": "Update files",
       "one_tip": "Only this volume, even if it isn't complete.",
       "title": "Files by volume: {title}",
@@ -6005,13 +6015,18 @@
       "plan_title": "Update the files of {title}",
       "verb": "Update files",
       "chapter_files": "The chapters' own files",
-      "process": "Processing of the pages"
+      "process": "Processing of the pages",
+      "apply_tips": {
+        "flat": "Move every chapter into the manga's folder and take volume files apart. You see the plan first.",
+        "folders": "Move each volume's chapters into its folder. You see the plan first.",
+        "files": "Write the file of each complete volume, and again the ones that changed. Custom files are left alone. You see the plan first."
+      }
     },
     "empty": "{n} volume with nothing downloaded | {n} volumes with nothing downloaded",
     "get": {
       "failed": "Chapter {n} wasn't downloaded: {why}",
       "stopped": "the download stopped",
-      "not_listed": "its provider doesn't have it",
+      "not_listed": "the provider doesn't list it in your language",
       "none_listed": "{provider} doesn't have them.",
       "missing": "Get missing",
       "all": "Download",
@@ -6037,7 +6052,7 @@
       "button_again": "Change its file",
       "tip": "Join its chapters into one file: pick the covers and pages, and what's done to them.",
       "title": "File of Vol. {n}, {title}",
-      "help": "One file with these covers and pages, front to back. Click a page to leave it out, shift-click for several. The chapters' own files don't change.",
+      "help": "One file with these covers and pages, front to back. Click a page to leave it out, shift-click for several, click again to put it back. The chapters' own files don't change.",
       "covers": "Covers in front",
       "covers_help": "Click one to take it away.",
       "no_covers": "None: it starts with the first chapter.",
@@ -6049,7 +6064,8 @@
       "verb": "Make the file",
       "verb_again": "Make it again",
       "by_hand": "custom file",
-      "by_hand_tip": "You chose what's in its file: automatic layouts leave it alone."
+      "by_hand_tip": "You chose what's in its file: automatic layouts leave it alone.",
+      "help_packed": "These chapters are only inside the volume's file: pages left out before can't be put back."
     },
     "apart": {
       "verb": "Take apart",
@@ -6072,12 +6088,20 @@
       "unchecked": "Not checked yet.",
       "disabled": "This provider is disabled.",
       "error": "Its chapters couldn't be listed: {why}",
-      "unavailable": "It lists this but can't download it: {why}",
-      "not_listed": "It doesn't list this chapter. | It doesn't list all of these chapters."
+      "unavailable": "It lists {chapters} but can't download it: {why}",
+      "not_listed": "It doesn't have chapter {chapters}. | It doesn't have chapters {chapters}.",
+      "other_language": "It has chapter {chapters} only in other languages. | It has chapters {chapters} only in other languages.",
+      "another": "Another provider…"
     },
     "covers_with": "Volumes with chapters",
     "covers_every": "Every volume",
-    "covers_other": "{n} of them is in another language, as the site has none in {language}. | {n} of them are in another language, as the site has none in {language}."
+    "covers_other": "{n} of them is in another language, as the site has none in {language}. | {n} of them are in another language, as the site has none in {language}.",
+    "extras": "{chapters} only in other languages",
+    "extras_tip": "An extra between chapters that its site doesn't have in your language. The volume counts as complete without it. Another provider may have it.",
+    "extra_row": "only in other languages",
+    "in_file": "in file",
+    "in_file_tip": "Part of its volume's file. It can still be read here on its own.",
+    "in_file_of": "Part of Vol. {n}'s file. It can still be read here on its own."
   },
   "readers": {
     "title": "Readers",

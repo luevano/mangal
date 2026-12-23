@@ -143,6 +143,13 @@ func TestWebUI(t *testing.T) {
 
 	// the reader: paged, a page turned with the arrow, then webtoon
 	step().MustElement("[data-test=read-next]").MustClick()
+	// both bars go and come back
+	step().MustElement("[data-test=reader-image]").MustWaitLoad()
+	page.Keyboard.MustType('m')
+	step().MustElement("[data-test=reader-bar].away")
+	step().MustElement("[data-test=reader-bottom].away")
+	step().MustElement("[data-test=reader-menu]:not([inert])").MustEval("() => this.click()")
+	step().MustElement("[data-test=reader-bar]:not(.away)")
 	img := step().MustElement("[data-test=reader-image]")
 	img.MustWaitLoad()
 	if w := img.MustEval(`() => this.naturalWidth`).Int(); w != 8 {
@@ -234,7 +241,7 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustNavigate(s.URL + "/#/providers/reader/manga/m")
 	// one query, retried: the panel of the page before can still be there
-	step().MustElement("[data-test=tracking-scope].bi-globe2")
+	step().MustElement("[data-test=tracking-title][title*='online manga']")
 	step().MustElement(`[data-test=meta-badge] [title^="AniList 19:"]`)
 	step().MustElement("[data-test=tracking-kitsu] [data-test=tracking-link]")
 	step().MustElement("#track-kitsu:disabled")
@@ -937,23 +944,15 @@ func TestWebUI(t *testing.T) {
 		r.MustElement("[data-test=select-chapter]").MustClick()
 	}
 	// the selection right after the tabs, on their line, left of the tools that stay
-	bar := step().MustElement("ul.nav-tabs [data-test=selection-bar]").MustShape().Box()
-	tabBox := step().MustElement("[data-test=tab-chapters]").MustShape().Box()
-	tools := step().MustElement("[data-test=tab-actions] [data-test=download-missing]").MustShape().Box()
-	if bar.X < tabBox.X+tabBox.Width || bar.X+bar.Width > tools.X || bar.Y+bar.Height < tabBox.Y || bar.Y > tabBox.Y+tabBox.Height {
-		t.Errorf("selection %+v, tab %+v, tools %+v", bar, tabBox, tools)
+	// always docked at the window's bottom: the table stays
+	if pos := step().MustElement("[data-test=selection-bar]").MustEval(`() => getComputedStyle(this).position`).String(); pos != "fixed" {
+		t.Errorf("selection at %s", pos)
 	}
 	if after := tableY(); after != y {
 		t.Errorf("ticking a row moved the table from %v to %v", y, after)
 	}
 	// what the download does before it's queued: the server's default here
 	step().MustElementR("[data-test=tab-actions] [data-test=download-processing-badge]", `no processing · \w+`)
-	// too narrow for all three: the selection docks at the window's bottom, the table stays
-	page.MustSetViewport(1280, 900, 1, false)
-	step().MustElement("[data-test=selection-bar].docked")
-	if pos := step().MustElement("[data-test=selection-bar]").MustEval(`() => getComputedStyle(this).position`).String(); pos != "fixed" {
-		t.Errorf("docked selection at %s", pos)
-	}
 	step().MustElement("[data-test=download-selected]").MustClick()
 	step().MustElementR(".toast-body", "Queued")
 	downloads := func() (out []jobs.Job) {
@@ -1072,6 +1071,15 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=widget-server]")
 	step().MustElement("[data-test=health-toolbar] [data-test=filter-box]")
 	step().MustElement("[data-test=health-toolbar] [data-test=health-counts]")
+	// a count filters to its findings, the clear brings all back
+	all := len(step().MustElements("[data-test=finding]"))
+	step().MustElement("[data-test=count-error]").MustClick()
+	step().MustElement("[data-test=count-error][aria-pressed=true]")
+	step().MustElement("[data-test=count-clear]").MustClick()
+	step().MustElement("[data-test=count-error][aria-pressed=false]")
+	if n := len(step().MustElements("[data-test=finding]")); n != all {
+		t.Errorf("%d findings after clearing, %d before", n, all)
+	}
 	// the duplicates' merge: which one stays, by reference
 	step().MustElementR("[data-test=duplicate-mangas] [data-test=manga-ref]", `^\d+/berserk$`)
 

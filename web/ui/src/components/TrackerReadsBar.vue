@@ -1,16 +1,48 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import SettingLink from '@/components/SettingLink.vue'
-import TimeText from '@/components/TimeText.vue'
+import { ago } from '@/composables/format'
 import { useTrackerReads } from '@/composables/trackerReads'
+import { useConfirm } from '@/stores/confirm'
 
-// on a library manga's tracking header: when your trackers were last read and when they are
-// next, and this manga's switch; a button to opt in before that
+// on a library manga's tracking header: this manga's automatic sync, with when your trackers
+// were last read and when they are next. It's your account's setting first: turning it on asks,
+// saying so, and from then on the switch is this manga's
 const props = defineProps<{ manga: number }>()
 const { t } = useI18n()
 const { state, action, allowed, setAuto } = useTrackerReads(() => props.manga)
 
+const on = computed(() => !!state.data.value?.auto && !state.data.value.off)
+const tip = computed(() => {
+  const s = state.data.value
+  if (!s?.auto) return t('tracking.reads.auto_tip')
+  return [
+    t('tracking.reads.auto_tip'),
+    s.last ? t('tracking.reads.synced', { at: ago(s.last.at) }) : t('tracking.reads.never'),
+    s.next ? t('tracking.reads.next', { at: ago(s.next) }) : ''
+  ]
+    .filter(Boolean)
+    .join('\n')
+})
+async function toggle(e: Event) {
+  const box = e.target as HTMLInputElement
+  const want = box.checked
+  if (want && !state.data.value!.auto) {
+    // not on until it's confirmed
+    box.checked = false
+    const sure = await useConfirm().ask({
+      title: t('tracking.reads.confirm_title'),
+      body: t('tracking.reads.confirm'),
+      verb: t('tracking.reads.confirm_verb')
+    })
+    if (!sure) return
+    await setAuto(true)
+    if (!state.data.value?.off) return
+  }
+  await setManga(want)
+}
 async function setManga(on: boolean) {
   await action.run(() =>
     ok(
@@ -26,50 +58,35 @@ async function setManga(on: boolean) {
 
 <template>
   <template v-if="allowed && state.data.value">
-    <button
-      v-if="!state.data.value.auto"
-      class="btn btn-sm btn-outline-secondary py-0"
-      :title="t('tracking.reads.opt_in_tip')"
-      :disabled="action.busy.value"
-      data-test="reads-opt-in"
-      @click="setAuto(true)"
+    <div
+      class="form-check form-switch small mb-0 align-self-center"
+      :title="tip"
+      data-test="reads-times"
     >
-      {{ t('tracking.reads.opt_in') }}
-    </button>
-    <template v-else>
-      <span class="small text-secondary align-self-center" data-test="reads-times">
-        <template v-if="state.data.value.last"
-          >{{ t('tracking.reads.synced') }}&#32;<TimeText :at="state.data.value.last.at"
-        /></template>
-        <template v-else>{{ t('tracking.reads.never') }}</template>
-        <template v-if="state.data.value.next">
-          · {{ t('tracking.reads.next') }}&#32;<TimeText :at="state.data.value.next"
-        /></template>
-        <i
-          v-if="state.data.value.last?.error"
-          class="bi bi-exclamation-triangle text-warning-emphasis ms-1"
-          :title="state.data.value.last.error"
-        />
-      </span>
-      <SettingLink v-if="state.data.value.job_off" setting="jobs.trackers.enabled">{{
-        t('tracking.reads.job_off')
-      }}</SettingLink>
-      <div
-        class="form-check form-switch small mb-0 align-self-center"
-        :title="t('tracking.reads.auto_tip')"
+      <input
+        id="reads-manga"
+        class="form-check-input"
+        type="checkbox"
+        role="switch"
+        :checked="on"
+        :disabled="action.busy.value"
+        data-test="reads-manga"
+        @change="toggle"
+      />
+      <label class="form-check-label" for="reads-manga"
+        ><i class="bi bi-arrow-repeat me-1" />{{ t('tracking.reads.auto') }}</label
       >
-        <input
-          id="reads-manga"
-          class="form-check-input"
-          type="checkbox"
-          role="switch"
-          :checked="!state.data.value.off"
-          :disabled="action.busy.value"
-          data-test="reads-manga"
-          @change="setManga(($event.target as HTMLInputElement).checked)"
-        />
-        <label class="form-check-label" for="reads-manga">{{ t('tracking.reads.auto') }}</label>
-      </div>
-    </template>
+    </div>
+    <i
+      v-if="state.data.value.auto && state.data.value.last?.error"
+      class="bi bi-exclamation-triangle text-warning-emphasis align-self-center"
+      :title="state.data.value.last.error"
+      data-test="reads-error"
+    />
+    <SettingLink
+      v-if="state.data.value.auto && state.data.value.job_off"
+      setting="jobs.trackers.enabled"
+      >{{ t('tracking.reads.job_off') }}</SettingLink
+    >
   </template>
 </template>

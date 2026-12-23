@@ -453,15 +453,13 @@ function read(c: ProviderChapter) {
       />
     </MangaHeader>
 
-    <div ref="tabRow" class="tool-row pinned-bar pin-wide flex-wrap mb-2" data-selection-row>
+    <div ref="tabRow" class="tool-row pinned-bar pin-wide flex-wrap mb-2">
       <h5 class="mb-0">
         {{ t('provider_manga.chapters') }}
         <small v-if="chapters.data.value" class="text-secondary">{{
           chapters.data.value.length
         }}</small>
       </h5>
-      <!-- the selection's actions right after the heading, the buttons stay on the right:
-           ticking a row never moves the list -->
       <SelectionBar
         v-if="selected.size"
         :count="selected.size"

@@ -33,7 +33,7 @@ export function useTrackerReads(manga?: () => number) {
         ),
       on ? t('tracking.reads.turned_on') : undefined
     )
-    state.load()
+    await state.load()
   }
   return { state, action, allowed, setAuto }
 }

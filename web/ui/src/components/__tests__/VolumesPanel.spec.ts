@@ -89,6 +89,31 @@ describe('VolumesPanel', () => {
     expect(w.find('[data-test=apply-layout]').exists()).toBe(false)
   })
 
+  it('marks the extras in other languages and what the file has, and offers another provider', async () => {
+    const { w } = await setup({
+      volumes: [
+        {
+          number: 1,
+          complete: true,
+          size: 1,
+          chapters: [{ number: 1, path: 'M/.chapters/1.cbz', size: 1, in_file: true }],
+          extras: [{ number: 7.5 }]
+        }
+      ]
+    })
+    await w.setProps({ download: vi.fn(), canOther: true })
+    const row = w.get('[data-test=volume]')
+    expect(row.text()).toMatch(/complete.*7\.5 only in other languages/)
+    expect(row.find('[data-test=get-missing]').exists()).toBe(false)
+    await row.get('[data-test=open-volume]').trigger('click')
+    const [one, extra] = row.findAll('[data-test=volume-chapter]')
+    expect(one!.find('[data-test=in-file]').exists()).toBe(true)
+    expect(extra!.text()).toContain('only in other languages')
+    await extra!.get('[data-test=choose-source]').trigger('click')
+    await extra!.get('[data-test=get-from-other]').trigger('click')
+    expect(w.emitted('other')).toEqual([[[{ number: 7.5 }]]])
+  })
+
   it('opens a volume to its chapters, and gets the missing in place', async () => {
     const { w } = await setup()
     const download = vi.fn(async () => {

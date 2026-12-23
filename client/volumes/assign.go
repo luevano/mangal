@@ -41,10 +41,16 @@ func Assign(list []libmangal.MangaVolume) []storage.ChapterVolume {
 // uploads, but not fitting between its neighbours.
 func AssignAll(list []libmangal.MangaVolume) ([]storage.ChapterVolume, []storage.Misplaced) {
 	in := map[float32][]float32{}
+	// how many of a number's listings are only in other languages
+	listed, other := map[float32]int{}, map[float32]int{}
 	loose := map[float32]bool{}
 	numbers := map[float32][]float32{}
 	for _, v := range list {
+		for _, n := range v.OtherLanguages {
+			other[n]++
+		}
 		for _, n := range v.Chapters {
+			listed[n]++
 			if v.Number != 0 {
 				in[n] = append(in[n], v.Number)
 				numbers[v.Number] = append(numbers[v.Number], n)
@@ -61,9 +67,16 @@ func AssignAll(list []libmangal.MangaVolume) ([]storage.ChapterVolume, []storage
 	}
 	var out []storage.ChapterVolume
 	if restart(numbers) {
+		others := map[float32]map[float32]bool{}
+		for _, v := range list {
+			others[v.Number] = map[float32]bool{}
+			for _, n := range v.OtherLanguages {
+				others[v.Number][n] = true
+			}
+		}
 		for _, v := range slices.Sorted(maps.Keys(numbers)) {
 			for _, n := range numbers[v] {
-				out = append(out, storage.ChapterVolume{Number: n, Apart: v, Volume: v})
+				out = append(out, storage.ChapterVolume{Number: n, Apart: v, Volume: v, OtherLanguage: others[v][n]})
 			}
 		}
 		return out, nil
@@ -118,7 +131,7 @@ func AssignAll(list []libmangal.MangaVolume) ([]storage.ChapterVolume, []storage
 	}
 	for i, n := range all {
 		if volume[i] != 0 {
-			out = append(out, storage.ChapterVolume{Number: n, Volume: volume[i]})
+			out = append(out, storage.ChapterVolume{Number: n, Volume: volume[i], OtherLanguage: other[n] == listed[n]})
 		}
 	}
 	for i := range misplaced {

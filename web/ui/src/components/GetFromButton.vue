@@ -6,6 +6,7 @@ import type { ChapterSource, VolumeChapterRef } from '@/api/schemas'
 import DropMenu from '@/components/DropMenu.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
+import { numberRanges } from '@/composables/leftOut'
 import { useProviders } from '@/stores/providers'
 
 const { t } = useI18n()
@@ -23,10 +24,12 @@ const props = defineProps<{
   busy?: boolean
   disabled?: boolean
   inline?: boolean
+  // the menu offers another provider too, picked in a dialog of the page's
+  other?: boolean
   test?: string
 }>()
 // from: absent for the manga's own provider
-const emit = defineEmits<{ get: [from?: ChapterSource] }>()
+const emit = defineEmits<{ get: [from?: ChapterSource]; other: [] }>()
 
 const sources = ref<ChapterSource[]>()
 const checking = ref(false)
@@ -59,10 +62,17 @@ watch(
 
 const def = computed(() => sources.value?.find((s) => s.default))
 const several = computed(() => (sources.value?.length ?? 0) > 1)
+const choices = computed(() => several.value || props.other)
 const unchecked = computed(() => !!sources.value?.some((s) => s.reason === 'unchecked'))
 const none = (s: ChapterSource) => !!s.checked && !s.have.length
 const off = (s: ChapterSource) => none(s) || s.reason === 'disabled'
+const numbers = (list: VolumeChapterRef[]) => numberRanges(list.map((c) => c.number))
+// the asked chapters it doesn't have
+const lacks = (s: ChapterSource) =>
+  props.refs.filter((r) => !s.have.some((h) => h.number === r.number && h.apart === r.apart))
 function why(s: ChapterSource) {
+  // the server's reason is of the last it lacks
+  const chapters = numbers(lacks(s))
   switch (s.reason) {
     case 'unchecked':
       return t('volumes.from.unchecked')
@@ -71,9 +81,11 @@ function why(s: ChapterSource) {
     case 'error':
       return t('volumes.from.error', { why: s.error })
     case 'unavailable':
-      return t('volumes.from.unavailable', { why: s.error })
+      return t('volumes.from.unavailable', { chapters, why: s.error })
     case 'not_listed':
-      return t('volumes.from.not_listed', s.asked)
+      return t('volumes.from.not_listed', { chapters }, lacks(s).length)
+    case 'other_language':
+      return t('volumes.from.other_language', { chapters }, lacks(s).length)
     default:
       return ''
   }
@@ -90,6 +102,8 @@ async function main() {
     await load(true)
     if (def.value?.provider !== named) return menu.value?.open()
   }
+  // none of them has it: what can be done is in the menu
+  if (def.value && off(def.value)) return menu.value?.open()
   pick(def.value)
 }
 // why it can't be got from it, else where from
@@ -124,10 +138,10 @@ const tip = computed(() =>
     <button
       type="button"
       class="btn btn-sm btn-outline-primary py-0 text-nowrap"
-      :class="{ 'rounded-end-0': several }"
+      :class="{ 'rounded-end-0': choices }"
       :title="tip"
       :aria-label="label ? undefined : tip"
-      :disabled="disabled || busy || checking || (!!def && off(def))"
+      :disabled="disabled || busy || checking || (!!def && off(def) && !choices)"
       :data-test="test"
       @click.stop="main"
     >
@@ -139,9 +153,10 @@ const tip = computed(() =>
       </template>
     </button>
     <DropMenu
-      v-if="several"
+      v-if="choices"
       ref="menu"
       align="end"
+      menu-class="get-from-menu p-2"
       toggle-class="btn btn-sm btn-outline-primary py-0 rounded-start-0 border-start-0 h-100"
       :toggle-label="t('volumes.from.choose')"
       :title="t('volumes.from.choose')"
@@ -149,20 +164,53 @@ const tip = computed(() =>
       @click.stop
       @opened="unchecked && load(true)"
     >
-      <button
-        v-for="s in sources"
-        :key="s.provider"
-        type="button"
-        class="dropdown-item small"
-        :class="{ 'fw-semibold': s.default }"
-        :disabled="disabled || busy || checking || off(s)"
-        data-test="get-from"
-        @click="pick(s)"
-      >
-        <ProviderName :id="s.provider" /><span v-if="count(s)">: {{ count(s) }}</span>
-        <span v-if="why(s)" class="d-block text-secondary fw-normal text-wrap">{{ why(s) }}</span>
-      </button>
+      <div class="vstack gap-1">
+        <button
+          v-for="s in sources"
+          :key="s.provider"
+          type="button"
+          class="dropdown-item border rounded small"
+          :class="{ 'border-primary': s.default && !off(s) }"
+          :disabled="disabled || busy || checking || off(s)"
+          data-test="get-from"
+          @click="pick(s)"
+        >
+          <i v-if="!off(s)" class="bi bi-download me-1" /><ProviderName :id="s.provider" /><span
+            v-if="count(s)"
+            class="text-secondary"
+          >
+            · {{ count(s) }}</span
+          >
+          <span v-if="why(s)" class="why text-secondary text-wrap text-break" :title="why(s)">{{
+            why(s)
+          }}</span>
+        </button>
+        <button
+          v-if="other"
+          type="button"
+          class="opens dropdown-item border rounded small"
+          :disabled="disabled || busy"
+          data-test="get-from-other"
+          @click="emit('other')"
+        >
+          <i class="bi bi-search me-1" />{{ t('volumes.from.another') }}
+        </button>
+      </div>
       <div v-if="checking" class="dropdown-header">{{ t('volumes.from.checking') }}</div>
     </DropMenu>
   </div>
 </template>
+
+<style scoped>
+:deep(.get-from-menu) {
+  width: 22rem;
+  max-width: calc(100vw - 1rem);
+}
+/* a site's error can be long: all of it in the tooltip */
+.why {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+</style>

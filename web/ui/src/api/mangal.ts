@@ -4182,6 +4182,8 @@ export interface components {
              * @description its volume in tagLibraryVolumes' refs, only when the manga's numbers restart each volume
              */
             apart?: number;
+            /** @description its volume's file has it */
+            in_file?: boolean;
             reading?: components["schemas"]["Reading"];
         };
         /** @description where you left a chapter you started in the web reader and didn't finish */
@@ -5222,6 +5224,8 @@ export interface components {
             chapters: components["schemas"]["VolumeChapter"][];
             /** @description chapters a lookup knows and the library doesn't have */
             missing?: components["schemas"]["VolumeChapterRef"][];
+            /** @description the numbers between chapters (7.5) its site only has in other languages, not downloaded; they don't keep it from being complete */
+            extras?: components["schemas"]["VolumeChapterRef"][];
             /** @description no chapter is missing and a later volume exists */
             complete: boolean;
             /** Format: int64 */
@@ -5266,7 +5270,7 @@ export interface components {
             checked?: boolean;
             have: components["schemas"]["VolumeChapterRef"][];
             asked: number;
-            /** @description why it lacks some, unchecked, disabled, error, unavailable or not_listed */
+            /** @description why it lacks some, unchecked, disabled, error, unavailable, not_listed or other_language (its site only has them in others than the provider's) */
             reason?: string;
             error?: string;
         };
@@ -5287,6 +5291,8 @@ export interface components {
             source?: string;
             /** @description it's only inside the volume's file */
             packed?: boolean;
+            /** @description its volume's file has it */
+            in_file?: boolean;
             /** Format: int64 */
             size: number;
         };

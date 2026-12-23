@@ -579,22 +579,11 @@ describe('LibraryMangaView provider chapters', () => {
     }
   })
 
-  it('the selection sits right after the tabs, the tools stay on the right: the table stays put', async () => {
+  it('the selection is one bar, out of the tabs, above no table', async () => {
     const { w } = await render([source], all, [libraryChapter])
-    const tabs = w.find('ul.nav-tabs')
     await w.find('[data-test=chapters-table] [data-test=select-chapter]').trigger('change')
-    expect(tabs.find('[data-test=selection-bar]').exists()).toBe(true)
-    expect(tabs.find('[data-test=tab-actions] [data-test=selection-bar]').exists()).toBe(false)
     expect(w.findAll('[data-test=selection-bar]').length).toBe(1)
-    expect(tabs.find('[data-test=tab-actions] [data-test=find-chapters]').exists()).toBe(true)
-    const items = tabs
-      .findAll(':scope > li')
-      .map((li) => li.find('[data-test]').attributes('data-test'))
-    expect(items.indexOf('selection-bar')).toBe(items.length - 2)
-    // one button size: both rows are tool rows
-    expect(tabs.find('[data-test=tab-actions]').classes()).toContain('tool-row')
-    expect(tabs.find('[data-test=selection-bar] .selection-items').classes()).toContain('tool-row')
-    // nothing new above the table
+    expect(w.find('ul.nav-tabs [data-test=selection-bar]').exists()).toBe(false)
     expect(w.find('section [data-test=selection-bar]').exists()).toBe(false)
   })
 })

@@ -21,6 +21,8 @@ const (
 	SourceError       = "error"
 	SourceUnavailable = "unavailable"
 	SourceNotListed   = "not_listed"
+	// SourceOtherLanguage: the site only has them in other languages than the provider's.
+	SourceOtherLanguage = "other_language"
 )
 
 // ChapterSources are the providers missing chapters can come from.
@@ -37,7 +39,7 @@ type ChapterSource struct {
 	// Current is the manga's provider: its chapters download as its own.
 	Current bool `json:"current,omitempty"`
 	// Default is the one to get them from: the current one when it has them all (or isn't
-	// checked yet), else the one with the most.
+	// checked yet), else the one with the most, the volumes' site first.
 	Default bool `json:"default,omitempty"`
 	Checked bool `json:"checked,omitempty"`
 	// Have are the asked chapters it can give, of Asked.
@@ -46,6 +48,9 @@ type ChapterSource struct {
 	// Reason is why it lacks some (SourceUnchecked, ...), Error the site's words for it.
 	Reason string `json:"reason,omitempty"`
 	Error  string `json:"error,omitempty"`
+
+	// volumes is the site the manga's volumes are looked up on
+	volumes bool
 }
 
 // pickChapter is the list's chapter for the ref, nil for none that downloads; why it's
@@ -62,8 +67,9 @@ func pickChapter(chapters []mangadata.Chapter, ref VolumeChapterRef) (mangadata.
 	return nil, ""
 }
 
-// fill sets what the source has of the chapters, by its list.
-func (s *ChapterSource) fill(refs []VolumeChapterRef, list []mangadata.Chapter) {
+// fill sets what the source has of the chapters, by its list; other are those its site only
+// has in other languages.
+func (s *ChapterSource) fill(refs []VolumeChapterRef, list []mangadata.Chapter, other map[VolumeChapterRef]bool) {
 	s.Checked = true
 	for _, ref := range refs {
 		ch, why := pickChapter(list, ref)
@@ -72,6 +78,8 @@ func (s *ChapterSource) fill(refs []VolumeChapterRef, list []mangadata.Chapter) 
 			s.Have = append(s.Have, ref)
 		case why != "":
 			s.Reason, s.Error = SourceUnavailable, why
+		case other[ref] && s.Reason != SourceUnavailable:
+			s.Reason = SourceOtherLanguage
 		case s.Reason == "":
 			s.Reason = SourceNotListed
 		}
@@ -86,7 +94,7 @@ func defaultSource(sources []ChapterSource) {
 			best = i
 			break
 		}
-		if best < 0 || len(s.Have) > len(sources[best].Have) {
+		if best < 0 || len(s.Have) > len(sources[best].Have) || s.volumes && len(s.Have) == len(sources[best].Have) {
 			best = i
 		}
 	}
@@ -116,6 +124,9 @@ func (c *Core) chapterCandidates(m storage.Manga) ([]ChapterSource, error) {
 	}
 	if own != nil && own.From.Provider != "" && !config.ProviderDisabled(own.From.Provider) {
 		add(own.From.Provider, own.From.ID, false)
+		for i := range out {
+			out[i].volumes = out[i].Provider == own.From.Provider
+		}
 	}
 	return out, nil
 }
@@ -134,6 +145,19 @@ func (v localVolumes) ChapterSources(ctx context.Context, manga int64, chapters 
 	if err != nil {
 		return out, err
 	}
+	tags, err := c.env.Storage.Library().ChapterVolumes(m.ID)
+	if err != nil {
+		return out, err
+	}
+	other := map[string]map[VolumeChapterRef]bool{}
+	for _, t := range tags {
+		if t.OtherLanguage {
+			if other[t.Site] == nil {
+				other[t.Site] = map[VolumeChapterRef]bool{}
+			}
+			other[t.Site][VolumeChapterRef{t.Number, t.Apart}] = true
+		}
+	}
 	for i := range sources {
 		s := &sources[i]
 		s.Asked = len(chapters)
@@ -151,7 +175,7 @@ func (v localVolumes) ChapterSources(ctx context.Context, manga int64, chapters 
 		case !ok:
 			s.Reason = SourceUnchecked
 		default:
-			s.fill(chapters, list)
+			s.fill(chapters, list, other[s.Provider])
 		}
 	}
 	defaultSource(sources)

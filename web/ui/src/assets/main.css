@@ -723,8 +723,8 @@ table:has(> .pinned-head) {
   text-align: start;
 }
 
-/* the selection bar docked at the bottom (SelectionBar): room under the last rows */
-main:has(.selection-bar.docked) {
+/* the selection bar at the bottom: room under the last rows */
+main:has(.selection-bar) {
   padding-bottom: 4rem !important;
 }
 

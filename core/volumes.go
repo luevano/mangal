@@ -166,6 +166,9 @@ type VolumeEntry struct {
 	// Chapters are those downloaded, Missing those a lookup knows and the library lacks.
 	Chapters []VolumeChapter    `json:"chapters"`
 	Missing  []VolumeChapterRef `json:"missing,omitempty"`
+	// Extras are the numbers between chapters (7.5) its site only has in other languages, not
+	// downloaded: they don't keep it from being complete.
+	Extras []VolumeChapterRef `json:"extras,omitempty"`
 	// Complete is when none is missing and a later volume exists.
 	Complete bool  `json:"complete"`
 	Size     int64 `json:"size"`
@@ -201,7 +204,9 @@ type VolumeChapter struct {
 	// Source is who says its volume: storage.VolumeManual, a provider, "" for its download.
 	Source string `json:"source,omitempty"`
 	Packed bool   `json:"packed,omitempty"`
-	Size   int64  `json:"size"`
+	// InFile is when its volume's file has it.
+	InFile bool  `json:"in_file,omitempty"`
+	Size   int64 `json:"size"`
 
 	dl storage.Download
 }
@@ -371,7 +376,7 @@ func (c *Core) mangaVolumes(m storage.Manga) (mangaVolumes, error) {
 		if !d.Gone.IsZero() {
 			continue
 		}
-		ch := VolumeChapter{Number: d.Chapter, Title: d.ChapterTitle, Path: c.rel(d.Path), Packed: library.IsPacked(d.Path), Size: d.Size, dl: d}
+		ch := VolumeChapter{Number: d.Chapter, Title: d.ChapterTitle, Path: c.rel(d.Path), Packed: library.IsPacked(d.Path), InFile: library.InVolumeFile(d.Path), Size: d.Size, dl: d}
 		ch.Apart = volumeTags.Apart(d)
 		if t, ok := volumeTags.Tag(d.Chapter, d.Volume); ok {
 			ch.Source = t.Source
@@ -388,7 +393,11 @@ func (c *Core) mangaVolumes(m storage.Manga) (mangaVolumes, error) {
 	for _, t := range tags {
 		if ref := (VolumeChapterRef{t.Number, t.Apart}); t.Volume != 0 && !have[ref] {
 			e := entry(t.Volume)
-			e.Missing = append(e.Missing, ref)
+			if t.OtherLanguage && t.Number != float32(int(t.Number)) {
+				e.Extras = append(e.Extras, ref)
+			} else {
+				e.Missing = append(e.Missing, ref)
+			}
 		}
 	}
 	for _, cv := range slices.Backward(out.covers) {

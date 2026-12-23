@@ -6,6 +6,7 @@ import type { VolumeChapter, VolumeChapterRef, VolumeEntry } from '@/api/schemas
 import CoverImg from '@/components/CoverImg.vue'
 import FileChip from '@/components/FileChip.vue'
 import GetFromButton from '@/components/GetFromButton.vue'
+import InFileBadge from '@/components/InFileBadge.vue'
 import GoToRow from '@/components/GoToRow.vue'
 import JobProgress from '@/components/JobProgress.vue'
 import NoteBox from '@/components/NoteBox.vue'
@@ -29,6 +30,7 @@ const props = defineProps<{
   canFile?: boolean
   canDismiss?: boolean
   download?: DownloadChapters
+  canOther?: boolean
 }>()
 const emit = defineEmits<{
   edit: []
@@ -38,15 +40,21 @@ const emit = defineEmits<{
   apart: []
   set: [chapters: VolumeChapterRef[]]
   dismiss: [key: string]
+  // these from a provider the manga isn't linked to
+  other: [chapters: VolumeChapterRef[]]
 }>()
 const get = useChapterDownload(() => props.download)
 const open = ref(false)
 
 const missing = computed(() => props.volume.missing ?? [])
+// only in other languages on its site: not needed for the volume to be complete
+const extras = computed(() => props.volume.extras ?? [])
+type Row = VolumeChapter & { missing: boolean; extra?: boolean }
 const chapters = computed(() =>
   [
-    ...props.volume.chapters.map((c) => ({ ...c, missing: false })),
-    ...missing.value.map((c) => ({ ...c, missing: true }) as VolumeChapter & { missing: boolean })
+    ...props.volume.chapters.map((c) => ({ ...c, missing: false }) as Row),
+    ...missing.value.map((c) => ({ ...c, missing: true }) as Row),
+    ...extras.value.map((c) => ({ ...c, missing: true, extra: true }) as Row)
   ].sort((a, b) => a.number - b.number || (a.apart ?? 0) - (b.apart ?? 0))
 )
 const numbers = (list: { number: number }[]) => numberRanges(list.map((c) => c.number))
@@ -101,6 +109,13 @@ const refs = (list: VolumeChapterRef[]) =>
             >{{ t('volumes.latest') }}</span
           >
           <span
+            v-if="extras.length"
+            class="badge text-bg-light border"
+            :title="t('volumes.extras_tip')"
+            data-test="volume-extras"
+            >{{ t('volumes.extras', { chapters: numbers(extras) }) }}</span
+          >
+          <span
             v-if="volume.chapters.some((c) => c.source === 'manual')"
             class="badge text-bg-light border"
             :title="t('volumes.manual_tip')"
@@ -134,7 +149,9 @@ const refs = (list: VolumeChapterRef[]) =>
           :label="volume.chapters.length ? t('volumes.get.missing') : t('volumes.get.all')"
           :title="t('volumes.get.tip', { chapters: numbers(missing) }, missing.length)"
           :busy="get.busy.value"
+          :other="canOther"
           test="get-missing"
+          @other="emit('other', refs(missing))"
           @get="(from) => get.start(refs(missing), from)"
         />
         <button
@@ -230,7 +247,10 @@ const refs = (list: VolumeChapterRef[]) =>
           >
             <td class="col-fit" :class="{ 'text-secondary': c.missing }">{{ num(c.number) }}</td>
             <td class="text-break" :class="{ 'text-secondary': c.missing }">
-              {{ c.missing ? t('volumes.not_downloaded') : c.title }}
+              {{
+                c.extra ? t('volumes.extra_row') : c.missing ? t('volumes.not_downloaded') : c.title
+              }}
+              <InFileBadge v-if="c.in_file" :volume="volume.number" />
             </td>
             <td class="col-fit text-end text-secondary">
               <GetFromButton
@@ -239,7 +259,9 @@ const refs = (list: VolumeChapterRef[]) =>
                 :refs="refs([c])"
                 :title="t('volumes.get.chapter', { n: num(c.number) })"
                 :disabled="get.busy.value"
+                :other="canOther"
                 test="get-chapter"
+                @other="emit('other', refs([c]))"
                 @click.stop
                 @get="(from) => get.start(refs([c]), from)"
               />
