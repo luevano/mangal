@@ -394,10 +394,19 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 		if !listed.Until.IsZero() {
 			headers.MangalExpiresIn = new(max(0, int(time.Until(listed.Until).Seconds())))
 		}
+		key, err := svc.Env().Resolve(storage.TrackKey{Provider: c.Info().ID, MangaID: m.Info().ID})
+		if err != nil {
+			return nil, err
+		}
+		reading, err := readingAt(ctx, svc, key)
+		if err != nil {
+			return nil, err
+		}
 		out := apiv1.ListProviderChapters200JSONResponse{Body: []apiv1.ProviderChapter{}, Headers: headers}
 		for i, state := range core.ProviderChapterStates(chapters, files) {
 			info := chapters[i].Info()
 			pc := apiv1.ProviderChapter{Volume: selector.PositionOf(chapters[i]).Volume, Number: info.Number, Title: info.Title, Reads: state.Reads.Count}
+			pc.Reading = reading(pc.Volume, pc.Number, state.Reads)
 			if info.URL != "" {
 				pc.Url = &info.URL
 			}

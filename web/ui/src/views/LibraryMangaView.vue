@@ -1498,7 +1498,9 @@ const watchOf = (s: LibrarySource) =>
                 </template>
                 <template #volume>{{ volumeOf(c) ? num(volumeOf(c)) : '' }}</template>
                 <template #provider><ProviderName :id="c.download.provider" /></template>
-                <template #read><ReadMark :reads="c.reads" /></template>
+                <template #read
+                  ><ReadMark :reads="c.reads" :reading="c.missing?.reading ?? c.reading"
+                /></template>
               </ColumnCells>
               <RowTools>
                 <template #read>
@@ -1630,7 +1632,9 @@ const watchOf = (s: LibrarySource) =>
                       :others="alternatives(c).length" /></span
                 ></template>
                 <template #downloaded><TimeText :at="c.download.downloaded" /></template>
-                <template #read><ReadMark :reads="c.reads" :last="c.last_read" /></template>
+                <template #read
+                  ><ReadMark :reads="c.reads" :last="c.last_read" :reading="c.reading"
+                /></template>
                 <template #pages>{{ c.download.pages || '' }}</template>
                 <template #versions>{{ alternatives(c).length || '' }}</template>
                 <template #last_read><TimeText v-if="c.last_read" :at="c.last_read" /></template>

@@ -5951,6 +5951,19 @@ components:
           type: number
           format: float
           description: its volume in tagLibraryVolumes' refs, only when the manga's numbers restart each volume
+        reading:
+          $ref: '#/components/schemas/Reading'
+    Reading:
+      type: object
+      description: where you left a chapter you started in the web reader and didn't finish
+      required: [page]
+      properties:
+        page:
+          type: integer
+          description: 1 the first
+        pages:
+          type: integer
+          description: how many it has, absent when not known yet
     Duplicate:
       type: object
       required: [source, id, mangas]
@@ -9961,6 +9974,8 @@ components:
         volumes_restart:
           type: boolean
           description: the manga's chapter numbers start over each volume, by_volume is the default
+        reading:
+          $ref: '#/components/schemas/Reading'
 
     UIPref:
       type: object
@@ -10197,6 +10212,9 @@ components:
         page:
           type: integer
           description: the page index, 0 the first
+        pages:
+          type: integer
+          description: how many the chapter has (putReaderPosition)
         updated:
           type: string
           format: date-time

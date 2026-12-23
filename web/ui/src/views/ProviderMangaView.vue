@@ -582,7 +582,7 @@ function read(c: ProviderChapter) {
               <template #size
                 ><span data-test="chapter-size">{{ c.size ? size(c.size) : '' }}</span></template
               >
-              <template #read><ReadMark :reads="c.reads" /></template>
+              <template #read><ReadMark :reads="c.reads" :reading="c.reading" /></template>
             </ColumnCells>
             <td class="col-fit text-end" data-test="row-tools">
               <button

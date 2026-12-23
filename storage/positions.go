@@ -18,6 +18,11 @@ const readerPositionsTable = `CREATE TABLE reader_positions (
 	updated INTEGER NOT NULL
 )`
 
+// positionPages: how many pages the chapter has, to say how far in it is.
+// shortcut: moves and merges (positionColumns) don't copy it, it's back on the next page read;
+// upgrade when the identity triggers are written again.
+const positionPages = `ALTER TABLE reader_positions ADD COLUMN pages INTEGER NOT NULL DEFAULT 0`
+
 // ReaderPosition is the page a chapter was left on in the web reader.
 type ReaderPosition struct {
 	// Manga is the chapter's manga, keyed as reads are (Read).
@@ -26,7 +31,9 @@ type ReaderPosition struct {
 	Volume  float32
 	Chapter float32
 	// Page is the page index, 0 the first.
-	Page    int
+	Page int
+	// Pages is how many the chapter has, 0 when unknown.
+	Pages   int
 	Updated time.Time
 }
 
@@ -65,6 +72,27 @@ ORDER BY volume_key = 0 LIMIT 1`, append([]any{p.User, chapter, volume}, args...
 	return pos, true, nil
 }
 
+// Of is the manga's positions.
+func (p ReaderPositions) Of(key TrackKey) ([]ReaderPosition, error) {
+	cond, args := readsOf(key)
+	rows, err := p.DB.Query(`SELECT volume_key, chapter, page, pages, updated FROM reader_positions WHERE user = ? AND `+cond, append([]any{p.User}, args...)...)
+	if err != nil {
+		return nil, fmt.Errorf("reader positions of %s: %w", key, err)
+	}
+	defer rows.Close()
+	var out []ReaderPosition
+	for rows.Next() {
+		pos := ReaderPosition{Manga: key}
+		var updated int64
+		if err := rows.Scan(&pos.Volume, &pos.Chapter, &pos.Page, &pos.Pages, &updated); err != nil {
+			return nil, fmt.Errorf("reader positions of %s: %w", key, err)
+		}
+		pos.Updated = time.UnixMilli(updated)
+		out = append(out, pos)
+	}
+	return out, rows.Err()
+}
+
 // Set saves the position unless a newer one is saved (another device moved on since).
 func (p ReaderPositions) Set(pos ReaderPosition) error {
 	if pos.Updated.IsZero() {
@@ -73,10 +101,10 @@ func (p ReaderPositions) Set(pos ReaderPosition) error {
 	if pos.Manga.Manga == 0 && (pos.Manga.Provider == "" || pos.Manga.MangaID == "") {
 		return fmt.Errorf("save a reader position: no library manga or provider manga")
 	}
-	newer := `DO UPDATE SET page = excluded.page, updated = excluded.updated WHERE excluded.updated >= reader_positions.updated `
-	_, err := p.DB.Exec(`INSERT INTO reader_positions (user, library_manga, provider, manga_id, chapter, page, updated, volume_key)
-SELECT ?1, coalesce(?2, `+ownerSQL("?3", "?4")+`), ?3, ?4, ?5, ?6, ?7, ?8 WHERE 1 `+onLibraryPosition+` `+newer+onProviderPosition+` `+newer,
-		append(append([]any{p.User}, positionArgs(pos.Manga, pos.Chapter)...), pos.Page, pos.Updated.UnixMilli(), pos.Volume)...)
+	newer := `DO UPDATE SET page = excluded.page, pages = excluded.pages, updated = excluded.updated WHERE excluded.updated >= reader_positions.updated `
+	_, err := p.DB.Exec(`INSERT INTO reader_positions (user, library_manga, provider, manga_id, chapter, page, updated, volume_key, pages)
+SELECT ?1, coalesce(?2, `+ownerSQL("?3", "?4")+`), ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE 1 `+onLibraryPosition+` `+newer+onProviderPosition+` `+newer,
+		append(append([]any{p.User}, positionArgs(pos.Manga, pos.Chapter)...), pos.Page, pos.Updated.UnixMilli(), pos.Volume, pos.Pages)...)
 	if err != nil {
 		return fmt.Errorf("save the reader position of %s chapter %g: %w", pos.Manga, pos.Chapter, err)
 	}

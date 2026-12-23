@@ -1903,6 +1903,9 @@ type LibraryChapter struct {
 	// Next the chapter to continue reading with (the first above the highest read)
 	Next *bool `json:"next,omitempty"`
 
+	// Reading where you left a chapter you started in the web reader and didn't finish
+	Reading *Reading `json:"reading,omitempty"`
+
 	// Reads how many times it was opened (the read history)
 	Reads int `json:"reads"`
 
@@ -2718,7 +2721,10 @@ type ProviderChapter struct {
 	Next   *bool   `json:"next,omitempty"`
 	Number float32 `json:"number"`
 	Path   *string `json:"path,omitempty"`
-	Reads  int     `json:"reads"`
+
+	// Reading where you left a chapter you started in the web reader and didn't finish
+	Reading *Reading `json:"reading,omitempty"`
+	Reads   int      `json:"reads"`
 
 	// Size the size in bytes of the file at path, as recorded (Download.size); absent when unknown
 	Size  *int64 `json:"size,omitempty"`
@@ -2882,6 +2888,9 @@ type ReaderPosition struct {
 	// Page the page index, 0 the first
 	Page int `json:"page"`
 
+	// Pages how many the chapter has (putReaderPosition)
+	Pages *int `json:"pages,omitempty"`
+
 	// Updated when it was on that page (now when not given)
 	Updated *time.Time `json:"updated,omitempty"`
 }
@@ -2894,6 +2903,15 @@ type ReaderSync = core.ReaderSync
 
 // ReaderSyncRequest defines model for ReaderSyncRequest.
 type ReaderSyncRequest = core.ReaderSyncOptions
+
+// Reading where you left a chapter you started in the web reader and didn't finish
+type Reading struct {
+	// Page 1 the first
+	Page int `json:"page"`
+
+	// Pages how many it has, absent when not known yet
+	Pages *int `json:"pages,omitempty"`
+}
 
 // RelinkRequest defines model for RelinkRequest.
 type RelinkRequest = core.RelinkRequest
