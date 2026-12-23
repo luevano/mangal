@@ -68,7 +68,7 @@ func TestMarkRead(t *testing.T) {
 		chapter float32
 	}
 	var sent []tracked
-	trackRead = func(_ context.Context, _ storage.Storage, user string, key storage.TrackKey, chapter float32) ([]string, error) {
+	trackRead = func(_ context.Context, _ storage.Storage, user string, key storage.TrackKey, chapter float32, _ time.Time) ([]string, error) {
 		if user != "ana" {
 			t.Errorf("tracked for %q", user)
 		}
@@ -193,7 +193,7 @@ func TestMarkReadNotDownloaded(t *testing.T) {
 	c, _ = New(ctx, env)
 	m := addManga(t, c, "Berserk", "mango-mangadex", "b", "Berserk", 1, 3)
 	var sent []float32
-	trackRead = func(_ context.Context, _ storage.Storage, _ string, _ storage.TrackKey, chapter float32) ([]string, error) {
+	trackRead = func(_ context.Context, _ storage.Storage, _ string, _ storage.TrackKey, chapter float32, _ time.Time) ([]string, error) {
 		sent = append(sent, chapter)
 		return nil, nil
 	}
@@ -225,7 +225,7 @@ func TestMarkReadAdopted(t *testing.T) {
 	c, _ := testCore(t)
 	ctx := WithHistoryUser(context.Background(), "ana")
 	var sent []storage.TrackKey
-	trackRead = func(_ context.Context, _ storage.Storage, _ string, key storage.TrackKey, _ float32) ([]string, error) {
+	trackRead = func(_ context.Context, _ storage.Storage, _ string, key storage.TrackKey, _ float32, _ time.Time) ([]string, error) {
 		sent = append(sent, key)
 		return nil, nil
 	}
@@ -274,7 +274,7 @@ func TestMarkReadAdopted(t *testing.T) {
 // chapters 1 and 2 in volumes 1 and 2: marks, mark up to here and continue go by volume
 func TestMarkReadVolumes(t *testing.T) {
 	c, _ := testCore(t)
-	trackRead = func(context.Context, storage.Storage, string, storage.TrackKey, float32) ([]string, error) {
+	trackRead = func(context.Context, storage.Storage, string, storage.TrackKey, float32, time.Time) ([]string, error) {
 		return nil, nil
 	}
 	t.Cleanup(func() { trackRead = defaultTrackRead })

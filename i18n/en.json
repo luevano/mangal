@@ -3009,7 +3009,18 @@
     "menu": "{name}: your entry",
     "own_entry": "Use another {name} entry",
     "scope_library": "Tracked as the library manga (its page and its sources' pages share it)",
-    "scope_online": "Tracked as this online manga (not in the library)"
+    "scope_online": "Tracked as this online manga (not in the library)",
+    "reads": {
+      "synced": "synced",
+      "next": "next",
+      "never": "never synced",
+      "auto": "Automatic",
+      "auto_tip": "Mark read on a schedule what your trackers say you read of this manga.",
+      "opt_in": "Turn on automatic sync",
+      "opt_in_tip": "Mark read on a schedule what your trackers say you read of the mangas you track (your read.from_trackers).",
+      "turned_on": "Your trackers are now read on a schedule.",
+      "job_off": "job off"
+    }
   },
   "covers": {
     "uploaded": "Uploaded",
@@ -3372,6 +3383,21 @@
       "secret": "Client secret",
       "keeps_saved": "empty keeps the saved one",
       "optional": "optional"
+    },
+    "reads": {
+      "title": "Reads from your trackers",
+      "intro": "Chapters your trackers say you read are marked read here, for the library mangas you track there. Nothing is marked unread or sent back to a tracker.",
+      "auto": "Sync automatically",
+      "sync": "Sync now",
+      "preview_title": "What your trackers say you read",
+      "would": "Would mark {n} chapter read. | Would mark {n} chapters read.",
+      "nothing": "Nothing new to mark.",
+      "mark": "Mark read",
+      "last": "Last sync",
+      "last_result": "{marked} marked read",
+      "never": "Never synced.",
+      "next": "Next",
+      "up_to": "up to {n} on {trackers}"
     }
   },
   "memory": {
@@ -3428,7 +3454,8 @@
         "scan_checks": "{n} folders' ids to check",
         "scan_check_failed": "the check failed: {error}"
       },
-      "readers": "{n} chapter marked read ({readers} connected) | {n} chapters marked read ({readers} connected)"
+      "readers": "{n} chapter marked read ({readers} connected) | {n} chapters marked read ({readers} connected)",
+      "trackers": "{n} chapter marked read ({users} opted in) | {n} chapters marked read ({users} opted in)"
     },
     "run_kind": {
       "scheduled": "scheduled",
@@ -4015,6 +4042,14 @@
         "there_since": "there: {progress} read since {date}",
         "there_status": "there: {progress} read ({status})",
         "there_since_status": "there: {progress} read since {date} ({status})"
+      },
+      "reads": {
+        "line": "{title}: chapters {chapters} ({trackers})",
+        "manga_on": "library manga {manga}: your trackers are read for it",
+        "manga_off": "library manga {manga}: left out of your reads from the trackers",
+        "last": "last sync {at}: {marked} marked read {error}",
+        "next": "next one {at}",
+        "not_auto": "your read.from_trackers is off: nothing is synced on its own"
       }
     },
     "upgrade": {

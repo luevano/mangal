@@ -436,7 +436,7 @@ func (u Users) Rename(old, name string) error {
 		if err := updateUser(tx, exact, `name = ?, `+endSessions, name); err != nil {
 			return err
 		}
-		for _, table := range []string{"reads", "reader_positions", "tracking", "tracking_sources", "notifications", "user_settings", "processing_profiles"} {
+		for _, table := range []string{"reads", "reader_positions", "tracking", "tracking_sources", "tracker_reads", "tracker_reads_off", "notifications", "user_settings", "processing_profiles"} {
 			if _, err := tx.Exec(`UPDATE `+table+` SET user = ? WHERE user = ?`, name, exact); err != nil {
 				return fmt.Errorf("rename user %q: %w", old, err)
 			}
@@ -460,12 +460,12 @@ func (u Users) FirstAdmin() (string, error) {
 func (u Users) ClaimHistory(user string) (int64, error) {
 	var n int64
 	err := u.DB.InTx(func(tx *sql.Tx) error {
-		for _, table := range []string{"reads", "reader_positions", "tracking", "tracking_sources", "user_settings"} {
+		for _, table := range []string{"reads", "reader_positions", "tracking", "tracking_sources", "user_settings", "tracker_reads", "tracker_reads_off"} {
 			res, err := tx.Exec(`UPDATE OR IGNORE `+table+` SET user = ? WHERE user = ''`, user)
 			if err != nil {
 				return err
 			}
-			if m, _ := res.RowsAffected(); table != "user_settings" {
+			if m, _ := res.RowsAffected(); table != "user_settings" && !strings.HasPrefix(table, "tracker_reads") {
 				n += m
 			}
 			if _, err := tx.Exec(`DELETE FROM ` + table + ` WHERE user = ''`); err != nil {

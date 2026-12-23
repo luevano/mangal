@@ -97,10 +97,10 @@ const maxUnmatched = 100
 
 type localReaders struct{ core *Core }
 
-// readerSynced is what's kept of a connection's syncs: Until is the last read it saw.
+// readerSynced is what the cache keeps of a connection's syncs; the last read it saw is the
+// login's (ReaderLogin.Until).
 type readerSynced struct {
-	Until time.Time `json:"until"`
-	Last  ReaderRun `json:"last"`
+	Last ReaderRun `json:"last"`
 }
 
 func (r localReaders) auth() cache.Auth { return cache.AuthFrom(r.core.env.Storage, nil) }
@@ -162,7 +162,11 @@ func (r localReaders) Connect(ctx context.Context, req ReaderConnect) (ReaderCon
 	if err != nil {
 		return ReaderConn{}, invalid("%s at %s: %s", kind.Name, url, err)
 	}
-	err = r.auth().SetReader(user, kind.ID, &cache.ReaderLogin{Conn: conn, Account: account.Name, NamesOnly: account.NamesOnly, NoTrackers: req.NoTrackers})
+	login := cache.ReaderLogin{Conn: conn, Account: account.Name, NamesOnly: account.NamesOnly, NoTrackers: req.NoTrackers}
+	if old.URL == url && old.Account == account.Name {
+		login.Until = old.Until
+	}
+	err = r.auth().SetReader(user, kind.ID, &login)
 	if err != nil {
 		return ReaderConn{}, err
 	}
@@ -221,7 +225,7 @@ func (r localReaders) Sync(ctx context.Context, reader string, opts ReaderSyncOp
 	if _, err := kv.Get(key, &s); err != nil {
 		return out, err
 	}
-	since := s.Until
+	since := conn.Until
 	if opts.All {
 		since = time.Time{}
 	}
@@ -235,10 +239,24 @@ func (r localReaders) Sync(ctx context.Context, reader string, opts ReaderSyncOp
 	s.Last = ReaderRun{At: r.core.env.Now(), Marked: out.Marked, Unmatched: out.UnmatchedCount}
 	if err != nil {
 		s.Last.Error = err.Error()
-	} else if until.After(s.Until) {
-		s.Until = until
+	} else if until.After(conn.Until) {
+		err = r.sawUntil(user, kind.ID, conn, until)
 	}
 	return out, errors.Join(err, kv.Set(key, s))
+}
+
+// sawUntil keeps the last read seen, unless the connection was changed meanwhile.
+func (r localReaders) sawUntil(user, reader string, conn cache.ReaderLogin, until time.Time) error {
+	conns, err := r.auth().Readers(user)
+	if err != nil {
+		return err
+	}
+	now, ok := conns[reader]
+	if !ok || now.URL != conn.URL || now.Account != conn.Account {
+		return nil
+	}
+	now.Until = until
+	return r.auth().SetReader(user, reader, &now)
 }
 
 // sync marks the books read since, and is the last one's time.
@@ -269,7 +287,12 @@ func (r localReaders) sync(ctx context.Context, user string, from readers.Reader
 			until = b.At
 		}
 		f := files.find(b.Path)
-		if f == nil {
+		var reads []storage.Read
+		if f != nil {
+			reads = f.read(b)
+		}
+		// finished there, but another file than the one here (a volume made again since)
+		if f == nil || b.Done && len(reads) == 0 {
 			if out.UnmatchedCount++; len(out.Unmatched) < maxUnmatched {
 				out.Unmatched = append(out.Unmatched, b.Path)
 			}
@@ -283,7 +306,7 @@ func (r localReaders) sync(ctx context.Context, user string, from readers.Reader
 			}
 			byManga[f.manga.ID] = m
 		}
-		for _, read := range f.read(b) {
+		for _, read := range reads {
 			if _, ok := m.have.Get(read.Volume, read.Chapter); ok || slices.Contains(m.reads, read) {
 				continue
 			}
@@ -316,7 +339,7 @@ func (r localReaders) sync(ctx context.Context, user string, from readers.Reader
 		if plan || noTrackers {
 			continue
 		}
-		synced, err := trackRead(ctx, r.core.env.Storage, user, storage.TrackKey{Manga: id}, slices.Max(numbers))
+		synced, err := trackRead(ctx, r.core.env.Storage, user, storage.TrackKey{Manga: id}, slices.Max(numbers), slices.MinFunc(m.at, time.Time.Compare))
 		for _, t := range synced {
 			if !slices.Contains(out.Synced, t) {
 				out.Synced = append(out.Synced, t)
@@ -336,6 +359,9 @@ type readerFile struct {
 	path  string
 	// parts are the path's, the last first
 	parts []string
+	// need are the parts that say it's this one: up to its manga's folder, "Vol. 1/01.cbz"
+	// could be any manga's
+	need int
 	// chapters are the ones in it: a volume file says them itself when it's a zip (volume)
 	chapters []storage.Read
 	volume   bool
@@ -350,13 +376,16 @@ func pathParts(p string) []string {
 }
 
 func (f readerFiles) add(file *readerFile) {
-	file.parts = pathParts(file.path)
+	file.parts, file.need = pathParts(file.path), 2
+	if in, err := filepath.Rel(file.manga.Path(), file.path); err == nil && filepath.IsLocal(in) {
+		file.need = max(2, len(pathParts(in))+1)
+	}
 	key := strings.ToLower(file.parts[0])
 	f[key] = append(f[key], file)
 }
 
 // find is the file at the reader's path: the one with the most of its end in common, at least
-// its folder and name, nil for none or when several could be it.
+// its manga's folder and what's under it, nil for none or when several could be it.
 func (f readerFiles) find(path string) *readerFile {
 	parts := pathParts(path)
 	if len(parts) < 2 {
@@ -368,6 +397,9 @@ func (f readerFiles) find(path string) *readerFile {
 		n := 0
 		for n < min(len(parts), len(file.parts)) && strings.EqualFold(parts[n], file.parts[n]) {
 			n++
+		}
+		if n < file.need {
+			continue
 		}
 		if n > most {
 			best, most, tie = file, n, false
@@ -452,7 +484,7 @@ func (f *readerFile) read(b readers.Book) []storage.Read {
 		end -= ch.Pages
 	}
 	// what's left are the covers in front; fewer pages than the chapters': another file there
-	if end < 0 && !b.Done {
+	if end < 0 && (!b.Done || b.Pages > 0) {
 		return nil
 	}
 	var out []storage.Read

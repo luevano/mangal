@@ -84,6 +84,8 @@ const (
 	KindRepack
 	// KindReaders marks read what was read on the connected readers (Komga, Kavita).
 	KindReaders
+	// KindTrackers marks read what the trackers say was read.
+	KindTrackers
 )
 
 func (k Kind) String() string {
@@ -102,6 +104,8 @@ func (k Kind) String() string {
 		return "repack"
 	case KindReaders:
 		return "readers"
+	case KindTrackers:
+		return "trackers"
 	}
 	return "download"
 }
@@ -109,7 +113,7 @@ func (k Kind) String() string {
 func (k Kind) MarshalText() ([]byte, error) { return []byte(k.String()), nil }
 
 func (k *Kind) UnmarshalText(b []byte) error {
-	for kind := KindDownload; kind <= KindReaders; kind++ {
+	for kind := KindDownload; kind <= KindTrackers; kind++ {
 		if kind.String() == string(b) {
 			*k = kind
 			return nil

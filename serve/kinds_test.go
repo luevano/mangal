@@ -21,7 +21,7 @@ func TestV1JobKinds(t *testing.T) {
 	s.api.Jobs = m
 
 	var list []core.JobKind
-	if code := s.call(t, "GET", "/api/v1/jobs/kinds", "", &list); code != http.StatusOK || len(list) != 6 || list[1].Kind != jobs.KindSourceCheck {
+	if code := s.call(t, "GET", "/api/v1/jobs/kinds", "", &list); code != http.StatusOK || len(list) != 7 || list[1].Kind != jobs.KindSourceCheck {
 		t.Fatalf("list %d %+v", code, list)
 	}
 	var e ErrorResponse

@@ -131,6 +131,20 @@ func TestReaders(t *testing.T) {
 			require.NoError(t, err)
 			require.Zero(t, res.Marked)
 
+			// also after the cache is cleared
+			_, err = storage.KV{DB: c.env.Storage.Cache, Table: storage.TableOther, Owner: storage.OwnerMangal + "/readers"}.DB.Exec("DELETE FROM " + storage.TableOther)
+			require.NoError(t, err)
+			res, err = c.Readers.Sync(ctx, reader, ReaderSyncOptions{})
+			require.NoError(t, err)
+			require.Zero(t, res.Marked)
+			// finished there when its file was another one: which chapters isn't known
+			books[0].page, books[0].pages, books[0].at = 4, 4, at.Add(30*time.Minute)
+			res, err = c.Readers.Sync(ctx, reader, ReaderSyncOptions{Plan: true})
+			require.NoError(t, err)
+			require.Zero(t, res.Marked)
+			require.Contains(t, res.Unmatched, books[0].path)
+			books[0].pages = 6
+
 			// the job does it for the users who connected one
 			books[0].page, books[0].at = 6, at.Add(time.Hour)
 			require.NoError(t, storage.Users{DB: c.env.Storage.Data}.Add(storage.User{Name: "ana"}))
@@ -163,12 +177,16 @@ func TestReaderFilesFind(t *testing.T) {
 	for _, p := range []string{"/lib/A/Vol. 1/01.cbz", "/lib/B/Vol. 1/01.cbz", "/lib/C/02.cbz"} {
 		files.add(&readerFile{path: p})
 	}
+	// a volume folder and name could be any manga's: its manga's folder has to match too
+	files.add(&readerFile{manga: storage.Manga{Parent: "/lib", Dir: "D"}, path: "/lib/D/Vol. 2/03.cbz"})
 	for path, want := range map[string]string{
 		"/data/B/Vol. 1/01.cbz": "/lib/B/Vol. 1/01.cbz",
 		`D:\manga\c\02.CBZ`:     "/lib/C/02.cbz",
 		"Vol. 1/01.cbz":         "",
 		"02.cbz":                "",
 		"/data/X/02.cbz":        "",
+		"/data/X/Vol. 2/03.cbz": "",
+		"/data/D/Vol. 2/03.cbz": "/lib/D/Vol. 2/03.cbz",
 	} {
 		got := ""
 		if f := files.find(path); f != nil {

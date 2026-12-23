@@ -3390,6 +3390,21 @@ type TrackerLoginResponse struct {
 	Waiting *bool `json:"waiting,omitempty"`
 }
 
+// TrackerReadManga defines model for TrackerReadManga.
+type TrackerReadManga = core.TrackerReadManga
+
+// TrackerReadRequest defines model for TrackerReadRequest.
+type TrackerReadRequest = core.TrackerReadOptions
+
+// TrackerReadRun defines model for TrackerReadRun.
+type TrackerReadRun = core.TrackerReadRun
+
+// TrackerReadSync defines model for TrackerReadSync.
+type TrackerReadSync = core.TrackerReadSync
+
+// TrackerReads defines model for TrackerReads.
+type TrackerReads = core.TrackerReads
+
 // Tracking defines model for Tracking.
 type Tracking = core.Track
 
@@ -4272,6 +4287,16 @@ type AddMySearchJSONBody struct {
 	Query string `json:"query"`
 }
 
+// GetMyTrackerReadsParams defines parameters for GetMyTrackerReads.
+type GetMyTrackerReadsParams struct {
+	Manga *int64 `form:"manga,omitempty" json:"manga,omitempty"`
+}
+
+// SetMyTrackerReadsJSONBody defines parameters for SetMyTrackerReads.
+type SetMyTrackerReadsJSONBody struct {
+	Off bool `json:"off"`
+}
+
 // SearchMetadataParams defines parameters for SearchMetadata.
 type SearchMetadataParams struct {
 	Q string `form:"q" json:"q"`
@@ -4649,6 +4674,12 @@ type AddMySearchJSONRequestBody AddMySearchJSONBody
 
 // SetMySettingJSONRequestBody defines body for SetMySetting for application/json ContentType.
 type SetMySettingJSONRequestBody = ConfigSetRequest
+
+// SyncMyTrackerReadsJSONRequestBody defines body for SyncMyTrackerReads for application/json ContentType.
+type SyncMyTrackerReadsJSONRequestBody = TrackerReadRequest
+
+// SetMyTrackerReadsJSONRequestBody defines body for SetMyTrackerReads for application/json ContentType.
+type SetMyTrackerReadsJSONRequestBody SetMyTrackerReadsJSONBody
 
 // SetMyUIPrefJSONRequestBody defines body for SetMyUIPref for application/json ContentType.
 type SetMyUIPrefJSONRequestBody = UIPref

@@ -62,7 +62,7 @@ func TestJobsCmd(t *testing.T) {
 		t.Fatalf("run scan: %v\n%s", err, out)
 	}
 	out, err = runCmd(t, jobsCmd, func() error { return jobsCmd.RunE(jobsCmd, nil) })
-	if err != nil || !strings.Contains(out, "scan     manual") || !strings.Contains(out, "1 chapters added") || !strings.Contains(out, "urls") {
+	if err != nil || !strings.Contains(out, "scan      manual") || !strings.Contains(out, "1 chapters added") || !strings.Contains(out, "urls") {
 		t.Errorf("jobs: %v\n%s", err, out)
 	}
 	if _, err := runCmd(t, jobsRunCmd, func() error { return jobsRunCmd.RunE(jobsRunCmd, []string{"download"}) }); err == nil {

@@ -89,11 +89,11 @@ func TestJobKinds(t *testing.T) {
 	for _, k := range list {
 		names = append(names, k.Kind.String())
 	}
-	if !slices.Equal(names, []string{"check", "sources", "urls", "readers", "scan", "health"}) {
+	if !slices.Equal(names, []string{"check", "sources", "urls", "readers", "trackers", "scan", "health"}) {
 		t.Fatalf("kinds %q", names)
 	}
-	if !list[4].Manual || !list[5].Manual || list[4].Next.IsZero() == false {
-		t.Errorf("scan, health %+v %+v", list[3], list[4])
+	if !list[5].Manual || !list[6].Manual || !list[5].Next.IsZero() {
+		t.Errorf("scan, health %+v %+v", list[5], list[6])
 	}
 
 	// watch checks: MangaPlus stays on (watches are chosen), the next is the next scheduled

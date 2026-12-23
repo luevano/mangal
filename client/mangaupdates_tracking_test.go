@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/mangaupdates"
@@ -54,7 +55,7 @@ func TestReadReachesMangaUpdates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sent, err := TrackRead(ctx, st, user, key, 12)
+	sent, err := TrackRead(ctx, st, user, key, 12, time.Now())
 	if err != nil || len(sent) != 1 || sent[0] != "MangaUpdates" {
 		t.Fatalf("sent %v, %v", sent, err)
 	}

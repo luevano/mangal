@@ -209,6 +209,15 @@ func scanTrack(rows *sql.Rows) (Track, error) {
 	return tr, err
 }
 
+// LibraryRows are the user's rows of library mangas.
+func (t Tracking) LibraryRows() ([]Track, error) {
+	list, err := queryAll(t.DB, scanTrack, trackSelect+`WHERE user = ? AND manga != 0 ORDER BY source, manga`, t.User)
+	if err != nil {
+		return nil, fmt.Errorf("library tracking: %w", err)
+	}
+	return list, nil
+}
+
 // Set tracks the manga on the tracker, or sets its row.
 func (t Tracking) Set(tr Track) error {
 	t.DB.touch()

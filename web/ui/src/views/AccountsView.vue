@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ReadersPanel from '@/components/ReadersPanel.vue'
+import TrackerReadsPanel from '@/components/TrackerReadsPanel.vue'
 import SidePanes, { type Pane } from '@/components/SidePanes.vue'
 import UsersAndTokens from '@/components/UsersAndTokens.vue'
 import { useI18n } from 'vue-i18n'
@@ -372,6 +373,7 @@ const TUI_KEYS = new Set<string | undefined>(
           </tbody>
         </table>
       </section>
+      <TrackerReadsPanel />
     </template>
 
     <template #readers><ReadersPanel /></template>

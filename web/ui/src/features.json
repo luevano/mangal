@@ -162,6 +162,18 @@
       ]
     },
     {
+      "name": "reads from the trackers",
+      "web": [
+        "accounts",
+        "library-manga"
+      ],
+      "api": [
+        "getMyTrackerReads",
+        "syncMyTrackerReads",
+        "setMyTrackerReads"
+      ]
+    },
+    {
       "name": "continue reading",
       "web": [
         "library-manga",

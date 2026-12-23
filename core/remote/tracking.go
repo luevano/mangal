@@ -93,3 +93,31 @@ func (t remoteTracking) Sync(ctx context.Context, key storage.TrackKey) (core.Tr
 	}
 	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
 }
+
+func (t remoteTracking) Reads(ctx context.Context, manga int64) (core.TrackerReads, error) {
+	params := &apiv1.GetMyTrackerReadsParams{}
+	if manga != 0 {
+		params.Manga = &manga
+	}
+	r, err := t.c.API.GetMyTrackerReadsWithResponse(ctx, params)
+	if err != nil {
+		return core.TrackerReads{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+}
+
+func (t remoteTracking) SetReads(ctx context.Context, manga int64, off bool) (core.TrackerReads, error) {
+	r, err := t.c.API.SetMyTrackerReadsWithResponse(ctx, manga, apiv1.SetMyTrackerReadsJSONRequestBody{Off: off})
+	if err != nil {
+		return core.TrackerReads{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+}
+
+func (t remoteTracking) SyncReads(ctx context.Context, opts core.TrackerReadOptions) (core.TrackerReadSync, error) {
+	r, err := t.c.API.SyncMyTrackerReadsWithResponse(ctx, opts)
+	if err != nil {
+		return core.TrackerReadSync{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+}

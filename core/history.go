@@ -202,7 +202,7 @@ func (h *localHistory) Mark(ctx context.Context, req MarkReadReq) (MarkedRead, e
 		return out, err
 	}
 	if len(selected) > 0 && !req.NoSync {
-		synced, err := trackRead(ctx, h.core.env.Storage, HistoryUser(ctx), key, slices.Max(numbers))
+		synced, err := trackRead(ctx, h.core.env.Storage, HistoryUser(ctx), key, slices.Max(numbers), h.core.env.Now())
 		out.Synced = synced
 		if err != nil {
 			out.Error = fmt.Sprintf("sync: %s", err)

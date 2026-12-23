@@ -203,7 +203,7 @@ func waitJob(ctx context.Context, m *jobs.Manager, id int64) core.Job {
 }
 
 // scheduledKinds are the kinds serve runs on their own besides the watch checks.
-var scheduledKinds = []jobs.Kind{jobs.KindSourceCheck, jobs.KindSourceURLs, jobs.KindReaders}
+var scheduledKinds = []jobs.Kind{jobs.KindSourceCheck, jobs.KindSourceURLs, jobs.KindReaders, jobs.KindTrackers}
 
 // runKinds runs the schedules of the maintenance kinds until ctx ends.
 func (a *API) runKinds(ctx context.Context) {
