@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import PlanDialog from '../PlanDialog.vue'
+import { useJobs } from '@/stores/jobs'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 import type { ChangeResponse } from '@/api/schemas'
@@ -57,6 +59,35 @@ describe('PlanDialog', () => {
     expect(w.find('[data-test=plan-done]').text()).toContain('undone')
     // the plan stays under the result
     expect(w.find('[data-test=plan-lines]').text()).toContain('restore 5')
+  })
+
+  it('follows a queued job to its end: working, then its result or its error', async () => {
+    for (const [status, step] of [
+      ['done', 'done'],
+      ['failed', 'error']
+    ] as const) {
+      const id = status.length
+      const job = { id, kind: 'repack', title: 'M: files', status: 'running', origin: '' }
+      const p = usePlan()
+      await p.open({
+        title: 'Files',
+        verb: 'Make',
+        run: async (apply) =>
+          ({
+            applied: apply,
+            plan: { kind: 'layout', lines: ['x'], hash: 'h' },
+            ...(apply && { job, result: { kind: 'layout', summary: 'queued: M' } })
+          }) as unknown as ChangeResponse
+      })
+      await p.apply()
+      expect(p.step).toBe('working')
+      const data = { ...job, status, message: 'made', error: 'disk full' }
+      useJobs().apply({ seq: 1, topic: 'job', kind: 'updated', data } as never)
+      await nextTick()
+      expect(p.step).toBe(step)
+      if (step === 'done') expect(p.result?.result?.summary).toBe('made')
+      else expect(p.error).toBe('disk full')
+    }
   })
 
   it('offers undo and the operations as buttons once done, no Close; undo runs the undo', async () => {

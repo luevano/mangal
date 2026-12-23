@@ -61,7 +61,7 @@ func TestChapterSourcesAndMisplaced(t *testing.T) {
 	c = core
 	m := addManga(t, c, "Sources", "mango-home", "h", "Sources", 1)
 	lib := c.env.Storage.Library()
-	require.NoError(t, lib.SetLayout(m.ID, storage.BuiltJSON(Layout{From: VolumeFrom{"mango-other", "o"}})))
+	require.NoError(t, lib.SetLayout(m.ID, storage.BuiltJSON(Layout{From: VolumeFrom{Provider: "mango-other", ID: "o"}})))
 
 	refs := []VolumeChapterRef{{Number: 2}, {Number: 2.5}, {Number: 3}}
 	got, err := c.Volumes.ChapterSources(ctx, m.ID, refs, true)
