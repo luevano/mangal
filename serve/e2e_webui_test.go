@@ -61,10 +61,9 @@ func TestWebUI(t *testing.T) {
 	page.MustSetViewport(1280, 900, 1, false)
 	// each step gets its time
 	step := func() *rod.Page { return page.Timeout(20 * time.Second) }
-	// pickProvider picks a provider in a provider manga field's ProviderPicker
+	// pickProvider picks a provider's box in a provider manga field
 	pickProvider := func(id string) {
-		step().MustElement("[data-test=pm-provider]").MustClick()
-		step().MustElement("[data-test=pm-provider-" + id + "]").MustClick()
+		step().MustElement("[data-test=pm-provider-" + id + "] + label").MustClick()
 	}
 	// barItem clicks a library toolbar item, in the bar or folded into its menu
 	barItem := func(key string) {
@@ -220,7 +219,9 @@ func TestWebUI(t *testing.T) {
 
 	// tracking: on for a library manga and for a provider's manga outside the library, pending
 	// while nobody's logged into the tracker
-	step().MustElementR("[data-test=tracking-anilist] div", "id 30002")
+	// the manga's id is on its badge, a row without one offers the link instead
+	step().MustElement(`[data-test=meta-badge] [title^="AniList 30002:"]`)
+	step().MustElement("#track-anilist:enabled")
 	step().MustElement("#track-anilist").MustClick()
 	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-save]").MustClick()
 	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-pending]")
@@ -231,10 +232,10 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustNavigate(s.URL + "/#/providers/reader/manga/m")
 	// one query, retried: the panel of the page before can still be there
-	step().MustElementR("[data-test=tracking-anilist] div", "id 19")
-	if txt := step().MustElement("[data-test=tracking-kitsu]").MustText(); !strings.Contains(txt, "no id") {
-		t.Errorf("kitsu %q", txt)
-	}
+	step().MustElement("[data-test=tracking-scope].bi-globe2")
+	step().MustElement(`[data-test=meta-badge] [title^="AniList 19:"]`)
+	step().MustElement("[data-test=tracking-kitsu] [data-test=tracking-link]")
+	step().MustElement("#track-kitsu:disabled")
 	step().MustElement("#track-anilist").MustClick()
 	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-save]").MustClick()
 	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-pending]")
@@ -243,11 +244,13 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("%d trackers asked, nobody's logged in", n)
 	}
 	// your own id: picked from the tracker's search, then back to the manga's
+	step().MustElement("[data-test=tracking-menu-anilist]").MustClick()
 	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-pick-id]").MustClick()
 	step().MustElementR("[data-test=metadata-result]", "Berserk \\(1989\\)").MustElement("[data-test=metadata-pick]").MustClick()
 	step().MustElementR("[data-test=tracking-anilist] [data-test=tracking-own-id]", "your id 30002")
-	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-manga-id]").MustClick()
-	step().MustElementR("[data-test=tracking-anilist] div", "id 19")
+	step().MustElement("[data-test=tracking-menu-anilist]").MustClick()
+	step().MustElementR("[data-test=tracking-anilist] [data-test=tracking-manga-id]", `\(19\)`).MustClick()
+	step().MustWait(`() => !document.querySelector('[data-test=tracking-own-id]')`)
 
 	// a provider's manga: chapter 1 ticked and marked read, continue at 2; both marked unread
 	step().MustElementR("[data-test=read-next]", "Start: chapter 1")
@@ -264,7 +267,7 @@ func TestWebUI(t *testing.T) {
 
 	// merge the duplicates through the plan dialog, then undo it
 	step().MustNavigate(s.URL + "/#/library/duplicates")
-	step().MustElement("[data-test=merge-into-first]").MustClick()
+	step().MustElement("[data-test=duplicate] [data-test=merge-into]").MustClick()
 	step().MustElementR("[data-test=plan-rows]", "kept")
 	// the plan names the mangas by their references
 	step().MustElementR("[data-test=plan-rows] [data-test=manga-ref]", "^"+berserkID+"/berserk$")
@@ -306,7 +309,8 @@ func TestWebUI(t *testing.T) {
 	if h := page.MustEval(`() => location.hash`).Str(); h != "#/library" {
 		t.Errorf("selecting the bell item's text went to %s", h)
 	}
-	item.MustClick()
+	// off the selected text: a click on the selection only drops it
+	item.MustElement("time").MustClick()
 	step().MustWait(`() => location.hash.startsWith('#/library/ops?op=')`)
 	step().MustElement("[data-test=bell]").MustClick()
 	step().MustElementR("[data-test=bell-item]", "[Mm]erge")
@@ -519,7 +523,7 @@ func TestWebUI(t *testing.T) {
 	// link provider from the "no provider" badge: the plan, applied (the badge is the
 	// provider's), undone
 	step().MustElement("[data-test=no-provider]").MustClick()
-	step().MustElementR(".modal-title", "^Link provider$")
+	step().MustElementR(".modal-title", "^Link Overgeared to a provider$")
 	pickProvider("reader")
 	step().MustElement("[data-test=pm-id]").MustInput("m")
 	step().MustElement("[data-test=form-submit]").MustClick()
@@ -733,14 +737,14 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=compare-dialog] .btn-close").MustClick()
 	// the chapter's other versions are collapsed under it: open them (kept in the URL)
 	step().MustElement("[data-test=version-toggle]").MustClick()
-	step().MustElementR("[data-test=version-row] [data-test=version-kind]", "^repack$")
+	step().MustElementR("[data-test=version-row] [data-test=version-kind]", "^processed$")
 	step().MustElement("[data-test=version-row] [data-test=compare-version]").MustClick()
 	step().MustElement("[data-test=compare-dialog]")
 	step().MustElement("[data-test=compare-dialog] .btn-close").MustClick()
 
 	// use it: the reader reads its one page, at other page URLs than the old file's
 	step().MustElement("[data-test=version-row] [data-test=use-version]").MustClick()
-	step().MustElementR("[data-test=plan-dialog]", "Becomes")
+	step().MustElementR("[data-test=plan-dialog] [data-test=change-row]", "In use[\\s\\S]*webp 90")
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
@@ -762,9 +766,9 @@ func TestWebUI(t *testing.T) {
 	// undo brings the deleted one back in use
 	step().MustElement("[data-test=chapters-table] [data-test=delete-chapter]").MustClick()
 	step().MustElementR("[data-test=delete-takeover-why]", "most recently made")
-	step().MustElement("[data-test=delete-takeover-select]").MustSelect("None: delete all versions too")
+	step().MustElement("[data-test=delete-takeover-all] + label").MustClick()
 	step().MustElementR("[data-test=plan-dialog]", "Also deletes")
-	step().MustElement("[data-test=delete-takeover-select]").MustSelect("Repack")
+	step().MustElementR("[data-test=delete-takeover] input[type=radio]:not([data-test=delete-takeover-all]) + label", "Processed").MustClick()
 	step().MustElement("[data-test=delete-stays]")
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
@@ -838,12 +842,15 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=processing]").MustClick()
 	step().MustElement("[data-test=processing-dialog]")
 	step().MustElement("[data-test=processing-pick]").MustSelect("Custom steps")
-	step().MustElement("[data-test=processing-webp]").MustClick()
+	// the custom steps unfold: a click while they move misses
+	step().MustElement("[data-test=processing-webp]").MustWaitStable().MustClick()
 	step().MustElement("[data-test=processing-dialog] [data-test=form-submit]").MustClick()
-	step().MustElementR("[data-test=processing-offer]", "Repack the 1 chapters already here")
+	step().MustElementR("[data-test=processing-offer]", "Repack the 1 chapters already here too")
 	step().MustElement("[data-test=processing-repack]").MustClick()
 	step().MustElementR("[data-test=repack-row]", "WebP 90")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	// the offer stays under a plan that wasn't applied
+	step().MustElement("[data-test=processing-dialog] .btn-close").MustClick()
 	if v, err := s.src.library.Processing(berserk.ID); err != nil || !strings.Contains(v, `"webp":true`) {
 		t.Errorf("processing %q %v", v, err)
 	}
@@ -868,7 +875,7 @@ func TestWebUI(t *testing.T) {
 		t.Error("its own folder isn't the default")
 	}
 	// as another provider of Berserk: its folder, nothing moves
-	step().MustElement("[data-test=add-as-source]").MustClick()
+	step().MustElement("[data-test=add-as-source] + label").MustClick()
 	step().MustElementR("[data-test=add-folder]", "^Berserk$")
 	step().MustElement("[data-test=add-submit]").MustClick()
 	step().MustElementR("[data-test=add-plan]", "Added as\\s*another provider\\s*of\\s*Berserk")
@@ -964,7 +971,7 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("downloads %+v", d)
 	}
 	step().MustElement("[data-test=download-missing]").MustClick()
-	step().MustElementR("[data-test=plan-dialog]", "2 to get")
+	step().MustElementR("[data-test=plan-dialog]", "2 of 2 selected")
 	if n := len(step().MustElements("[data-test=plan-dialog] [data-test=fetch-row]")); n != 2 {
 		t.Errorf("%d chapters planned", n)
 	}
@@ -1069,7 +1076,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=health-toolbar] [data-test=filter-box]")
 	step().MustElement("[data-test=health-toolbar] [data-test=health-counts]")
 	// the duplicates' merge: which one stays, by reference
-	step().MustElementR("[data-test=keep-refs] [data-test=manga-ref]", `^\d+/berserk$`)
+	step().MustElementR("[data-test=duplicate-mangas] [data-test=manga-ref]", `^\d+/berserk$`)
 
 	// a phone: no page scrolls sideways; the bell's menu (the nav collapsed) stays on screen
 	page.MustSetViewport(390, 844, 1, true)
