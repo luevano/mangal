@@ -10,6 +10,7 @@ import FormModal from '@/components/FormModal.vue'
 import LayoutDialog from '@/components/LayoutDialog.vue'
 import LoadState from '@/components/LoadState.vue'
 import TimeText from '@/components/TimeText.vue'
+import VolumeBuilder from '@/components/VolumeBuilder.vue'
 import VolumePreview from '@/components/VolumePreview.vue'
 import VolumeRow from '@/components/VolumeRow.vue'
 import VolumeLookupDialog from '@/components/VolumeLookupDialog.vue'
@@ -35,14 +36,12 @@ const props = defineProps<{
   download?: DownloadChapters
   // goes up when the chapters' volumes changed outside
   fresh?: number
-  canRepack?: boolean
 }>()
 // lookup: opened on the lookup; tagged: the chapters' volumes changed; set: put these in
-// another volume (their volume now); repack: this chapter's pages
+// another volume (their volume now)
 const emit = defineEmits<{
   tagged: []
   set: [chapters: VolumeChapterRef[], now?: number]
-  repack: [path: string]
 }>()
 const st = useStatus()
 const changes = useChanges()
@@ -119,8 +118,22 @@ const previewed = computed(() =>
 )
 
 const layoutOpen = ref(false)
-const layoutVolume = ref<number>()
-// the layout as it is, applied to every volume or to one
+// a volume's file made by hand
+const building = ref<number>()
+const built = computed(() => list.data.value?.volumes.find((v) => v.number === building.value))
+// its file's chapters put back as files of their own
+function takeApart(v: VolumeEntry) {
+  plan.open({
+    title: t('volumes.apart.title', { n: num(v.number), title: props.title }),
+    verb: t('volumes.apart.verb'),
+    run: change('POST', '/library/layout', {
+      mangas: [props.manga],
+      volumes: [v.number],
+      layout: { kind: 'flat' }
+    })
+  })
+}
+// the files made to follow the layout as it is, every volume's or one's
 function apply(volume?: number) {
   plan.open({
     title: t('volumes.layout.plan_title', { title: props.title }),
@@ -174,7 +187,7 @@ const shown = computed(() =>
           class="opens btn btn-sm btn-outline-secondary"
           :title="t('volumes.layout.tip')"
           data-test="open-layout"
-          @click="((layoutVolume = undefined), (layoutOpen = true))"
+          @click="layoutOpen = true"
         >
           <i class="bi bi-layout-text-sidebar me-1" />{{
             t('volumes.layout.button', { kind: t(`volumes.layout.kind.${layout.kind}`) })
@@ -204,13 +217,14 @@ const shown = computed(() =>
         :manga="manga"
         :volume="v"
         :can-manage="canManage"
-        :can-apply="canLayout && laidOut"
+        :can-apply="canLayout && layout?.kind === 'folders'"
+        :can-file="canLayout"
         :download="download"
         @edit="edit(v)"
         @apply="apply(v.number)"
-        :can-file="canLayout && canManage && layout?.kind !== 'files'"
         @preview="previewing = v.number"
-        @file="((layoutVolume = v.number), (layoutOpen = true))"
+        @file="building = v.number"
+        @apart="takeApart(v)"
         @set="(c) => emit('set', c, v.number)"
       />
       <li
@@ -258,13 +272,19 @@ const shown = computed(() =>
       :manga="manga"
       :title="t('volumes.preview.title', { n: num(previewed.number), title })"
       :book="previewed.book"
-      :repack="canRepack"
       @close="previewing = undefined"
-      @repack="(path) => ((previewing = undefined), emit('repack', path))"
+    />
+    <VolumeBuilder
+      v-if="built && layout"
+      open
+      :manga="manga"
+      :title="title"
+      :volume="built"
+      :layout="layout"
+      @close="building = undefined"
     />
     <LayoutDialog
       :open="layoutOpen"
-      :volume="layoutVolume"
       :mangas="[manga]"
       :title="title"
       :list="list.data.value"

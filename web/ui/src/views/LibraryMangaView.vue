@@ -1336,9 +1336,7 @@ const watchOf = (s: LibrarySource) =>
       :lookup="lookupFirst"
       :fresh="volumesFresh"
       :download="canDownload ? downloadRefs : undefined"
-      :can-repack="st.allows('POST /v1/library/mangas/{id}/repack')"
       @set="(chapters, now) => (setVolumeOf = { chapters, now })"
-      @repack="(path) => openRepack(sorted.filter((c) => c.download.path === path))"
       @tagged="chapters.load()"
     />
     <section v-else class="fade-in">

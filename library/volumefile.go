@@ -49,6 +49,14 @@ type VolumeBuild struct {
 	// WriteVolume puts the volume in the ComicInfo.xml too (download.metadata.comicinfo_xml_volume).
 	WriteVolume bool
 	RightToLeft bool
+	// Edits are what's done to the chapters' pages on their way in, by their index; CoverEdit
+	// to the covers'. The files themselves stay as they are.
+	Edits     map[int]RepackOptions
+	CoverEdit *RepackOptions
+
+	// edited are the chapters' files with their edits done, covers the covers'
+	edited map[int]string
+	covers string
 }
 
 var packedIndex = regexp.MustCompile(`^\d+ `)
@@ -77,7 +85,7 @@ func (b VolumeBuild) manifest(fsys afero.Fs) (volfile.Manifest, []*pages.Chapter
 	width := max(2, len(strconv.Itoa(len(b.Chapters))))
 	var opened []*pages.Chapter
 	for i, dl := range b.Chapters {
-		ch, err := pages.Open(fsys, dl.Path)
+		ch, err := pages.Open(fsys, cmp.Or(b.edited[i], dl.Path))
 		if err != nil {
 			return m, nil, fmt.Errorf("chapter %s: %w", stringutil.FormatFloat32(dl.Chapter), err)
 		}
@@ -104,11 +112,19 @@ func WriteVolume(ctx context.Context, fsys afero.Fs, w io.Writer, b VolumeBuild,
 	if err != nil {
 		return m, err
 	}
-	total := len(b.Covers)
+	covers := len(b.Covers)
+	var coverPages *pages.Chapter
+	if b.covers != "" {
+		if coverPages, err = pages.Open(fsys, b.covers); err != nil {
+			return m, fmt.Errorf("covers: %w", err)
+		}
+		covers = len(coverPages.Pages)
+	}
+	total := covers
 	for _, c := range m.Chapters {
 		total += c.Pages
 	}
-	comicInfo, err := b.comicInfo(m, total)
+	comicInfo, err := b.comicInfo(m, covers, total)
 	if err != nil {
 		return m, err
 	}
@@ -141,12 +157,29 @@ func WriteVolume(ctx context.Context, fsys afero.Fs, w io.Writer, b VolumeBuild,
 		}
 		return nil
 	}
+	coverName := func(i int, name string) string {
+		return fmt.Sprintf("00 Cover/%04d%s", i+1, strings.ToLower(path.Ext(name)))
+	}
+	if coverPages != nil {
+		for i := range coverPages.Pages {
+			r, p, err := coverPages.Read(i)
+			if err != nil {
+				return m, fmt.Errorf("cover: %w", err)
+			}
+			if err := page(coverName(i, p.Name), r); err != nil {
+				return m, err
+			}
+		}
+	}
 	for i, cover := range b.Covers {
+		if coverPages != nil {
+			break
+		}
 		f, err := fsys.Open(cover)
 		if err != nil {
 			return m, fmt.Errorf("cover: %w", err)
 		}
-		if err := page(fmt.Sprintf("00 Cover/%04d%s", i+1, strings.ToLower(filepath.Ext(cover))), f); err != nil {
+		if err := page(coverName(i, filepath.ToSlash(cover)), f); err != nil {
 			return m, err
 		}
 	}
@@ -218,7 +251,7 @@ func (p pageVolume) close() error { return p.w.Close() }
 
 // comicInfo is the volume's ComicInfo.xml: the first chapter's (the manga's fields) without
 // what's only the chapter's, and a bookmark where each chapter starts.
-func (b VolumeBuild) comicInfo(m volfile.Manifest, total int) ([]byte, error) {
+func (b VolumeBuild) comicInfo(m volfile.Manifest, covers, total int) ([]byte, error) {
 	data := []byte("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ComicInfo>\n</ComicInfo>")
 	for _, c := range m.Chapters {
 		if c.ComicInfo != "" {
@@ -251,7 +284,7 @@ func (b VolumeBuild) comicInfo(m volfile.Manifest, total int) ([]byte, error) {
 	}
 	var marks bytes.Buffer
 	marks.WriteString("  <Pages>\n")
-	at := len(b.Covers)
+	at := covers
 	if at != 0 {
 		marks.WriteString("    <Page Image=\"0\" Type=\"FrontCover\"/>\n")
 	}
@@ -286,6 +319,11 @@ func (f Files) BuildVolume(ctx context.Context, batch, mangaDir, name string, b 
 	if err := mkdirAll(f.FS, f.Journal, filepath.Dir(staged), f.Modes.Dir); err != nil {
 		return "", m, err
 	}
+	parts := staged + ".parts"
+	defer f.FS.RemoveAll(parts)
+	if err := b.edit(ctx, f, parts, onPage); err != nil {
+		return "", m, fmt.Errorf("write %s: %w", name, err)
+	}
 	out, err := f.FS.OpenFile(staged, os.O_WRONLY|os.O_CREATE|os.O_EXCL, f.Modes.File)
 	if err != nil {
 		return "", m, err
@@ -302,6 +340,65 @@ func (f Files) BuildVolume(ctx context.Context, batch, mangaDir, name string, b 
 		return "", m, fmt.Errorf("write %s: %w", name, err)
 	}
 	return staged, m, nil
+}
+
+// edit does the edits, each chapter's into a file of its own under dir: the volume is written
+// from those.
+func (b *VolumeBuild) edit(ctx context.Context, f Files, dir string, onPage func(done, total int)) error {
+	if len(b.Edits) == 0 && (b.CoverEdit == nil || len(b.Covers) == 0) {
+		return nil
+	}
+	if err := f.FS.MkdirAll(dir, f.Modes.Dir); err != nil {
+		return err
+	}
+	step := func(_ string, done, total int) {
+		if onPage != nil {
+			onPage(done, total)
+		}
+	}
+	b.edited = map[int]string{}
+	for i, o := range b.Edits {
+		to := filepath.Join(dir, strconv.Itoa(i)+".cbz")
+		if _, err := Repack(ctx, f.FS, b.Chapters[i].Path, to, f.Modes.File, o, step); err != nil {
+			return fmt.Errorf("chapter %s: %w", stringutil.FormatFloat32(b.Chapters[i].Chapter), err)
+		}
+		b.edited[i] = to
+	}
+	if b.CoverEdit == nil || len(b.Covers) == 0 {
+		return nil
+	}
+	raw := filepath.Join(dir, "covers.cbz")
+	if err := writeImages(f.FS, raw, f.Modes.File, b.Covers); err != nil {
+		return fmt.Errorf("covers: %w", err)
+	}
+	b.covers = filepath.Join(dir, "covers done.cbz")
+	if _, err := Repack(ctx, f.FS, raw, b.covers, f.Modes.File, *b.CoverEdit, step); err != nil {
+		return fmt.Errorf("covers: %w", err)
+	}
+	return nil
+}
+
+// writeImages writes a CBZ of the image files, in order.
+func writeImages(fsys afero.Fs, to string, mode os.FileMode, images []string) error {
+	out, err := fsys.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return err
+	}
+	zw := zip.NewWriter(out)
+	for i, img := range images {
+		data, err := afero.ReadFile(fsys, img)
+		if err == nil {
+			var w io.Writer
+			if w, err = zw.CreateHeader(&zip.FileHeader{Name: fmt.Sprintf("%04d%s", i+1, strings.ToLower(filepath.Ext(img))), Method: zip.Store}); err == nil {
+				_, err = w.Write(data)
+			}
+		}
+		if err != nil {
+			out.Close()
+			return err
+		}
+	}
+	return errors.Join(zw.Close(), out.Close())
 }
 
 // checkVolume reads every page of the volume file: the archive checks each one's sum.

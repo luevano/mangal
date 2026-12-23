@@ -8,6 +8,7 @@ import client, { ok } from '@/api/client'
 import FormModal from '@/components/FormModal.vue'
 import LoadState from '@/components/LoadState.vue'
 import SortTh from '@/components/SortTh.vue'
+import NoteBox from '@/components/NoteBox.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useTable } from '@/composables/useTable'
 import { useAction } from '@/composables/useAction'
@@ -552,9 +553,7 @@ async function copySecret() {
         </div></UnfoldBox
       >
       <UnfoldBox :open="role === 'admin'"
-        ><div class="alert alert-warning py-1 px-2 small mt-2 mb-0">
-          {{ t('users.admin_warning') }}
-        </div></UnfoldBox
+        ><NoteBox>{{ t('users.admin_warning') }}</NoteBox></UnfoldBox
       >
       <div v-if="role !== 'admin'" class="form-check mt-2">
         <input

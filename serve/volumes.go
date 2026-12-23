@@ -133,7 +133,7 @@ func (a *API) SetLibraryLayout(ctx context.Context, request apiv1.SetLibraryLayo
 // ApplyLayout implements apiv1.StrictServerInterface: applied, a job does it.
 func (a *API) ApplyLayout(ctx context.Context, request apiv1.ApplyLayoutRequestObject) (apiv1.ApplyLayoutResponseObject, error) {
 	b := deref(request.Body)
-	req := core.LayoutReq{Mangas: b.Mangas, Layout: b.Layout, Save: deref(b.Save), Volumes: deref(b.Volumes), Incomplete: deref(b.Incomplete)}
+	req := core.LayoutReq{Mangas: b.Mangas, Layout: b.Layout, Save: deref(b.Save), Volumes: deref(b.Volumes), Incomplete: deref(b.Incomplete), Make: b.Make}
 	resp, err := a.changeAsJob(ctx, req, deref(request.Params.Apply), deref(b.Expect), func(c *core.Core, expect string) jobs.Spec {
 		return c.LayoutJob(req, expect, jobOrigin(ctx))
 	})

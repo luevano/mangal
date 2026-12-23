@@ -663,7 +663,11 @@ async function undo(c: ConfigChange) {
                   @change="(ids) => save(e, ids).then(() => useProviders().reload())"
                 />
                 <ProcessingPicker
-                  v-else-if="e.key === 'download.process.profile' && editable(e)"
+                  v-else-if="
+                    e.key.endsWith('process.profile') || e.key.endsWith('process_profile')
+                      ? editable(e)
+                      : false
+                  "
                   :model-value="
                     Number(e.value)
                       ? { pick: 'profile', profile: Number(e.value) }
@@ -671,8 +675,10 @@ async function undo(c: ConfigChange) {
                   "
                   :choices="['none', 'profile']"
                   global-only
-                  :none-label="t('config.profile_none')"
-                  id-prefix="cfg-profile"
+                  :none-label="
+                    e.key === 'download.process.profile' ? t('config.profile_none') : undefined
+                  "
+                  :id-prefix="`cfg-${e.key}`"
                   @update:model-value="(c) => c.pick !== 'custom' && save(e, c.profile ?? 0)"
                 />
                 <template v-else-if="editable(e)">

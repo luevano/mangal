@@ -245,7 +245,7 @@ describe('PlanDialog summary', () => {
     const lines = w.find('[data-test=plan-lines]')
     expect(lines.text()).toContain('change the provider of')
     expect(lines.find('[data-test=manga-ref]').text()).toBe('3/berserk')
-    expect(w.find('.alert-warning [data-test=manga-ref]').text()).toBe('3/berserk')
+    expect(w.find('[data-test=plan-warning] [data-test=manga-ref]').text()).toBe('3/berserk')
     await w.find('[data-test=plan-apply]').trigger('click')
     await new Promise((r) => setTimeout(r, 0))
     expect(w.find('[data-test=plan-done-line] [data-test=manga-ref]').text()).toBe('3/berserk')

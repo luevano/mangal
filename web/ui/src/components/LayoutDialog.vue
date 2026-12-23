@@ -7,10 +7,14 @@ import type { Layout, VolumeList } from '@/api/schemas'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import HelpText from '@/components/HelpText.vue'
 import ModalShell from '@/components/ModalShell.vue'
+import NoteBox from '@/components/NoteBox.vue'
+import ProcessingPicker from '@/components/ProcessingPicker.vue'
+import VolumeFileFields from '@/components/VolumeFileFields.vue'
 import SettingLink from '@/components/SettingLink.vue'
 import UnfoldBox from '@/components/UnfoldBox.vue'
 import { useAction } from '@/composables/useAction'
-import { num } from '@/composables/format'
+import { choiceOf, hasSteps, storedOf, type ProcessingChoice } from '@/composables/processing'
+import { useLoad } from '@/composables/useLoad'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 
@@ -24,20 +28,17 @@ const props = defineProps<{
   mangas: number[]
   title: string
   list?: VolumeList
-  // only this volume is laid out now, as one file
-  volume?: number
 }>()
 const emit = defineEmits<{ close: []; saved: [list: VolumeList] }>()
 const st = useStatus()
 const action = useAction()
 
-const FORMATS = ['CBZ', 'ZIP', 'EPUB', 'PDF', 'TAR', 'TARGZ']
 const kind = ref('default')
+const file = ref({ format: 'CBZ', pack: false, cover_file: true })
+const choice = ref<ProcessingChoice>({ pick: 'none' })
 const form = reactive({
-  format: 'CBZ',
-  pack: false,
   covers: 'main',
-  cover_file: true,
+  process_covers: false,
   auto: true,
   incomplete: false
 })
@@ -46,22 +47,29 @@ watch(
   (open) => {
     if (!open) return
     const l = props.list?.layout
-    kind.value =
-      props.volume !== undefined
-        ? 'files'
-        : (l?.kind ?? (props.mangas.length > 1 ? 'files' : 'default'))
+    kind.value = l?.kind ?? (props.mangas.length > 1 ? 'files' : 'default')
     const from: Partial<Layout> = l ?? props.list?.default ?? { cover_file: true, auto: true }
-    form.format = from.format || 'CBZ'
-    form.pack = !!from.pack
+    file.value = {
+      format: from.format || 'CBZ',
+      pack: !!from.pack,
+      cover_file: !!from.cover_file
+    }
+    choice.value = from.process ? choiceOf(from.process) : { pick: 'none' }
+    form.process_covers = !!from.process_covers
     form.covers = from.covers || 'main'
-    form.cover_file = !!from.cover_file
     form.auto = !!from.auto
     form.incomplete = false
   },
   { immediate: true }
 )
-const packable = computed(() => form.format === 'CBZ' || form.format === 'ZIP')
-watch(packable, (p) => p || (form.pack = false))
+const info = useLoad(
+  () => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)),
+  [() => props.open]
+)
+const process = computed(() => {
+  const p = storedOf(choice.value)
+  return p?.profile || hasSteps(p) ? p! : undefined
+})
 const kinds = computed(() => [
   {
     value: 'default',
@@ -86,24 +94,17 @@ const kinds = computed(() => [
     icon
   }))
 ])
-const keeps = computed(() => [
-  { value: false, label: t('volumes.layout.keep'), help: t('volumes.layout.keep_help') },
-  {
-    value: true,
-    label: t('volumes.layout.pack'),
-    help: packable.value ? t('volumes.layout.pack_help') : t('volumes.layout.pack_formats'),
-    disabled: !packable.value
-  }
-])
 const layout = computed<Layout | undefined>(() =>
   kind.value === 'default'
     ? undefined
     : {
         kind: kind.value,
-        format: form.format,
-        pack: kind.value === 'files' && form.pack,
+        format: file.value.format,
+        pack: kind.value === 'files' && file.value.pack,
         covers: form.covers,
-        cover_file: form.cover_file,
+        cover_file: file.value.cover_file,
+        process: process.value,
+        process_covers: (!!process.value && form.process_covers) || undefined,
         auto: form.auto,
         from: props.list?.from
       }
@@ -140,8 +141,7 @@ async function submit() {
       mangas: props.mangas,
       layout: layout.value,
       save: layout.value && true,
-      volumes: props.volume === undefined ? undefined : [props.volume],
-      incomplete: form.incomplete || props.volume !== undefined || undefined
+      incomplete: form.incomplete || undefined
     })
   })
 }
@@ -164,22 +164,10 @@ async function submit() {
         t('volumes.layout.setting')
       }}</SettingLink></HelpText
     >
-    <div v-if="volume !== undefined" class="small mb-2" data-test="layout-one">
-      {{ t('volumes.layout.only', { n: num(volume) }) }}
-    </div>
-    <ChoiceBoxes v-else v-model="kind" :choices="kinds" test="layout-kind" columns />
+    <ChoiceBoxes v-model="kind" :choices="kinds" test="layout-kind" columns />
     <UnfoldBox :open="kind === 'files'">
       <div class="mt-3">
-        <label class="small me-2" for="ly-format">{{ t('volumes.layout.format') }}</label>
-        <select
-          id="ly-format"
-          v-model="form.format"
-          class="form-select form-select-sm d-inline-block w-auto mb-2"
-          data-test="layout-format"
-        >
-          <option v-for="f in FORMATS" :key="f">{{ f }}</option>
-        </select>
-        <ChoiceBoxes v-model="form.pack" :choices="keeps" test="layout-pack" columns />
+        <VolumeFileFields v-model="file" id-prefix="ly" />
         <label class="small me-2 mt-2" for="ly-covers">{{ t('volumes.layout.covers') }}</label>
         <select
           id="ly-covers"
@@ -191,19 +179,38 @@ async function submit() {
             {{ t(`volumes.layout.covers_${c}`) }}
           </option>
         </select>
+        <div class="small mt-2 mb-1">{{ t('volumes.layout.process') }}</div>
+        <ProcessingPicker
+          v-model="choice"
+          :info="info.data.value"
+          :choices="['none', 'profile', 'custom']"
+          no-format
+          id-prefix="ly"
+        />
+        <div v-if="process" class="form-check small mt-1">
+          <input
+            id="ly-process-covers"
+            v-model="form.process_covers"
+            class="form-check-input"
+            type="checkbox"
+          />
+          <label class="form-check-label" for="ly-process-covers">{{
+            t('volumes.make.process_covers')
+          }}</label>
+        </div>
       </div>
     </UnfoldBox>
-    <UnfoldBox :open="covered">
+    <UnfoldBox :open="kind === 'folders'">
       <div class="mt-2 small">
         <div class="form-check">
           <input
             id="ly-cover-file"
-            v-model="form.cover_file"
+            v-model="file.cover_file"
             class="form-check-input"
             type="checkbox"
           />
           <label class="form-check-label" for="ly-cover-file">{{
-            t(kind === 'folders' ? 'volumes.layout.cover_folder' : 'volumes.layout.cover_file')
+            t('volumes.layout.cover_folder')
           }}</label>
         </div>
       </div>
@@ -214,7 +221,7 @@ async function submit() {
         <label class="form-check-label" for="ly-auto">{{ t('volumes.layout.auto') }}</label>
       </div>
     </UnfoldBox>
-    <UnfoldBox :open="volume === undefined && effective !== 'none' && effective !== 'flat'">
+    <UnfoldBox :open="effective !== 'none' && effective !== 'flat'">
       <div class="small form-check">
         <input
           id="ly-incomplete"
@@ -229,9 +236,7 @@ async function submit() {
       </div>
     </UnfoldBox>
     <UnfoldBox :open="covered">
-      <div class="alert alert-warning py-1 px-2 small mt-2 mb-0" data-test="layout-warning">
-        <i class="bi bi-exclamation-triangle me-1" />{{ t(`volumes.layout.warn.${kind}`) }}
-      </div>
+      <NoteBox data-test="layout-warning">{{ t(`volumes.layout.warn.${kind}`) }}</NoteBox>
     </UnfoldBox>
     <template #footer="{ cancel }">
       <button type="button" class="btn btn-secondary" @click="emit('close')">{{ cancel }}</button>

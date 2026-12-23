@@ -4918,7 +4918,26 @@ export interface components {
             cover_file?: boolean;
             /** @description apply it after each download */
             auto?: boolean;
+            process?: components["schemas"]["Processing"];
+            /** @description do the processing to the covers in front too, not only to the chapters' pages */
+            process_covers?: boolean;
             from?: components["schemas"]["VolumeFrom"];
+        };
+        /** @description how a volume's file is made by hand, kept with it; the layout leaves it alone */
+        VolumeMake: {
+            /** @description CBZ, ZIP, EPUB, PDF, TAR or TARGZ; CBZ without it */
+            format?: string;
+            /** @description the chapters stay only inside it (CBZ, ZIP), else they are kept in .chapters/ */
+            pack?: boolean;
+            /** @description write the volume's main cover next to it */
+            cover_file?: boolean;
+            /** @description the manga's covers in front inside it, in order */
+            covers: number[];
+            /** @description the pages left out and added, for the chapters that have any; their own files stay as they are */
+            chapters?: components["schemas"]["RepackChapter"][];
+            process?: components["schemas"]["Processing"];
+            /** @description do the processing to the covers too */
+            process_covers?: boolean;
         };
         LayoutSetting: {
             layout?: components["schemas"]["Layout"];
@@ -5082,8 +5101,9 @@ export interface components {
             /** Format: int64 */
             size: number;
             file?: components["schemas"]["VolumeFile"];
-            /** @description the file isn't what applying the layout would make */
+            /** @description the file isn't what making it now would give */
             stale?: boolean;
+            make?: components["schemas"]["VolumeMake"];
             book?: components["schemas"]["VolumeBook"];
         };
         /** @description what a volume's file has in it, or would, front to back */
@@ -5132,6 +5152,7 @@ export interface components {
             volumes?: number[];
             /** @description write the files of volumes that aren't complete too, and lay out a manga with a single volume */
             incomplete?: boolean;
+            make?: components["schemas"]["VolumeMake"];
         };
         /** @description a layout's plan (the plan's detail of kind layout) */
         LayoutDetail: {
@@ -5171,6 +5192,14 @@ export interface components {
             cover?: string;
             /** @description covers in front inside it */
             covers?: number;
+            /** @description made by hand, the layout leaves it alone */
+            manual?: boolean;
+            /** @description pages left out */
+            removed?: number;
+            /** @description pages put in */
+            added?: number;
+            /** @description what is done to its pages */
+            steps?: string[];
             /** Format: int64 */
             size: number;
             book?: components["schemas"]["VolumeBook"];

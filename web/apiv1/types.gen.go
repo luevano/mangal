@@ -1878,7 +1878,10 @@ type LayoutRequest struct {
 
 	// Layout how a manga's files are laid out by volume
 	Layout *Layout `json:"layout,omitempty"`
-	Mangas []int64 `json:"mangas"`
+
+	// Make how a volume's file is made by hand, kept with it; the layout leaves it alone
+	Make   *VolumeMake `json:"make,omitempty"`
+	Mangas []int64     `json:"mangas"`
 
 	// Save keep the layout as each manga's own
 	Save *bool `json:"save,omitempty"`
@@ -3632,6 +3635,9 @@ type VolumeList = core.VolumeList
 
 // VolumeLookup a lookup, with the volumes as they are after it
 type VolumeLookup = core.VolumeLookup
+
+// VolumeMake how a volume's file is made by hand, kept with it; the layout leaves it alone
+type VolumeMake = core.VolumeMake
 
 // VolumeSource defines model for VolumeSource.
 type VolumeSource = core.VolumeSource

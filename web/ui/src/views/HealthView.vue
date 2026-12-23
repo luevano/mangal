@@ -22,6 +22,7 @@ import HealthWidgets from '@/components/HealthWidgets.vue'
 import LoadState from '@/components/LoadState.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
 import PagerNav from '@/components/PagerNav.vue'
+import NoteBox from '@/components/NoteBox.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { usePager } from '@/composables/usePager'
@@ -313,9 +314,7 @@ function runNetwork() {
       <p v-if="job?.running" class="small text-secondary">{{ job.status }}</p>
       <LoadState :loading="loaded.loading.value && !report" :error="loaded.error.value" />
       <template v-if="report">
-        <div v-for="e in report.errors ?? []" :key="e" class="alert alert-warning py-1 small">
-          {{ e }}
-        </div>
+        <NoteBox v-for="e in report.errors ?? []" :key="e">{{ e }}</NoteBox>
         <LoadState :empty="!findings.length" :empty-text="i18n.t('health.page.nothing_to_fix')" />
         <HealthFindingCard
           v-for="f in pager.items.value"

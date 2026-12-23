@@ -42,6 +42,8 @@ const props = withDefaults(
     // only the global profiles (the server's default)
     globalOnly?: boolean
     noneLabel?: string
+    // without the file format (what's processed goes into a file with its own)
+    noFormat?: boolean
     // the server's memory estimate of the picked steps for the chapters (useMemoryEstimate)
     memory?: Memory
   }>(),
@@ -217,7 +219,12 @@ function managed(id?: number) {
     </div>
     <UnfoldBox :open="model.pick === 'custom'"
       ><div class="mt-2 ps-3 border-start">
-        <ProcessingFields v-model="custom" :info="info" :id-prefix="idPrefix" />
+        <ProcessingFields
+          v-model="custom"
+          :info="info"
+          :id-prefix="idPrefix"
+          :no-format="noFormat"
+        />
         <template v-if="canAdd && offered('profile')">
           <button
             v-if="!saving"

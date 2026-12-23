@@ -21,7 +21,7 @@ const props = defineProps<{
   volume: VolumeEntry
   canManage?: boolean
   canApply?: boolean
-  // it isn't laid out as a file: offer it
+  // its file can be made, changed or taken apart
   canFile?: boolean
   download?: DownloadChapters
 }>()
@@ -30,6 +30,7 @@ const emit = defineEmits<{
   apply: []
   preview: []
   file: []
+  apart: []
   set: [chapters: VolumeChapterRef[]]
 }>()
 const get = useChapterDownload(() => props.download)
@@ -99,6 +100,13 @@ const refs = (list: VolumeChapterRef[]) =>
             :title="t('volumes.manual_tip')"
             ><i class="bi bi-hand-index me-1" />{{ t('volumes.manual') }}</span
           >
+          <span
+            v-if="volume.make"
+            class="badge text-bg-light border"
+            :title="t('volumes.make.by_hand_tip')"
+            data-test="volume-by-hand"
+            >{{ t('volumes.make.by_hand') }}</span
+          >
           <span v-if="volume.file?.packed" class="badge text-bg-secondary">{{
             t('volumes.packed')
           }}</span>
@@ -136,6 +144,19 @@ const refs = (list: VolumeChapterRef[]) =>
           @click="emit('apply')"
         >
           {{ t('volumes.layout.apply_one') }}
+        </button>
+        <button
+          v-if="canFile && volume.chapters.length"
+          type="button"
+          class="opens btn btn-sm py-0"
+          :class="volume.file && !volume.stale ? 'btn-outline-secondary' : 'btn-outline-primary'"
+          :title="t('volumes.make.tip')"
+          data-test="file-volume"
+          @click="emit('file')"
+        >
+          <i class="bi bi-book me-1" />{{
+            t(volume.file ? 'volumes.make.button_again' : 'volumes.make.button')
+          }}
         </button>
         <button
           v-if="canManage"
@@ -201,7 +222,7 @@ const refs = (list: VolumeChapterRef[]) =>
         </tbody>
       </table>
       <button
-        v-if="volume.book"
+        v-if="volume.book && !canFile"
         type="button"
         class="opens btn btn-sm btn-outline-secondary py-0 mb-1 me-1"
         :title="t('volumes.preview.tip')"
@@ -211,14 +232,14 @@ const refs = (list: VolumeChapterRef[]) =>
         <i class="bi bi-eye me-1" />{{ t('volumes.preview.button') }}
       </button>
       <button
-        v-if="canFile && volume.chapters.length && !volume.file"
+        v-if="canFile && volume.file"
         type="button"
-        class="opens btn btn-sm btn-outline-primary py-0 mb-1 me-1"
-        :title="t('volumes.file_tip')"
-        data-test="file-volume"
-        @click="emit('file')"
+        class="opens btn btn-sm btn-outline-secondary py-0 mb-1 me-1"
+        :title="t('volumes.apart.tip')"
+        data-test="take-apart"
+        @click="emit('apart')"
       >
-        <i class="bi bi-book me-1" />{{ t('volumes.make_file') }}
+        <i class="bi bi-files me-1" />{{ t('volumes.apart.verb') }}
       </button>
       <button
         v-if="canManage && volume.chapters.length"

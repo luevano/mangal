@@ -17,7 +17,11 @@ const props = defineProps<{
   args?: Record<string, string>
   english?: string
   refs?: MangaRef[]
+  // in a warning: the volume, the manga and the readers it names stand out
+  marked?: boolean
 }>()
+const BADGES = ['volume', 'komga', 'kavita']
+const NAMES = ['title', 'chapter', 'missing']
 const { te, tm } = useI18n()
 const known = computed(() => !!props.code && te(props.code))
 const named = computed(() => nested(props.args))
@@ -57,6 +61,10 @@ const isProvider = (v: string) => providers.list.some((p) => p.id === v)
       <MetaIDBadge v-else-if="idOf(String(k))" v-bind="idOf(String(k))!" :id="v" />
       <template v-else-if="k === 'site' && siteID && alone" />
       <ProviderName v-else-if="isProvider(v)" :id="v" />
+      <span v-else-if="marked && BADGES.includes(String(k))" class="badge text-bg-secondary">{{
+        v
+      }}</span>
+      <strong v-else-if="marked && NAMES.includes(String(k))">{{ v }}</strong>
       <template v-else>{{ v }}</template>
     </template>
   </i18n-t>

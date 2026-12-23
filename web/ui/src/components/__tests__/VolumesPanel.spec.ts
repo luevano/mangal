@@ -130,14 +130,43 @@ describe('VolumesPanel', () => {
     })
   })
 
-  it('applies the layout to one volume, complete or not', async () => {
-    const { w, calls } = await setup({ layout: { kind: 'files', format: 'CBZ' } })
+  it('updates the files of one volume, complete or not', async () => {
+    const { w, calls } = await setup({ layout: { kind: 'folders' } })
     await w.findAll('[data-test=apply-volume]')[1]!.trigger('click')
     await flushPromises()
     expect(calls.find((c) => c.url.startsWith('POST /api/v1/library/layout'))?.body).toMatchObject({
       mangas: [7],
       volumes: [2],
       incomplete: true
+    })
+  })
+
+  it('makes a volume file by hand: covers, pages left out, then the plan', async () => {
+    const chapters = list.volumes[0]!.chapters
+    const { w, calls } = await setup({
+      volumes: [{ ...list.volumes[0], book: { covers: [4], chapters } }],
+      pages: [0, 1, 2, 3].map((index) => ({ index }))
+    })
+    await w.find('[data-test=file-volume]').trigger('click')
+    await flushPromises()
+    const all = (s: string) => [...document.querySelectorAll<HTMLElement>(s)]
+    expect(all('[data-test=builder-chapter]')).toHaveLength(2)
+    const first = all('[data-test=builder-chapter]')[0]!
+    const page = (n: number) => first.querySelectorAll<HTMLElement>('[data-test=repack-page]')[n]!
+    page(0).click()
+    await flushPromises()
+    page(2).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))
+    all('[data-test=builder-cover]')[0]!.click()
+    await flushPromises()
+    expect(first.querySelector('[data-test=builder-pages]')!.textContent).toContain('1 of 4')
+    document
+      .querySelector('[data-test=volume-builder] form, form[data-test=volume-builder]')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(calls.find((c) => c.url.startsWith('POST /api/v1/library/layout'))?.body).toMatchObject({
+      mangas: [7],
+      volumes: [1],
+      make: { covers: [], chapters: [{ path: 'M/1.cbz', remove: [1, 2, 3] }] }
     })
   })
 })

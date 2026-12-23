@@ -7,6 +7,8 @@ import { RouterLink } from 'vue-router'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 import { change } from '@/api/changes'
+import JobProgress from '@/components/JobProgress.vue'
+import NoteBox from '@/components/NoteBox.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import RewritePlan from '@/components/RewritePlan.vue'
 import type { MetadataRewrite } from '@/composables/rewriteMetadata'
@@ -32,13 +34,14 @@ const canApply = computed(() => {
 const op = computed(() => p.result?.result?.op)
 const st = useStatus()
 const done = computed(() => p.step === 'done')
+const job = computed(() => p.job)
 // after the apply the dialog stays as it was, the result on top: what follows it as buttons
 const canUndo = computed(
   () => !!op.value && !!p.result?.undo && st.allows('POST /v1/ops/{id}/undo')
 )
 const hasFooter = computed(
   () =>
-    !['done', 'error'].includes(p.step) ||
+    !['done', 'error', 'working'].includes(p.step) ||
     canUndo.value ||
     (!!op.value && st.allows('GET /v1/ops')) ||
     !!p.spec?.next
@@ -70,12 +73,23 @@ const size = computed(() => (rewrites.value ? 'large' : (view.value?.size ?? 'me
     :open="open"
     :size="size"
     :busy="p.step === 'applying'"
-    :dismissable="done || p.step === 'error'"
+    :dismissable="done || ['error', 'working'].includes(p.step)"
     data-test="plan-dialog"
     @close="p.close()"
   >
     <div v-if="p.step === 'planning'" class="text-secondary">
       <span class="spinner-border spinner-border-sm me-2" />{{ t('common.planning') }}
+    </div>
+
+    <!-- a change done by a job: how it goes, the dialog can be closed meanwhile -->
+    <div v-if="p.step === 'working'" class="mb-2" data-test="plan-working">
+      <div class="small mb-1">
+        <span class="spinner-border spinner-border-sm me-2" />{{
+          job?.message || t('plan.working')
+        }}
+      </div>
+      <JobProgress :part="job?.part" />
+      <div class="small text-secondary mt-1">{{ t('plan.working_help') }}</div>
     </div>
 
     <!-- the result in place: the plan stays under it, nothing swaps -->
@@ -84,6 +98,7 @@ const size = computed(() => (rewrites.value ? 'large' : (view.value?.size ?? 'me
         <div class="fw-semibold">
           <i class="bi bi-check-circle-fill me-1" /><CodeText
             v-if="p.result?.result?.summary"
+            class="first-cap"
             :code="p.result.result.summary_code"
             :args="p.result.result.summary_args"
             :english="p.result.result.summary"
@@ -111,9 +126,7 @@ const size = computed(() => (rewrites.value ? 'large' : (view.value?.size ?? 'me
       </div>
     </Transition>
 
-    <div v-if="p.notice" class="alert alert-warning py-2" data-test="plan-notice">
-      {{ p.notice }}
-    </div>
+    <NoteBox v-if="p.notice" data-test="plan-notice">{{ p.notice }}</NoteBox>
 
     <div v-if="p.spec?.compare" class="row g-2 mb-3" data-test="plan-compare">
       <div class="col-md-6">
@@ -141,7 +154,9 @@ const size = computed(() => (rewrites.value ? 'large' : (view.value?.size ?? 'me
         </div>
       </div>
     </div>
-    <template v-if="p.plan && ['review', 'applying', 'confirm', 'done'].includes(p.step)">
+    <template
+      v-if="p.plan && ['review', 'applying', 'working', 'confirm', 'done'].includes(p.step)"
+    >
       <!-- a view says it all: the summary only without one -->
       <p
         v-if="p.plan.summary && !done && !view && !rewrites"
@@ -189,38 +204,35 @@ const size = computed(() => (rewrites.value ? 'large' : (view.value?.size ?? 'me
           <label class="form-check-label" :for="`plan-keep-${f}`">{{ f }}</label>
         </div>
       </div>
-      <template v-if="!done">
-        <div
-          v-for="(w, i) in p.plan.warnings ?? []"
-          :key="'w' + i"
-          class="alert alert-warning py-1 my-1 small"
-        >
+      <template v-if="!done && p.step !== 'working'">
+        <NoteBox v-for="(w, i) in p.plan.warnings ?? []" :key="'w' + i" data-test="plan-warning">
           <CodeText
+            marked
             :code="p.plan.warning_codes?.[i]?.code"
             :args="p.plan.warning_codes?.[i]?.args"
             :english="w"
             :refs="p.plan.refs"
           />
-        </div>
-        <div
+        </NoteBox>
+        <NoteBox
           v-for="(b, i) in p.plan.blocked ?? []"
           :key="'b' + i"
-          class="alert alert-danger py-1 my-1 small"
+          kind="danger"
+          data-test="plan-blocked"
         >
           <CodeText
+            marked
             :code="p.plan.blocked_codes?.[i]?.code"
             :args="p.plan.blocked_codes?.[i]?.args"
             :english="b"
             :refs="p.plan.refs"
           />
-        </div>
+        </NoteBox>
         <div v-if="p.plan.forceable && blocked" class="form-check mt-2">
           <input id="plan-force" v-model="p.force" class="form-check-input" type="checkbox" />
           <label class="form-check-label" for="plan-force">{{ t('plan.force') }}</label>
         </div>
-        <div v-if="p.plan.irreversible" class="alert alert-danger py-1 my-2 small">
-          {{ t('plan.irreversible') }}
-        </div>
+        <NoteBox v-if="p.plan.irreversible" kind="danger">{{ t('plan.irreversible') }}</NoteBox>
       </template>
     </template>
 
@@ -304,6 +316,12 @@ const size = computed(() => (rewrites.value ? 'large' : (view.value?.size ?? 'me
 </template>
 
 <style scoped>
+.first-cap {
+  display: inline-block;
+}
+.first-cap::first-letter {
+  text-transform: uppercase;
+}
 .plan-done-enter-active {
   transition:
     opacity 0.25s ease,

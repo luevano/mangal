@@ -27,6 +27,14 @@ var (
 		Title string
 		Cover int64
 	}
+	libraryVolumeMakeArgs struct {
+		Covers                         []int64
+		Remove                         []string
+		Format                         string
+		Profile                        int64
+		Pack, CoverFile, ProcessCovers bool
+		Apply                          bool
+	}
 	libraryVolumeLayoutArgs struct {
 		Layout, Format, Covers, Volumes               string
 		Pack, CoverFile, Auto                         bool
@@ -36,7 +44,7 @@ var (
 
 func init() {
 	libraryCmd.AddCommand(libraryVolumeCmd)
-	libraryVolumeCmd.AddCommand(libraryVolumeLsCmd, libraryVolumeTagCmd, libraryVolumeLookupCmd, libraryVolumeSetCmd, libraryVolumeCoverCmd, libraryVolumeCoversCmd, libraryVolumeLayoutCmd)
+	libraryVolumeCmd.AddCommand(libraryVolumeLsCmd, libraryVolumeTagCmd, libraryVolumeLookupCmd, libraryVolumeSetCmd, libraryVolumeCoverCmd, libraryVolumeCoversCmd, libraryVolumeLayoutCmd, libraryVolumeMakeCmd)
 
 	libraryVolumeTagCmd.Flags().BoolVar(&libraryVolumeTagArgs.Plan, "plan", false, "Only list what would change")
 
@@ -49,6 +57,18 @@ func init() {
 	f.StringVar(&libraryVolumeSetArgs.Title, "title", "", "The volume's title")
 	f.Int64Var(&libraryVolumeSetArgs.Cover, "cover", 0, `Its main cover (a number from "mangal library cover ls"), 0 for its first`)
 	libraryVolumeSetCmd.MarkFlagsOneRequired("title", "cover")
+
+	f = libraryVolumeMakeCmd.Flags()
+	mk := &libraryVolumeMakeArgs
+	f.Int64SliceVar(&mk.Covers, "covers", nil, "Covers in front, in order (numbers from \"mangal library cover ls\"), instead of the ones it has now or the layout's")
+	f.StringArrayVar(&mk.Remove, "remove", nil, "Pages of a chapter to leave out, as chapter:pages (3:1,2); once per chapter")
+	f.StringVar(&mk.Format, "format", "CBZ", "The file's format, "+strings.Join(volumeFormats(), ", "))
+	f.BoolVar(&mk.Pack, "pack", false, "Leave the chapters only inside the file (CBZ, ZIP), instead of moving them to "+library.ChaptersDir+"/")
+	f.BoolVar(&mk.CoverFile, "cover-file", true, "Write the volume's main cover next to it")
+	f.Int64Var(&mk.Profile, "profile", 0, "Processing profile done to the pages (its id: mangal library processing profile ls)")
+	f.BoolVar(&mk.ProcessCovers, "process-covers", false, "With --profile: process the covers in front too")
+	f.BoolVar(&mk.Apply, "apply", false, "Do it")
+	_ = libraryVolumeMakeCmd.RegisterFlagCompletionFunc("format", cobra.FixedCompletions(volumeFormats(), cobra.ShellCompDirectiveNoFileComp))
 
 	f = libraryVolumeLayoutCmd.Flags()
 	a := &libraryVolumeLayoutArgs
@@ -506,5 +526,71 @@ for Kavita and Komga, unless --apply is set. Undoable.`,
 			req.Layout = &list.Default
 		}
 		return planApply(cmd, req, a.Apply, i18n.T("cli.volume.apply_hint", nil))
+	},
+}
+
+var libraryVolumeMakeCmd = &cobra.Command{
+	Use:   "make <id> <volume>",
+	Short: "Make a volume's file by hand: its covers, pages and processing",
+	Long: `Join a volume's chapters into one file as you say, not by the layout: which covers go in front,
+which pages are left out, and what's done to them. The chapters' own files keep their pages. The
+choices are kept with the file, and layouts leave it alone. To take it apart again:
+mangal library volume layout <id> --layout flat --volumes <volume> --apply
+
+Only lists what would happen unless --apply is set. Undoable.`,
+	Example: `  mangal library volume make 12 3
+  mangal library volume make 12 3 --covers 41,45 --remove 21:1,2 --remove 22:18 --apply
+  mangal library volume make 12 3 --profile 2 --pack --apply`,
+	Args: cobra.ExactArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		a := libraryVolumeMakeArgs
+		number, _, err := numberRange(args[1])
+		if err != nil {
+			return err
+		}
+		id, svc, err := volumeArgs(cmd, args[0])
+		if err != nil {
+			return err
+		}
+		list, err := svc.Volumes.List(cmd.Context(), id)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(list.Volumes, func(v core.VolumeEntry) bool { return v.Number == number && v.Book != nil })
+		if i < 0 {
+			return fmt.Errorf("no volume %s with downloaded chapters", args[1])
+		}
+		v := list.Volumes[i]
+		mk := core.VolumeMake{Format: a.Format, Pack: a.Pack, CoverFile: a.CoverFile, Covers: a.Covers, ProcessCovers: a.ProcessCovers}
+		if !cmd.Flags().Changed("covers") {
+			mk.Covers = v.Book.Covers
+			if v.Make != nil {
+				mk.Covers = v.Make.Covers
+			}
+		}
+		if a.Profile != 0 {
+			mk.Process = &core.Processing{Profile: a.Profile}
+		}
+		for _, r := range a.Remove {
+			chapter, pages, ok := strings.Cut(r, ":")
+			n, _, err := numberRange(chapter)
+			if err != nil || !ok {
+				return fmt.Errorf("--remove %q: give chapter:pages (3:1,2)", r)
+			}
+			c := slices.IndexFunc(v.Book.Chapters, func(c core.VolumeChapter) bool { return c.Number == n })
+			if c < 0 {
+				return fmt.Errorf("--remove %q: chapter %s isn't in volume %s", r, chapter, args[1])
+			}
+			rc := core.RepackChapter{Path: v.Book.Chapters[c].Path}
+			for p := range strings.SplitSeq(pages, ",") {
+				page, err := strconv.Atoi(strings.TrimSpace(p))
+				if err != nil {
+					return fmt.Errorf("--remove %q: page %q isn't a number", r, p)
+				}
+				rc.Remove = append(rc.Remove, page)
+			}
+			mk.Chapters = append(mk.Chapters, rc)
+		}
+		return planApply(cmd, core.LayoutReq{Mangas: []int64{id}, Volumes: []float32{number}, Make: &mk}, a.Apply, i18n.T("cli.volume.apply_hint", nil))
 	},
 }
