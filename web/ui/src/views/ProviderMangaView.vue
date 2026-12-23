@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import ReadMark from '@/components/ReadMark.vue'
+import SelectBox from '@/components/SelectBox.vue'
 import { useSelection } from '@/composables/useSelection'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -543,14 +544,12 @@ function read(c: ProviderChapter) {
             :class="{ 'table-active': selected.has(key(c)), 'text-secondary': blocked(c) }"
           >
             <td>
-              <input
+              <SelectBox
                 v-if="canSelect"
-                class="form-check-input"
-                type="checkbox"
                 data-test="select-chapter"
-                :checked="sel.has(c)"
                 :disabled="!canMark && !!c.unavailable"
-                @change="sel.toggle(c)"
+                :sel="sel"
+                :row="c"
               />
             </td>
             <ColumnCells

@@ -6,6 +6,7 @@ import FileChip from '@/components/FileChip.vue'
 import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import ReadMark from '@/components/ReadMark.vue'
 import MangaChoices from '@/components/MangaChoices.vue'
+import SelectBox from '@/components/SelectBox.vue'
 import { useSelection } from '@/composables/useSelection'
 import SourceBadge from '@/components/SourceBadge.vue'
 import FolderBadge from '@/components/FolderBadge.vue'
@@ -1457,13 +1458,11 @@ const watchOf = (s: LibrarySource) =>
               data-test="missing-row"
             >
               <td v-if="canSelect">
-                <input
-                  class="form-check-input"
-                  type="checkbox"
+                <SelectBox
                   data-test="select-chapter"
-                  :checked="sel.has(c)"
                   :disabled="!canMark && !!c.missing.unavailable"
-                  @change="sel.toggle(c)"
+                  :sel="sel"
+                  :row="c"
                 />
               </td>
               <ColumnCells :cols="columns.shown.value" :cell-class="chapterCells">
@@ -1568,13 +1567,7 @@ const watchOf = (s: LibrarySource) =>
               :data-test="isGone(c) ? 'gone-row' : undefined"
             >
               <td v-if="canSelect">
-                <input
-                  class="form-check-input"
-                  type="checkbox"
-                  data-test="select-chapter"
-                  :checked="sel.has(c)"
-                  @change="sel.toggle(c)"
-                />
+                <SelectBox data-test="select-chapter" :sel="sel" :row="c" />
               </td>
               <ColumnCells
                 :cols="columns.shown.value"

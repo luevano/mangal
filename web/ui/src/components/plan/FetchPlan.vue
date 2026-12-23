@@ -17,6 +17,7 @@ import SideHead from './SideHead.vue'
 import { chapterNumber, type FillPlan } from './types'
 import { nameMark, useNamePicks } from '@/composables/names'
 import { stepBadges } from '@/composables/processing'
+import SelectBox from '@/components/SelectBox.vue'
 import { useSelection } from '@/composables/useSelection'
 import { pdfHelp } from '@/composables/versions'
 import { usePlan } from '@/stores/plan'
@@ -225,13 +226,11 @@ const mark = (c: Chapter) => (props.versions ? '' : nameMark(own(c), c.from_titl
         data-test="fetch-row"
       >
         <td v-if="canPick" class="col-fit">
-          <input
+          <SelectBox
             :id="`fetch-${position(c)}`"
-            class="form-check-input"
-            type="checkbox"
-            :checked="sel.has(c)"
             :disabled="plan.step !== 'review'"
-            @change="sel.toggle(c)"
+            :sel="sel"
+            :row="c"
           />
         </td>
         <td class="col-fit at-number text-end pe-sm-3">

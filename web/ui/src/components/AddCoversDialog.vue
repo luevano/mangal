@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { between } from '@/composables/useSelection'
 import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
@@ -141,6 +142,17 @@ function toggleVolume(c: ProviderMangaCover) {
     src: imageURL(c.url, manga.url),
     cover: c.url
   })
+}
+// shift: every one since the last clicked, as it is
+let last: string | undefined
+function pickVolume(c: ProviderMangaCover, e: MouseEvent) {
+  const list = e.shiftKey && last ? between(shown.value, volumeKey, last, volumeKey(c)) : []
+  if (!list.length) {
+    last = volumeKey(c)
+    return toggleVolume(c)
+  }
+  const on = picks.has(last!)
+  list.forEach((x) => picks.has(volumeKey(x)) !== on && toggleVolume(x))
 }
 const allShown = computed(() => shown.value.every((c) => picks.has(volumeKey(c))))
 function toggleShown() {
@@ -309,7 +321,8 @@ const busy = computed(() => action.busy.value || !!adding.value)
                   }"
                   :picked="picks.has(volumeKey(c))"
                   data-test="volume-cover"
-                  @click="toggleVolume(c)"
+                  @mousedown.shift.prevent
+                  @click="pickVolume(c, $event)"
                 />
               </div>
             </div>

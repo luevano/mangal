@@ -25,4 +25,27 @@ describe('useSelection', () => {
     s.toggleAll()
     expect(s.selected.value.size).toBe(0)
   })
+
+  it('takes a range with shift, its end moved by the next one', () => {
+    const rows = ref([1, 2, 3, 4, 5, 6, 7])
+    const s = useSelection(
+      rows,
+      (n) => n,
+      (n) => n !== 3
+    )
+    const now = () => [...s.selected.value].sort()
+    s.toggle(7)
+    s.toggle(1)
+    s.toggle(5, true)
+    expect(now()).toEqual([1, 2, 4, 5, 7])
+    s.toggle(4, true)
+    expect(now()).toEqual([1, 2, 4, 7])
+    // from one unticked: the range is unticked
+    s.toggle(2)
+    s.toggle(7, true)
+    expect(now()).toEqual([1])
+    s.clear()
+    s.toggle(4, true)
+    expect(now()).toEqual([4])
+  })
 })
