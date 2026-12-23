@@ -361,3 +361,18 @@ func TestVolumeRestarts(t *testing.T) {
 		t.Fatalf("fill again: %+v %v", plan, err)
 	}
 }
+
+// the picked language first, the most complete edition for the volumes it lacks
+func TestPickCovers(t *testing.T) {
+	list := []libmangal.MangaCover{
+		{Volume: "1", Locale: "en", URL: "en1"}, {Volume: "2", Locale: "en", URL: "en2"},
+		{Volume: "1", Locale: "ja", URL: "ja1"}, {Volume: "", Locale: "ja", URL: "none"},
+	}
+	need := func(n float32) bool { return n > 0 }
+	for locale, want := range map[string]string{"": "en1 en2", "ja": "ja1 en2", "fr": "en1 en2"} {
+		got := pickCovers(list, locale, need)
+		if s := got[1].URL + " " + got[2].URL; s != want || len(got) != 2 {
+			t.Errorf("%q: %s, want %s", locale, s, want)
+		}
+	}
+}

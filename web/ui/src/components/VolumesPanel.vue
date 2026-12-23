@@ -6,6 +6,7 @@ import { change } from '@/api/changes'
 import { coverFileURL } from '@/api/urls'
 import type { VolumeChapterRef, VolumeEntry, VolumeList } from '@/api/schemas'
 import CoverImg from '@/components/CoverImg.vue'
+import DropMenu from '@/components/DropMenu.vue'
 import FormModal from '@/components/FormModal.vue'
 import LayoutDialog from '@/components/LayoutDialog.vue'
 import LoadState from '@/components/LoadState.vue'
@@ -73,13 +74,27 @@ function used(l: VolumeList) {
   loaded(l)
   emit('tagged')
 }
-async function fetchCovers() {
+// the volumes with chapters; none given to the server is every one
+const withChapters = computed(() =>
+  (list.data.value?.volumes ?? []).filter((v) => v.chapters.length).map((v) => v.number)
+)
+const noCovers = computed(() => action.busy.value || !list.data.value?.volumes.length)
+async function fetchCovers(volumes?: number[]) {
   const r = await action.run(
-    () => ok(client.POST('/v1/library/mangas/{id}/volumes/covers', { ...path.value, body: {} })),
+    () =>
+      ok(
+        client.POST('/v1/library/mangas/{id}/volumes/covers', {
+          ...path.value,
+          body: { volumes }
+        })
+      ),
     (r) =>
-      r.added?.length
+      (r.added?.length
         ? t('covers.new_n', { n: r.added.length }, r.added.length)
-        : t('covers.none_new')
+        : t('covers.none_new')) +
+      (r.other
+        ? `. ${t('volumes.covers_other', { n: r.other, language: list.data.value?.from?.locale }, r.other)}`
+        : '')
   )
   if (r) await list.load()
 }
@@ -177,16 +192,34 @@ const shown = computed(() =>
       >
         <i class="bi bi-search me-1" />{{ t('volumes.lookup.button') }}
       </button>
-      <button
+      <DropMenu
         v-if="canManage"
-        class="btn btn-sm btn-outline-secondary"
         :title="t('volumes.covers_tip')"
-        :disabled="action.busy.value || !list.data.value?.volumes.length"
-        data-test="volume-covers"
-        @click="fetchCovers"
+        toggle-test="volume-covers"
+        :toggle-class="`btn btn-sm btn-outline-secondary${noCovers ? ' disabled' : ''}`"
+        :inert="noCovers"
       >
-        <i class="bi bi-image me-1" />{{ t('volumes.covers') }}
-      </button>
+        <template #toggle><i class="bi bi-image me-1" />{{ t('volumes.covers') }}</template>
+        <button
+          type="button"
+          class="dropdown-item small"
+          role="menuitem"
+          :disabled="!withChapters.length"
+          data-test="covers-with-chapters"
+          @click="fetchCovers(withChapters)"
+        >
+          {{ t('volumes.covers_with') }}
+        </button>
+        <button
+          type="button"
+          class="dropdown-item small"
+          role="menuitem"
+          data-test="covers-every"
+          @click="fetchCovers()"
+        >
+          {{ t('volumes.covers_every') }}
+        </button>
+      </DropMenu>
       <span v-if="action.busy.value" class="spinner-border spinner-border-sm text-secondary" />
       <span v-else-if="list.data.value?.checked" class="small text-secondary"
         >{{ t('volumes.lookup.checked') }}&#32;<TimeText :at="list.data.value.checked"
@@ -343,6 +376,9 @@ const shown = computed(() =>
           <CoverImg size="pick" :src="coverFileURL(manga, c.id)" />
           <span class="d-block small text-secondary">{{
             c.volume ? t('volumes.volume', { n: num(c.volume) }) : '–'
+          }}</span>
+          <span v-if="c.locale || c.kind" class="d-block small text-secondary">{{
+            [c.locale, c.kind].filter(Boolean).join(' · ')
           }}</span>
           <span v-if="c.width" class="d-block small text-secondary"
             >{{ c.width }}×{{ c.height }}</span

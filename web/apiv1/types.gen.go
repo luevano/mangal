@@ -1179,9 +1179,12 @@ type Count struct {
 // CoverFetch defines model for CoverFetch.
 type CoverFetch struct {
 	// Active the cover made active, absent when it stayed
-	Active   *int64          `json:"active,omitempty"`
-	Added    *[]LibraryCover `json:"added,omitempty"`
-	Warnings *[]string       `json:"warnings,omitempty"`
+	Active *int64          `json:"active,omitempty"`
+	Added  *[]LibraryCover `json:"added,omitempty"`
+
+	// Other how many of added aren't in the manga's picked cover language (volume covers only)
+	Other    *int      `json:"other,omitempty"`
+	Warnings *[]string `json:"warnings,omitempty"`
 }
 
 // CoverFromRequest defines model for CoverFromRequest.
@@ -1205,7 +1208,13 @@ type CoverList struct {
 
 	// Default download.manga.cover_precedence (pinned, newest or a source order)
 	Default string `json:"default"`
-	Manga   int64  `json:"manga"`
+
+	// Kinds the types any library manga's covers have
+	Kinds *[]string `json:"kinds,omitempty"`
+
+	// Locales the languages any library manga's covers have
+	Locales *[]string `json:"locales,omitempty"`
+	Manga   int64     `json:"manga"`
 
 	// Precedence the manga's own precedence, absent when it follows the default
 	Precedence *string `json:"precedence,omitempty"`
@@ -1217,12 +1226,18 @@ type CoverPrecedenceRequest struct {
 	Precedence string `json:"precedence"`
 }
 
-// CoverVolumeRequest defines model for CoverVolumeRequest.
+// CoverVolumeRequest what is set of a cover, what is left out stays
 type CoverVolumeRequest struct {
 	Cover int64 `json:"cover"`
 
+	// Kind its type, free text, empty for none
+	Kind *string `json:"kind,omitempty"`
+
+	// Locale its language (ja, pt-br), empty for none
+	Locale *string `json:"locale,omitempty"`
+
 	// Volume 0 for the whole manga's
-	Volume float32 `json:"volume"`
+	Volume *float32 `json:"volume,omitempty"`
 }
 
 // DeleteRequest defines model for DeleteRequest.
@@ -1938,6 +1953,12 @@ type LibraryCover struct {
 	Hash   string `json:"hash"`
 	Height *int   `json:"height,omitempty"`
 	Id     int64  `json:"id"`
+
+	// Kind its type, free text (special, deluxe)
+	Kind *string `json:"kind,omitempty"`
+
+	// Locale its edition's language as its site writes it (ja, pt-br), absent when unknown
+	Locale *string `json:"locale,omitempty"`
 
 	// Phash its perceptual hash (dHash, hex), absent when it couldn't be decoded
 	Phash *string `json:"phash,omitempty"`

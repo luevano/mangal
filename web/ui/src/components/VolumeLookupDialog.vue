@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
@@ -40,6 +40,16 @@ const inUse = computed(() => props.list?.from && keyOf(props.list.from))
 const searched = computed(() =>
   [...candidates.entries()].filter(([, c]) => c.title !== undefined).map(([key]) => key)
 )
+// the language the volume covers are got in, "" for the site's default
+const locale = ref('')
+const locales = computed(() =>
+  [
+    ...new Set([
+      ...(locale.value ? [locale.value] : []),
+      ...[...candidates.values()].flatMap((c) => c.source?.locales ?? [])
+    ])
+  ].sort()
+)
 const params = computed(() => ({ params: { path: { id: props.manga } } }))
 
 async function add(from: VolumeFrom, title?: string, own = false) {
@@ -63,6 +73,7 @@ watch(
   (open) => {
     candidates.clear()
     if (!open) return
+    locale.value = props.list?.from?.locale ?? ''
     for (const s of props.list?.sources ?? []) void add(s, undefined, true)
     const from = props.list?.from
     if (from?.provider && !candidates.has(keyOf(from))) void add(from)
@@ -72,13 +83,22 @@ watch(
 async function use(c: Candidate) {
   const r = await action.run(
     () =>
-      ok(client.POST('/v1/library/mangas/{id}/volumes/lookup', { ...params.value, body: c.from })),
+      ok(
+        client.POST('/v1/library/mangas/{id}/volumes/lookup', {
+          ...params.value,
+          body: { ...c.from, locale: locale.value || undefined }
+        })
+      ),
     (r) =>
       t(
         'volumes.lookup.found',
         { n: r.found, provider: providers.name(r.used?.provider ?? '') },
         r.found
-      ) + (r.covers ? `, ${t('covers.new_n', { n: r.covers }, r.covers)}` : '')
+      ) +
+      (r.covers ? `, ${t('covers.new_n', { n: r.covers }, r.covers)}` : '') +
+      (r.covers_other
+        ? `. ${t('volumes.covers_other', { n: r.covers_other, language: locale.value }, r.covers_other)}`
+        : '')
   )
   if (r) emit('used', r)
 }
@@ -95,6 +115,17 @@ async function use(c: Candidate) {
     @close="emit('close')"
   >
     <p class="small text-secondary mb-2">{{ t('volumes.lookup.help') }}</p>
+    <label
+      v-if="locales.length"
+      class="d-inline-flex align-items-center gap-2 small mb-2"
+      :title="t('volumes.lookup.language_tip')"
+    >
+      {{ t('volumes.lookup.language') }}
+      <select v-model="locale" class="form-select form-select-sm w-auto" data-test="cover-language">
+        <option value="">{{ t('volumes.lookup.language_default') }}</option>
+        <option v-for="l in locales" :key="l" :value="l">{{ l }}</option>
+      </select>
+    </label>
     <ul class="list-group mb-1">
       <li v-if="!candidates.size" class="list-group-item px-2 py-1 small text-secondary">
         {{ t('volumes.lookup.no_own') }}
@@ -164,7 +195,10 @@ async function use(c: Candidate) {
               :class="{ 'opacity-50': !v.downloaded }"
               data-test="source-volume"
             >
-              <CoverImg size="pick" :src="v.cover ? imageURL(v.cover) : undefined" />
+              <CoverImg
+                size="pick"
+                :src="v.cover ? imageURL(v.by_locale?.[locale] ?? v.cover) : undefined"
+              />
               <div class="fw-semibold">{{ t('volumes.volume', { n: num(v.number) }) }}</div>
               <div class="text-secondary">
                 {{ t('volumes.chapters', { chapters: numberRanges(v.chapters) }) }}

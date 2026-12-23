@@ -3078,15 +3078,21 @@
     },
     "page": "Page",
     "whole_manga": "Whole manga",
-    "volume_tip": "Which volume it is the cover of",
-    "volume_title": "The volume this cover is of",
+    "volume_tip": "Set its volume, language and type.",
     "volume_field": "Volume (0 or empty for the whole manga)",
     "sort": {
       "label": "Order of the covers",
       "newest": "Newest first",
       "quality": "Best quality first",
       "volume": "By volume, the best first"
-    }
+    },
+    "tags_title": "Volume, language and type",
+    "language": "Language",
+    "language_field": "Language (ja, pt-br), empty if unknown",
+    "type": "Type",
+    "type_field": "Type (special, deluxe), empty for a regular one",
+    "filter_fields": "source, language, type",
+    "unset": "Not set"
   },
   "duplicates": {
     "crumb": "Duplicates",
@@ -5903,13 +5909,13 @@
     "title_field": "Title",
     "main_cover": "Main cover",
     "covers": "Get missing covers",
-    "covers_tip": "The cover of every volume that has none, from its providers that list them (MangaDex); those with nothing downloaded too",
+    "covers_tip": "The covers of volumes that have none, from the manga's providers that list them (MangaDex).",
     "lookup": {
       "button": "Look up volumes",
       "own": "its own",
       "elsewhere": "Compare with another manga",
       "title": "Volumes of {title}",
-      "help": "What each site says; only sites that know volumes are useful (MangaDex the most). Using one gets its volume covers too. What you set by hand stays, and later lookups use the one you pick.",
+      "help": "Using a site takes from it which volume each chapter is in, and the volume covers. No file changes until you make a volume file or apply a layout.",
       "checked": "Looked up",
       "none": "no volumes",
       "found": "{n} chapter with a volume, from {provider} | {n} chapters with a volume, from {provider}",
@@ -5919,8 +5925,11 @@
       "matched": "{n} of {all} chapters",
       "matched_tip": "How many of the downloaded chapters it has a volume for",
       "covers_n": "{n} cover | {n} covers",
-      "use": "Use",
-      "before": "picked before"
+      "use": "Use its volumes and covers",
+      "before": "picked before",
+      "language": "Cover language",
+      "language_default": "Site's default",
+      "language_tip": "The language to get volume covers in, remembered for this manga. A volume without it gets the default one."
     },
     "set": {
       "title": "Put chapter {chapters} in a volume | Put chapters {chapters} in a volume",
@@ -6065,7 +6074,10 @@
       "error": "Its chapters couldn't be listed: {why}",
       "unavailable": "It lists this but can't download it: {why}",
       "not_listed": "It doesn't list this chapter. | It doesn't list all of these chapters."
-    }
+    },
+    "covers_with": "Volumes with chapters",
+    "covers_every": "Every volume",
+    "covers_other": "{n} of them is in another language, as the site has none in {language}. | {n} of them are in another language, as the site has none in {language}."
   },
   "readers": {
     "title": "Readers",

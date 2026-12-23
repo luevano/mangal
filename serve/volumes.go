@@ -97,7 +97,7 @@ func (a *API) SetLibraryCoverVolume(ctx context.Context, request apiv1.SetLibrar
 		return nil, err
 	}
 	b := deref(request.Body)
-	list, err := c.Volumes.SetCover(ctx, request.Id, b.Cover, b.Volume)
+	list, err := c.Volumes.SetCover(ctx, request.Id, b.Cover, core.CoverTags{Volume: b.Volume, Locale: b.Locale, Kind: b.Kind})
 	if err != nil {
 		return nil, err
 	}

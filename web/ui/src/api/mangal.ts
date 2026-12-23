@@ -973,7 +973,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set the volume a library manga's cover is of */
+        /** Set the volume, language and type of a library manga's cover */
         put: operations["setLibraryCoverVolume"];
         post?: never;
         delete?: never;
@@ -4883,6 +4883,10 @@ export interface components {
             volume?: number;
             /** @description the volume was set by hand */
             volume_manual?: boolean;
+            /** @description its edition's language as its site writes it (ja, pt-br), absent when unknown */
+            locale?: string;
+            /** @description its type, free text (special, deluxe) */
+            kind?: string;
         };
         CoverList: {
             /** Format: int64 */
@@ -4892,6 +4896,10 @@ export interface components {
             precedence?: string;
             /** @description download.manga.cover_precedence (pinned, newest or a source order) */
             default: string;
+            /** @description the languages any library manga's covers have */
+            locales?: string[];
+            /** @description the types any library manga's covers have */
+            kinds?: string[];
         };
         CoverFetch: {
             added?: components["schemas"]["LibraryCover"][];
@@ -4901,6 +4909,8 @@ export interface components {
              */
             active?: number;
             warnings?: string[];
+            /** @description how many of added aren't in the manga's picked cover language (volume covers only) */
+            other?: number;
         };
         CoverFromRequest: {
             /** @description a metadata site (its key, code or name) or a provider id */
@@ -4919,6 +4929,7 @@ export interface components {
             /** Format: int64 */
             cover: number;
         };
+        /** @description what is set of a cover, what is left out stays */
         CoverVolumeRequest: {
             /** Format: int64 */
             cover: number;
@@ -4926,7 +4937,11 @@ export interface components {
              * Format: float
              * @description 0 for the whole manga's
              */
-            volume: number;
+            volume?: number;
+            /** @description its language (ja, pt-br), empty for none */
+            locale?: string;
+            /** @description its type, free text, empty for none */
+            kind?: string;
         };
         /** @description a chapter by its number */
         VolumeChapterRef: {
@@ -4950,6 +4965,8 @@ export interface components {
         VolumeFrom: {
             provider?: string;
             id?: string;
+            /** @description the language to get the volume covers in, absent for the site's default */
+            locale?: string;
         };
         VolumeInfo: {
             /** Format: float */
@@ -5039,6 +5056,8 @@ export interface components {
             /** @description how many volume covers it added */
             covers: number;
             covers_error?: string;
+            /** @description how many of the added covers aren't in the picked language */
+            covers_other?: number;
         };
         ReaderConn: {
             reader: string;
@@ -5175,6 +5194,8 @@ export interface components {
             downloaded: number;
             /** @description how many volumes it has a cover of */
             covers: number;
+            /** @description the languages of its volume covers */
+            locales?: string[];
         };
         SourceVolume: {
             /** Format: float */
@@ -5183,6 +5204,10 @@ export interface components {
             downloaded: number;
             /** @description the image's url */
             cover?: string;
+            /** @description the image's url in each language */
+            by_locale?: {
+                [key: string]: string;
+            };
         };
         VolumeEntry: {
             /** Format: float */

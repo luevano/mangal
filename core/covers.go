@@ -90,6 +90,10 @@ type CoverList struct {
 	// Precedence is the manga's own, "" when it follows Default (the setting).
 	Precedence string `json:"precedence,omitempty"`
 	Default    string `json:"default"`
+	// Locales and Kinds are the languages and types any library manga's covers have, to
+	// suggest.
+	Locales []string `json:"locales,omitempty"`
+	Kinds   []string `json:"kinds,omitempty"`
 }
 
 // CoverFetch is what a Fetch or an AddFrom did.
@@ -99,6 +103,8 @@ type CoverFetch struct {
 	// Active is the cover made active, 0 when it stayed.
 	Active   int64    `json:"active,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
+	// Other is how many of Added aren't in the manga's picked cover language.
+	Other int `json:"other,omitempty"`
 }
 
 type localCovers struct{ core *Core }
@@ -117,7 +123,11 @@ func (l localCovers) List(_ context.Context, manga int64) (CoverList, error) {
 	if err != nil {
 		return CoverList{}, err
 	}
-	return CoverList{Manga: manga, Covers: list, Precedence: own, Default: config.Download.Manga.CoverPrecedence.Get()}, nil
+	locales, kinds, err := lib.CoverTagValues()
+	if err != nil {
+		return CoverList{}, err
+	}
+	return CoverList{Manga: manga, Covers: list, Precedence: own, Default: config.Download.Manga.CoverPrecedence.Get(), Locales: locales, Kinds: kinds}, nil
 }
 
 func (l localCovers) Image(_ context.Context, manga, cover int64) ([]byte, error) {
@@ -242,7 +252,13 @@ func (l localCovers) AddFrom(ctx context.Context, manga int64, from CoverFrom) (
 			if err != nil {
 				return storage.Cover{}, err
 			}
-			return c.addCover(ctx, m, source, coverVolume(list[i].Volume), data)
+			cv, err := c.addCover(ctx, m, source, coverVolume(list[i].Volume), data)
+			// one had already keeps what it has
+			if locale := list[i].Locale; err == nil && locale != "" && cv.Locale == "" {
+				cv.Locale = locale
+				err = c.env.Storage.Library().SetCoverTags(m.ID, cv.ID, &locale, nil)
+			}
+			return cv, err
 		}()
 		if ctx.Err() != nil {
 			return res, ctx.Err()
