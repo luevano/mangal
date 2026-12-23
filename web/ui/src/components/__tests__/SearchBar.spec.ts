@@ -58,7 +58,7 @@ describe('SearchBar', () => {
   it('history: the last searches on focus, narrowed by typing, picked, forgotten', async () => {
     const w = mount(SearchBar, {
       props: {
-        history: 'mangas',
+        history: 'mangas' as const,
         modelValue: 'One Piece',
         'onUpdate:modelValue': (v: string) => w.setProps({ modelValue: v })
       }

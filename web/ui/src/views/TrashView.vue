@@ -33,7 +33,7 @@ const { data, loading, error } = useLoad(
   [() => changes.version]
 )
 const table = useTable(
-  computed(() => data.value?.batches.toReversed()),
+  computed(() => data.value && [...data.value.batches].reverse()),
   {
     batch: { sort: (b) => b.name },
     chapters: { sort: chapters },

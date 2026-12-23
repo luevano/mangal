@@ -111,7 +111,7 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
           </select>
         </template>
       </div>
-      <UnfoldBox :open="notReady.length"
+      <UnfoldBox :open="notReady.length > 0"
         ><div class="d-flex flex-wrap gap-2 align-items-center mb-2" data-test="upscaler-setup">
           <template v-for="u in notReady" :key="u.tool">
             <SettingLink v-if="canConfig" :setting="u.key">{{

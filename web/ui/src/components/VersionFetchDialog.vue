@@ -351,7 +351,7 @@ function submit() {
             id-prefix="vf"
           />
           <HelpText>{{ t('version_fetch.processing_help') }}</HelpText>
-          <UnfoldBox :open="steps"
+          <UnfoldBox :open="!!steps"
             ><div class="form-check mt-2 mb-0">
               <input
                 id="vf-preview"

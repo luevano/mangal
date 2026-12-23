@@ -1852,7 +1852,7 @@ const watchOf = (s: LibrarySource) =>
         </p>
       </ExpandLine>
     </template>
-    <UnfoldBox :open="mergeOther">
+    <UnfoldBox :open="!!mergeOther">
       <div class="small text-secondary mb-1">{{ t('library.merge_keep') }}</div>
       <ChoiceBoxes v-model="mergeKeepThis" :choices="mergeSides" test="merge-keep" columns />
     </UnfoldBox>
