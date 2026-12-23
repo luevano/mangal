@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import client, { ok } from '@/api/client'
+import { useChanges } from '@/stores/changes'
 import { ApiError, errorMessage } from '@/api/errors'
 import { chapterFileURL, libraryPageURL, providerPageURL } from '@/api/urls'
 import type { ChapterPages } from '@/api/schemas'
@@ -337,12 +338,14 @@ async function remotePosition(chapter: string) {
 // right away when the chapter is left; not in incognito
 let pending: { chapter: string; page: number; pages: number; at: number } | undefined
 let pushTimer: ReturnType<typeof setTimeout> | undefined
+const changes = useChanges()
+let saving: Promise<unknown> | undefined
 function pushPosition() {
   clearTimeout(pushTimer)
   const p = pending
   pending = undefined
   if (!p) return
-  client
+  saving = client
     .PUT('/v1/reader/position', {
       body: {
         chapter: p.chapter,
@@ -365,7 +368,8 @@ watch(index, (i) => {
   }
 })
 watch(shown, (pages) => {
-  view.value = { ...unzoomed }
+  // zoomed out stays so for the next pages
+  if (view.value.scale > 1) view.value = { ...unzoomed }
   if (count.value && pages.includes(count.value - 1)) record()
 })
 
@@ -622,13 +626,13 @@ function onDoubleClick(e: MouseEvent) {
   const el = e.currentTarget as HTMLElement
   const rect = el.getBoundingClientRect()
   if (
-    view.value.scale === 1 &&
+    view.value.scale <= 1 &&
     zoneAction(e.clientX - rect.left, rect.width, settings.value.mode) !== 'menu'
   )
     return
   // the two clicks toggled the menu twice
   const c = center(e.clientX, e.clientY)
-  view.value = view.value.scale > 1 ? { ...unzoomed } : clamped(zoomAt(view.value, 2.5, c.x, c.y))
+  view.value = view.value.scale !== 1 ? { ...unzoomed } : clamped(zoomAt(view.value, 2.5, c.x, c.y))
 }
 const zoomStyle = computed(() =>
   view.value.scale === 1
@@ -705,6 +709,8 @@ function onWheelWindow(e: WheelEvent) {
 }
 onUnmounted(() => {
   pushPosition()
+  // the page gone back to may have asked before it was saved
+  void saving?.then(() => changes.bump())
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('resize', onResize)
@@ -835,8 +841,9 @@ watch([title, chapter], () => {
         <label class="form-check-label" for="incog"><i class="bi bi-incognito" /></label>
       </div>
       <button
-        v-if="paged && !pdf"
+        v-if="!pdf"
         class="btn btn-sm"
+        :disabled="!paged"
         :class="settings.double ? 'btn-light' : 'btn-outline-light'"
         :title="t('reader.double')"
         data-test="double"

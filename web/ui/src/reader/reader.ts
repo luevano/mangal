@@ -238,7 +238,7 @@ export const maxZoom = 5
 // zoomAt scales the view by factor keeping the point (cx, cy) where it is (px from the
 // container's center); back at 1 it's centered again.
 export function zoomAt(v: View, factor: number, cx = 0, cy = 0): View {
-  const scale = Math.min(Math.max(v.scale * factor, 1), maxZoom)
+  const scale = stripZoom(v.scale, factor)
   if (scale === 1) return { ...unzoomed }
   const k = scale / v.scale
   return { scale, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }
@@ -246,8 +246,9 @@ export function zoomAt(v: View, factor: number, cx = 0, cy = 0): View {
 
 // clampPan keeps the zoomed image over the container (width and height in px).
 export function clampPan(v: View, width: number, height: number): View {
-  const mx = ((v.scale - 1) * width) / 2
-  const my = ((v.scale - 1) * height) / 2
+  // smaller than the screen: in the middle
+  const mx = Math.max(0, ((v.scale - 1) * width) / 2)
+  const my = Math.max(0, ((v.scale - 1) * height) / 2)
   return {
     scale: v.scale,
     x: Math.min(Math.max(v.x, -mx), mx),
