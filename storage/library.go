@@ -713,14 +713,15 @@ WHERE EXISTS (SELECT 1 FROM downloads d WHERE d.chapter_id = c.id) ORDER BY c.ma
 }
 
 // ChapterHosts are the hosts of the recorded downloads' chapter URLs by provider and
-// manga id: the site a manga id is from (an old provider id's site, e.g.).
+// manga id: the site a manga id is from (an old provider id's site, e.g.). Not of the ones
+// linked after their download (OriginSet): their URL says nothing of that id.
 func (l Library) ChapterHosts() (map[[2]string][]string, error) {
 	type row struct{ provider, mangaID, url string }
 	rows, err := queryAll(l.DB, func(rows *sql.Rows) (row, error) {
 		var r row
 		err := rows.Scan(&r.provider, &r.mangaID, &r.url)
 		return r, err
-	}, `SELECT DISTINCT provider, manga_id, chapter_url FROM downloads WHERE provider != '' AND manga_id != '' AND chapter_url != ''`)
+	}, `SELECT DISTINCT provider, manga_id, chapter_url FROM downloads WHERE provider != '' AND manga_id != '' AND chapter_url != '' AND origin_note != ?`, OriginSet)
 	if err != nil {
 		return nil, fmt.Errorf("library chapter urls: %w", err)
 	}

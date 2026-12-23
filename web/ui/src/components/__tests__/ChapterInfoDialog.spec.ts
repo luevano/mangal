@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, config } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 const details = {
@@ -79,6 +79,8 @@ const details = {
     }
   ]
 }
+
+Object.assign(config.global.stubs, { RouterLink: RouterLinkStub })
 
 describe('ChapterInfoDialog', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -182,7 +184,10 @@ describe('ChapterInfoDialog', () => {
     await flushPromises()
     expect(w.find('[data-test=info-path]').text()).toBe('/lib/B/.versions/1-cd.cbz')
     expect(w.find('[data-test=info-provider]').text()).toContain('q')
-    expect(w.find('[data-test=info-origin-manga]').text()).toBe('B (Official Colored)')
+    expect(w.find('[data-test=info-origin-manga]').text()).toContain('B (Official Colored)')
+    // its own manga there, not one the chapter's record links
+    expect(w.find('[data-test=info-manga-page]').exists()).toBe(true)
+    expect(w.find('[data-test=info-link]').exists()).toBe(false)
     expect(w.find('[data-test=info-origin-manga] strong').text()).toBe('(Official Colored)')
     expect(w.find('[data-test=info-origin-chapter]').text()).toBe('1 · One (colored)')
     expect(w.find('[data-test=external-link]').attributes('href')).toBe('https://q/c/1')
@@ -190,5 +195,45 @@ describe('ChapterInfoDialog', () => {
     expect(w.find('[data-test=info-diff]').text()).toContain('pages: 4 → 5 (+1)')
     await w.find('[data-test=info-compare]').trigger('click')
     expect(w.emitted('compare')?.[0]?.map((v) => (v as { id: number }).id)).toEqual([3, 2])
+  })
+
+  // the bug: a MangaSee chapter's page opened a site that's gone, and nothing linked it
+  it("a chapter of its provider's old site: no dead link, linked from here", async () => {
+    setActivePinia(createPinia())
+    const download = {
+      ...details.download,
+      manga_id: '',
+      chapter_url: 'https://old/c/1',
+      old_site: 'Old',
+      unlinked: true
+    }
+    vi.stubGlobal('fetch', async (input: Request | string) =>
+      String(typeof input === 'string' ? input : input.url).includes('/chapter-info')
+        ? Response.json({ ...details, download, versions: [] })
+        : Response.json([{ id: 'p', name: 'Pee' }])
+    )
+    const NativeRequest = globalThis.Request
+    vi.stubGlobal(
+      'Request',
+      class extends NativeRequest {
+        constructor(input: RequestInfo | URL, init?: RequestInit) {
+          super(
+            typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+            init
+          )
+        }
+      }
+    )
+    vi.resetModules()
+    const { default: ChapterInfoDialog } = await import('../ChapterInfoDialog.vue')
+    const w = mount(ChapterInfoDialog, {
+      props: { open: true, manga: 7, path: '/lib/B/1.cbz', title: '1', canLink: true }
+    })
+    await flushPromises()
+    expect(w.find('[data-test=external-link]').exists()).toBe(false)
+    expect(w.find('[data-test=info-old-site]').text()).toBe('downloaded from Old')
+    expect(w.find('[data-test=info-manga-page]').exists()).toBe(false)
+    await w.find('[data-test=info-link]').trigger('click')
+    expect(w.emitted('link')).toHaveLength(1)
   })
 })

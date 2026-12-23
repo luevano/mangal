@@ -138,7 +138,7 @@ func (c *Core) disks(fail func(string, error)) []health.Disk {
 		}
 		index[u.ID] = len(out)
 		low := minFree > 0 && u.Free < minFree || minPercent > 0 && u.Total > 0 && u.Free*100 < u.Total*minPercent
-		out = append(out, health.Disk{Uses: []string{use.name}, Total: u.Total, Free: u.Free, Low: low})
+		out = append(out, health.Disk{Uses: []string{use.name}, Mount: u.Mount, Total: u.Total, Free: u.Free, Low: low})
 	}
 	return out
 }

@@ -332,14 +332,14 @@ func TestSourceCheckRun(t *testing.T) {
 
 func TestStatusWithoutAdmin(t *testing.T) {
 	s := health.Status{
-		Disks:        []health.Disk{{Uses: []string{"library", "logs"}}, {Uses: []string{"logs"}}},
+		Disks:        []health.Disk{{Uses: []string{"library", "logs"}, Mount: "/mnt/a"}, {Uses: []string{"logs"}}},
 		Logs:         health.Folder{Count: 2, Bytes: 7},
 		Days:         []storage.StorageDay{{Day: "d", Logs: 5, Library: 1}},
 		Accounts:     []health.Account{{Service: "AniList"}},
 		FlareSolverr: &health.FlareSolverr{},
 	}
 	got := withoutAdmin(s)
-	if len(got.Disks) != 1 || len(got.Disks[0].Uses) != 1 || got.Logs.Count != 0 || got.Days[0].Logs != 0 || got.Days[0].Library != 1 ||
+	if len(got.Disks) != 1 || len(got.Disks[0].Uses) != 1 || got.Disks[0].Mount != "" || got.Logs.Count != 0 || got.Days[0].Logs != 0 || got.Days[0].Library != 1 ||
 		got.Accounts != nil || got.FlareSolverr != nil {
 		t.Errorf("%+v", got)
 	}

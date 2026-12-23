@@ -677,6 +677,13 @@ async function markChapters(which: string, unread = false) {
 }
 // the site manga of the selected chapters, all from one provider (library origin)
 const originOpen = ref(false)
+// or a chapter's, from its info: it and those not linked like it
+const linkFrom = ref<{ path: string; provider: string }>()
+function linkChapter(c: LibraryChapter) {
+  linkFrom.value = { path: c.download.path, provider: c.download.provider }
+  infoOf.value = undefined
+  originOpen.value = true
+}
 const selectedChapters = computed(() =>
   sorted.value.filter((c) => selected.value.has(c.download.path))
 )
@@ -1142,7 +1149,7 @@ const watchOf = (s: LibrarySource) =>
                   : t('library.chapters.origin_one_provider')
               "
               data-test="origin-selected"
-              @click="originOpen = true"
+              @click="((linkFrom = undefined), (originOpen = true))"
             >
               {{ t('library.chapters.set_origin') }}{{ ofSelected(selectedChapters) }}
             </button>
@@ -1667,6 +1674,8 @@ const watchOf = (s: LibrarySource) =>
     @close="infoOf = undefined"
     :can-fetch="canFetch"
     @compare="(v, base) => ((infoOf = undefined), openCompare(v, base))"
+    :can-link="st.allows('POST /v1/library/mangas/{id}/origin')"
+    @link="linkChapter(infoOf!.c)"
     @original="(from) => (openFetch([infoOf!.c], from), (infoOf = undefined))"
   />
 
@@ -1809,9 +1818,10 @@ const watchOf = (s: LibrarySource) =>
     :open="originOpen"
     :manga="id"
     :title="manga?.title ?? ''"
-    :provider="selectedProviders[0] ?? ''"
-    :paths="selectedChapters.map((c) => c.download.path)"
-    :left-out="leftOut(notDownloaded)"
+    :provider="linkFrom?.provider ?? selectedProviders[0] ?? ''"
+    :path="linkFrom?.path"
+    :paths="linkFrom ? undefined : selectedChapters.map((c) => c.download.path)"
+    :left-out="linkFrom ? '' : leftOut(notDownloaded)"
     @close="originOpen = false"
   />
 

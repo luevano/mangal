@@ -2,6 +2,7 @@
 import { stateClass } from '@/composables/jobKinds'
 import { computed, ref } from 'vue'
 import type { HealthReport, HealthStatus } from '@/api/schemas'
+import FileChip from '@/components/FileChip.vue'
 import GoToCard from '@/components/GoToCard.vue'
 import LoadState from '@/components/LoadState.vue'
 import ProviderName from '@/components/ProviderName.vue'
@@ -420,8 +421,14 @@ const bars = computed<Bar[]>(() => {
             <title>{{ p.tip }}</title>
           </rect>
         </svg>
-        <div v-for="(b, i) in bars" :key="b.key" data-test="disk">
-          <div v-if="b.disk" class="d-flex small">
+        <div
+          v-for="(b, i) in bars"
+          :key="b.key"
+          :class="{ 'border-top pt-2 mt-3': i }"
+          data-test="disk"
+        >
+          <div v-if="b.disk" class="d-flex gap-2 small">
+            <FileChip v-if="b.disk.mount" :path="b.disk.mount" />
             <span class="me-auto">{{ b.key }}</span>
             <span
               :class="b.disk.low ? 'text-danger fw-semibold' : 'text-secondary'"

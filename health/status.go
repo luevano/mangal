@@ -100,9 +100,11 @@ func (s Status) Storage() []StoragePiece {
 // Disk is a file system and what's on it.
 type Disk struct {
 	// Uses are what's on it: library, data, cache, logs.
-	Uses  []string `json:"uses"`
-	Total int64    `json:"total"`
-	Free  int64    `json:"free"`
+	Uses []string `json:"uses"`
+	// Mount is where it's mounted, "" when unknown (or not an admin's to see).
+	Mount string `json:"mount,omitempty"`
+	Total int64  `json:"total"`
+	Free  int64  `json:"free"`
 	// Low is free space under the health.disk_free_* settings (A4).
 	Low bool `json:"low,omitempty"`
 }

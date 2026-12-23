@@ -219,6 +219,7 @@ func withoutAdmin(s health.Status) health.Status {
 	s.Accounts, s.FlareSolverr, s.Logs = nil, nil, health.Folder{}
 	var disks []health.Disk
 	for _, d := range s.Disks {
+		d.Mount = ""
 		if d.Uses = slices.DeleteFunc(slices.Clone(d.Uses), func(u string) bool { return u == "logs" }); len(d.Uses) != 0 {
 			disks = append(disks, d)
 		}

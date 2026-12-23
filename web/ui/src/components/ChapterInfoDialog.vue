@@ -4,6 +4,7 @@ import ExternalLink from '@/components/ExternalLink.vue'
 import FileChip from '@/components/FileChip.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { chapterFileURL } from '@/api/urls'
@@ -18,6 +19,7 @@ import VersionBadges from '@/components/VersionBadges.vue'
 import VersionLabel from '@/components/VersionLabel.vue'
 import { useLoad } from '@/composables/useLoad'
 import { num, size } from '@/composables/format'
+import { useChanges } from '@/stores/changes'
 import { useProviders } from '@/stores/providers'
 import {
   comparable,
@@ -44,13 +46,17 @@ const props = defineProps<{
   version?: number
   mangaTitle?: string
   canFetch?: boolean
+  canLink?: boolean
 }>()
 const emit = defineEmits<{
   close: []
   compare: [v: ChapterVersion, base: ChapterVersion]
   original: [from: { provider: string; manga_id: string }]
+  // link the chapter to the manga it came from (OriginDialog)
+  link: []
 }>()
 const { t } = useI18n()
+const changes = useChanges()
 const details = useLoad(
   () =>
     props.open && props.path
@@ -60,7 +66,7 @@ const details = useLoad(
           })
         )
       : Promise.resolve(undefined),
-  [() => props.open, () => props.path]
+  [() => props.open, () => props.path, () => changes.version]
 )
 const versions = computed(() => details.data.value?.versions ?? [])
 const active = computed(() => versions.value.find((v) => v.active))
@@ -93,15 +99,25 @@ const origin = computed(() => {
       chapter: d.chapter_title,
       number: d.chapter,
       url: d.chapter_url,
-      at: d.downloaded
+      at: d.downloaded,
+      manga_id: d.manga_id,
+      old_site: d.old_site,
+      unlinked: d.unlinked,
+      record: true
     }
+  // the chapter's record knows its link, a version from elsewhere only its own manga id
+  const record = o.provider === d.provider && (o.chapter_url ?? '') === (d.chapter_url ?? '')
   return {
     provider: o.provider ?? '',
     manga: o.manga_title ?? '',
     chapter: o.chapter_title ?? '',
     number: o.chapter,
     url: o.chapter_url ?? '',
-    at: o.created
+    at: o.created,
+    manga_id: record ? d.manga_id : o.manga_id,
+    old_site: record ? d.old_site : undefined,
+    unlinked: record ? d.unlinked : !o.manga_id,
+    record
   }
 })
 const titleParts = computed(() => titleRest(origin.value.manga, props.mangaTitle))
@@ -214,8 +230,20 @@ const diff = computed(() =>
           <span v-if="origin.provider" class="badge text-bg-light border fw-normal"
             ><ProviderName :id="origin.provider" data-test="info-provider"
           /></span>
+          <span
+            v-if="origin.old_site"
+            class="ms-1 text-secondary"
+            :title="
+              t('chapter.info.old_site_tip', {
+                site: origin.old_site,
+                provider: providers.name(origin.provider)
+              })
+            "
+            data-test="info-old-site"
+            >{{ t('chapter.info.old_site', { site: origin.old_site }) }}</span
+          >
           <ExternalLink
-            v-if="origin.url"
+            v-else-if="origin.url"
             class="ms-1 py-0"
             :href="origin.url"
             :title="t('chapter.info.chapter_page_title')"
@@ -229,6 +257,40 @@ const diff = computed(() =>
             >{{ titleParts[0] }}<strong v-if="titleParts[1]">{{ titleParts[1] }}</strong></template
           >
           <span v-else class="text-secondary">{{ t('chapter.info.not_recorded') }}</span>
+          <template v-if="origin.provider && !providers.offReason(origin.provider)">
+            <span
+              v-if="origin.unlinked"
+              class="badge text-bg-warning ms-2"
+              :title="t('chapter.info.unlinked_tip', { provider: providers.name(origin.provider) })"
+              data-test="info-unlinked"
+              >{{ t('chapter.info.unlinked') }}</span
+            >
+            <RouterLink
+              v-else-if="origin.manga_id"
+              class="btn btn-sm btn-outline-secondary py-0 ms-2"
+              :to="{
+                name: 'provider-manga',
+                params: { provider: origin.provider, manga: origin.manga_id }
+              }"
+              target="_blank"
+              :title="
+                t('chapter.info.manga_page_tip', { provider: providers.name(origin.provider) })
+              "
+              data-test="info-manga-page"
+              >{{ t('chapter.info.manga_page') }}<i class="bi bi-box-arrow-up-right ms-1"
+            /></RouterLink>
+            <button
+              v-if="origin.record && canLink"
+              type="button"
+              class="opens btn btn-sm py-0 ms-1"
+              :class="origin.unlinked ? 'btn-outline-primary' : 'btn-outline-secondary'"
+              :title="t('chapter.info.link_tip', { provider: providers.name(origin.provider) })"
+              data-test="info-link"
+              @click="emit('link')"
+            >
+              {{ t(origin.unlinked ? 'chapter.info.link' : 'chapter.info.relink') }}
+            </button>
+          </template>
         </dd>
         <dt class="col-sm-3">{{ t('chapter.info.chapter_there') }}</dt>
         <dd class="col-sm-9" data-test="info-origin-chapter">

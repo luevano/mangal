@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, config } from '@vue/test-utils'
+
+Object.assign(config.global.stubs, { RouterLink: RouterLinkStub })
 
 describe('MultiSearch', () => {
   beforeEach(() => localStorage.clear())

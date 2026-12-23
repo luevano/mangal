@@ -59,7 +59,8 @@ func TestOrigin(t *testing.T) {
 	}
 	m := addManga(t, c, filepath.Join("Src", "Berserk"), "src", "s1", "Berserk", 1, 2, 3, 4)
 	lib := c.env.Storage.Library()
-	if _, err := lib.DB.Exec(`UPDATE downloads SET provider = 'op', manga_id = '' WHERE chapter IN (1, 2, 3)`); err != nil {
+	if _, err := lib.DB.Exec(`UPDATE downloads SET provider = CASE WHEN chapter < 4 THEN 'op' ELSE provider END,
+		manga_id = CASE WHEN chapter < 4 THEN '' ELSE manga_id END, chapter_url = 'https://old.example/' || chapter`); err != nil {
 		t.Fatal(err)
 	}
 	ids := func() map[float32]string {
@@ -97,6 +98,11 @@ func TestOrigin(t *testing.T) {
 	}
 	if after, _ := c.manga(m.ID); len(after.Sources) != 1 || after.Path() != m.Path() {
 		t.Errorf("the manga changed: %+v", after)
+	}
+
+	// linked after their download, their URL (an old site's) says nothing of the new id
+	if hosts, err := lib.ChapterHosts(); err != nil || len(hosts[[2]string{"op", "om"}]) != 0 || len(hosts[[2]string{"src", "s1"}]) != 1 {
+		t.Errorf("hosts %v %v", hosts, err)
 	}
 
 	// the rest without an id, from a search of the title; a picked manga isn't asked again
