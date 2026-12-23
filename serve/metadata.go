@@ -45,8 +45,8 @@ var metadataSites = []struct{ code, key, website, icon string }{
 	{string(lmmeta.IDCodeMyAnimeList), "myanimelist", "https://myanimelist.net/", "https://cdn.myanimelist.net/images/favicon.ico"},
 	// its only <link rel="icon">, no raster one
 	{string(lmmeta.IDCodeMangaUpdates), "mangaupdates", "https://www.mangaupdates.com/", "https://www.mangaupdates.com/images/manga-updates.svg"},
-	// only its ids are known (MangaDex's links), it has no API to search
-	{string(lmmeta.IDCodeAnimePlanet), "animeplanet", "https://www.anime-planet.com/", ""},
+	// Anime-Planet isn't here: it blocks every request that isn't a browser's, its ids (from
+	// MangaDex's links) are only links
 	// not a metadata site: the notifications' service, among the server's accounts
 	{"discord", "discord", "https://discord.com/", "https://discord.com/assets/favicon.ico"},
 }
