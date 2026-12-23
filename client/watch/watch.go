@@ -350,6 +350,7 @@ type AddOptions struct {
 	// gone); it's paused unless Enabled says otherwise.
 	Offline bool
 	Title   string
+	// Enabled false adds it paused, nil is started (paused when Offline).
 	Enabled *bool
 
 	Provider string
@@ -403,7 +404,7 @@ func (s *Service) Add(ctx context.Context, opts AddOptions) (Watch, error) {
 		Provider: info.ID,
 		MangaID:  manga.Info().ID,
 		Title:    manga.Info().Title,
-		Enabled:  true,
+		Enabled:  opts.Enabled == nil || *opts.Enabled,
 		Schedule: opts.Schedule,
 		Gaps:     s.Options.Gaps,
 		From:     opts.From,

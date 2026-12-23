@@ -253,6 +253,16 @@ func TestHold(t *testing.T) {
 	}
 }
 
+func TestAddPaused(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.source("p", &fakeManga{info: mangadata.MangaInfo{ID: "new", Title: "New"}})
+	off := false
+	if w, err := e.svc.Add(ctx, AddOptions{Provider: "p", MangaID: "new", Enabled: &off}); err != nil || w.Enabled {
+		t.Errorf("added paused: enabled %v, %v", w.Enabled, err)
+	}
+}
+
 func TestHoldWithoutLibraryManga(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
