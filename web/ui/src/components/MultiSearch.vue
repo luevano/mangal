@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import type { Manga, Provider } from '@/api/schemas'
 import SearchBar from '@/components/SearchBar.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import { useMultiSearch } from '@/composables/multiSearch'
 import { useProviders } from '@/stores/providers'
 import { searchPicksKey, useSearchPicks } from '@/stores/searchPicks'
@@ -55,7 +56,9 @@ const picksKey = props.page ? searchPicksKey : picks.copy(searchPicksKey)
 const loadError = ref('')
 const input = ref(props.one ? '' : (props.query ?? ''))
 watch(input, (q) => emit('input', q))
-const { results, search, searchOne, clear } = useMultiSearch()
+const { results, search, searchOne, clear, stop } = useMultiSearch()
+// the next page's code waits for the connections its searches hold
+if (props.page) onBeforeRouteLeave(stop)
 const listed = computed(() =>
   providers.enabled.filter((p) => p.id !== props.exclude && (!props.only || p.id === props.only))
 )

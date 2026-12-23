@@ -71,8 +71,13 @@ export function useMultiSearch() {
     providers.forEach((p) => void searchOne(p.id, q))
   }
 
+  // the requests still going stop, what's found stays
+  function stop() {
+    aborts.forEach((ctl) => ctl.abort())
+  }
+
   onScopeDispose(clear)
-  return { results, search, searchOne, clear }
+  return { results, search, searchOne, clear, stop }
 }
 
 // storedProviders are the provider ids ticked last under the key, undefined when none

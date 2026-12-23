@@ -211,10 +211,16 @@ function picked(r: MetadataResult, src: MetadataSource, before?: MetadataResult)
     r.source,
     r.id,
     current
-      ? t('metadata.title.replace', { site: src.name, old: current.id, id: r.id, title: r.title })
-      : t('metadata.title.bind', { site: src.name, id: r.id, title: r.title }),
+      ? t(r.title ? 'metadata.title.replace' : 'metadata.title.replace_untitled', {
+          site: src.name,
+          old: current.id,
+          id: r.id,
+          title: r.title
+        })
+      : t('metadata.title.bind', { site: src.name, id: r.id, title: r.title || props.title || '' }),
     t(current ? 'plan.verb.rebind' : 'plan.verb.bind'),
-    { source: r.source, had: !!current, before, after: r }
+    // an id typed by hand has no card to compare
+    r.title ? { source: r.source, had: !!current, before, after: r } : undefined
   )
 }
 function unbind(m: MetaID) {

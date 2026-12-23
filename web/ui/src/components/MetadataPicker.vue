@@ -7,6 +7,7 @@ import { errorMessage } from '@/api/errors'
 import type { MetadataResult, MetadataSource } from '@/api/schemas'
 import { sourceSearchURL } from '@/composables/format'
 import SiteIcon from '@/components/SiteIcon.vue'
+import HelpText from '@/components/HelpText.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import ExpandLine from '@/components/ExpandLine.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
@@ -55,6 +56,19 @@ const searches = ref<SourceResults[]>([])
 const error = ref('')
 const loadingDetails = ref<MetadataResult>()
 let abort: AbortController | undefined
+
+// a site without its API client can't be searched, but an id of it can still be bound (the server
+// takes it unchecked): typed, or its page's link
+const ids = ref<Record<string, string>>({})
+function idOf(s: MetadataSource) {
+  const text = (ids.value[s.code] ?? '').trim()
+  const id = text.startsWith(s.url) ? text.slice(s.url.length).split(/[/?#]/)[0]! : text
+  return /^[1-9]\d*$/.test(id) ? id : ''
+}
+function pickID(s: MetadataSource) {
+  const id = idOf(s)
+  if (id) emit('pick', { source: s.code, id, title: '', url: s.url + id, score: 1, bad: false }, s)
+}
 
 // the one asked for first
 const sources = computed(() =>
@@ -158,6 +172,7 @@ watch(
       return
     }
     q.value = props.query ?? ''
+    ids.value = {}
     searches.value = []
     error.value = ''
     if (!all.value.length) {
@@ -181,12 +196,13 @@ onScopeDispose(() => abort?.abort())
     :title="title"
     :open="open"
     size="medium"
-    tall
+    :tall="!sources.length || enabled.length > 0"
     data-test="metadata-picker"
     @close="emit('close')"
   >
     <div>
       <SearchBar
+        v-if="!sources.length || enabled.length"
         v-model="q"
         small
         history="metadata"
@@ -196,38 +212,70 @@ onScopeDispose(() => abort?.abort())
         data-test="metadata-query"
         @submit="search"
       />
-      <p
-        v-for="s in sources.filter((s) => !s.enabled)"
-        :key="s.code"
-        class="small text-secondary mb-1"
-        :title="s.reason"
-        data-test="metadata-off"
-      >
-        <i class="bi bi-slash-circle me-1" /><SiteIcon :source="s.code" />
-        {{ t('metadata.picker.not_searched', { site: s.name }) }}
-        <template v-if="needsClient(s)">
-          {{ t('metadata.picker.needs_client') }}
-          <SettingLink
-            v-if="st.allows('PUT /v1/accounts/clients/{source}')"
-            class="ms-1"
-            :to="{ name: 'accounts' }"
-            @click="emit('close')"
-            >{{ t('metadata.picker.set_up') }}</SettingLink
-          >
-          <template v-else>{{ t('metadata.picker.ask_set_up') }}</template>
-        </template>
-        <template v-else>
-          {{ t('metadata.picker.turned_off') }}
-          <SettingLink
-            v-if="st.allows('PUT /v1/config/{key}')"
-            class="ms-1"
-            :setting="`metadata.${s.key}.enabled`"
-            @click="emit('close')"
-            >{{ t('metadata.picker.turn_on') }}</SettingLink
-          >
-          <template v-else>{{ t('metadata.picker.ask_turn_on') }}</template>
-        </template>
-      </p>
+      <template v-for="s in sources.filter((s) => !s.enabled)" :key="s.code">
+        <p class="small text-secondary mb-1" :title="s.reason" data-test="metadata-off">
+          <i class="bi bi-slash-circle me-1" /><SiteIcon :source="s.code" />
+          {{ t('metadata.picker.not_searched', { site: s.name }) }}
+          <template v-if="needsClient(s)">
+            {{ t('metadata.picker.needs_client') }}
+            <SettingLink
+              v-if="st.allows('PUT /v1/accounts/clients/{source}')"
+              class="ms-1"
+              :to="{ name: 'accounts' }"
+              @click="emit('close')"
+              >{{ t('metadata.picker.set_up') }}</SettingLink
+            >
+            <template v-else>{{ t('metadata.picker.ask_set_up') }}</template>
+          </template>
+          <template v-else>
+            {{ t('metadata.picker.turned_off') }}
+            <SettingLink
+              v-if="st.allows('PUT /v1/config/{key}')"
+              class="ms-1"
+              :setting="`metadata.${s.key}.enabled`"
+              @click="emit('close')"
+              >{{ t('metadata.picker.turn_on') }}</SettingLink
+            >
+            <template v-else>{{ t('metadata.picker.ask_turn_on') }}</template>
+          </template>
+        </p>
+        <form v-if="needsClient(s)" class="mb-3" @submit.prevent="pickID(s)">
+          <div class="input-group input-group-sm">
+            <input
+              v-model="ids[s.code]"
+              class="form-control"
+              :class="{ 'is-invalid': ids[s.code]?.trim() && !idOf(s) }"
+              :placeholder="t('metadata.picker.by_id', { site: s.name })"
+              :aria-label="t('metadata.picker.by_id', { site: s.name })"
+              :title="
+                ids[s.code]?.trim() && !idOf(s)
+                  ? t('metadata.picker.by_id_bad', { site: s.name })
+                  : undefined
+              "
+              data-test="metadata-id"
+            />
+            <button
+              type="submit"
+              class="btn btn-outline-primary"
+              :disabled="!idOf(s)"
+              data-test="metadata-id-bind"
+            >
+              {{
+                bound?.some((b) => b.source === s.code)
+                  ? t('plan.verb.rebind')
+                  : t('metadata.picker.bind')
+              }}
+            </button>
+            <ExternalLink
+              v-if="sourceSearchURL(s.code, q)"
+              :href="sourceSearchURL(s.code, q)"
+              :title="t('metadata.picker.search_on', { site: s.name })"
+              >{{ t('metadata.picker.open') }}</ExternalLink
+            >
+          </div>
+          <HelpText>{{ t('metadata.picker.by_id_help', { site: s.name }) }}</HelpText>
+        </form>
+      </template>
       <p v-if="error" class="small text-danger">{{ error }}</p>
       <!-- what the manga has now, and what its folder name says: a line each, open to see them -->
       <ExpandLine

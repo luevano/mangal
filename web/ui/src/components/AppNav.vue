@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import StatusBadge from './StatusBadge.vue'
 import NotificationBell from './NotificationBell.vue'
+import GoToSearch from './GoToSearch.vue'
 import CornerTab from './CornerTab.vue'
 import { useStatus, type Operation } from '@/stores/status'
 import { usePinned } from '@/composables/usePinned'
@@ -85,6 +86,7 @@ const here = computed(() => allowed.value.find((l) => inTab(l.name)))
             </RouterLink>
           </li>
         </ul>
+        <GoToSearch :pages="allowed" />
         <NotificationBell />
         <CornerTab name="config" :title="t('nav.config')" icon="bi-gear" />
         <StatusBadge />

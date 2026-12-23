@@ -215,4 +215,30 @@ describe('MetadataPicker', () => {
     await w.setProps({ open: false })
     expect(signals.every((s) => s.aborted)).toBe(true)
   })
+
+  it('binds an id or a link of a site without its API client, which is never searched', async () => {
+    const mal: MetadataSource = {
+      code: 'mal',
+      key: 'mal',
+      name: 'MyAnimeList',
+      url: 'https://myanimelist.net/manga/',
+      match_score: 0.85,
+      enabled: false,
+      reason: 'MyAnimeList needs an API client'
+    }
+    stubFetch(() => json([mal]))
+    const { default: MetadataPicker } = await import('../MetadataPicker.vue')
+    const w = mount(MetadataPicker, {
+      props: { open: true, title: 'Bind', query: 'Claymore', sources: ['mal'] },
+      global: { stubs: { teleport: true, RouterLink: RouterLinkStub } }
+    })
+    await flushPromises()
+    const input = w.find('[data-test=metadata-id]')
+    const bind = w.find<HTMLButtonElement>('[data-test=metadata-id-bind]')
+    await input.setValue('claymore')
+    expect(bind.element.disabled).toBe(true)
+    await input.setValue('https://myanimelist.net/manga/583/Claymore?q=x')
+    await w.find('form').trigger('submit')
+    expect(w.emitted('pick')![0]).toMatchObject([{ source: 'mal', id: '583' }, { code: 'mal' }])
+  })
 })
