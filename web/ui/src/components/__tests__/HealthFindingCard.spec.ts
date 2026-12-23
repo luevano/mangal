@@ -15,11 +15,15 @@ function as(scopes: string[]) {
 
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: ['/', '/m/:id', '/w/:id', '/trash', '/upgrade', '/dup'].map((path, i) => ({
-    path,
-    name: ['home', 'library-manga', 'watch', 'trash', 'upgrade', 'duplicates'][i],
-    component: { template: '<div/>' }
-  }))
+  routes: ['/', '/m/:id', '/w/:id', '/trash', '/upgrade', '/dup', '/p/:provider/:manga'].map(
+    (path, i) => ({
+      path,
+      name: ['home', 'library-manga', 'watch', 'trash', 'upgrade', 'duplicates', 'provider-manga'][
+        i
+      ],
+      component: { template: '<div/>' }
+    })
+  )
 })
 
 function finding(over: Partial<HealthFinding>): HealthFinding {
@@ -123,7 +127,7 @@ describe('HealthFindingCard', () => {
     expect(sent).toEqual(['POST /api/v1/library/ids {}'])
   })
 
-  it("sets the site manga of an L12 item's chapters from a search of its provider", async () => {
+  it("links an L12 item's chapters: one button, looked up or picked from a search of its provider", async () => {
     as(['read', 'progress', 'browse', 'download', 'manage'])
     const sent: string[] = []
     vi.stubGlobal('fetch', async (input: string | Request, init?: RequestInit) => {
@@ -136,6 +140,21 @@ describe('HealthFindingCard', () => {
           { id: 'r', name: 'R' }
         ])
       if (req.url.includes('/search')) return Response.json([{ id: 'b', title: 'Berserk B' }])
+      if (req.url.endsWith('/chapters')) {
+        const ch = (chapter: number, over: object) => ({
+          download: { path: `/${chapter}`, provider: 'q', manga_id: '', chapter, ...over }
+        })
+        return Response.json([
+          ch(116, { manga_id: 'b' }),
+          ch(117, { unlinked: true }),
+          ch(118, { unlinked: true, provider: 'r' })
+        ])
+      }
+      if (req.url.includes('/library/ids'))
+        return Response.json({
+          chapters: 1,
+          providers: [{ provider: 'q', chapters: 1, mangas: 1, cant_look_up: 'unsupported' }]
+        })
       return Response.json({
         plan: {
           kind: 'origin',
@@ -165,11 +184,23 @@ describe('HealthFindingCard', () => {
       part: 'q',
       subject: { kind: 'manga', id: 5, name: 'Berserk' },
       message: 'chapter 117 from q: no source id',
-      fix: { steps: [{ kind: 'origin', manga: 5, provider: 'q' }] }
+      fix: {
+        steps: [
+          { kind: 'origin', manga: 5, provider: 'q' },
+          { kind: 'look-up-ids', manga: 5, provider: 'q' }
+        ]
+      }
     })
     const w = mount(Card, { props: { finding: item }, global: { plugins: [router] } })
+    expect(w.find('[data-test=look-up-ids]').exists()).toBe(false)
+    expect(w.find('[data-test=steps]').exists()).toBe(false)
     await w.find('[data-test=set-origin]').trigger('click')
     await flushPromises()
+    expect(w.find('[data-test=origin-chapters]').text()).toBe('Q: chapter 117')
+    expect(w.find('[data-test=origin-cant]').exists()).toBe(true)
+    expect(w.find('[data-test=origin-look-up]').exists()).toBe(false)
+    const page = w.find('[data-test=card-page]')
+    expect([page.attributes('href'), page.attributes('target')]).toEqual(['/p/q/b', '_blank'])
     // only the chapters' provider, searched for the title right away
     expect(w.find('[data-test=multi-providers]').exists()).toBe(false)
     expect(sent.filter((x) => x.includes('/search'))).toEqual([
@@ -179,7 +210,7 @@ describe('HealthFindingCard', () => {
     await w.find('form').trigger('submit')
     await flushPromises()
     expect(sent[sent.length - 1]).toBe(
-      'POST /api/v1/library/mangas/5/origin {"provider":"q","manga_id":"b","title":"Berserk B"}'
+      'POST /api/v1/library/mangas/5/origin {"provider":"q","manga_id":"b","title":"Berserk B","paths":["/117"]}'
     )
     expect(usePlan().plan?.lines).toEqual(['chapter 117 → q "Berserk B" (b)'])
   })

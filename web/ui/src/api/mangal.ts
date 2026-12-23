@@ -3773,6 +3773,10 @@ export interface components {
              * @description when a scan found its file gone; the chapter is kept for its other versions until one takes over (health L15). Absent while the file is there
              */
             gone?: string;
+            /** @description the name of the provider's old site chapter_url is on, which no longer opens (a library manga's chapters and chapter-info only) */
+            old_site?: string;
+            /** @description no provider manga id, or one of the old site (setLibraryChapterOrigin links it; a library manga's chapters and chapter-info only) */
+            unlinked?: boolean;
         };
         DownloadList: {
             total: number;
@@ -5015,6 +5019,8 @@ export interface components {
         StatusDisk: {
             /** @description what's on it (library, data, cache, logs) */
             uses: string[];
+            /** @description where it's mounted (/mnt/media, D:); absent when unknown, or for who isn't an admin */
+            mount?: string;
             /** Format: int64 */
             total: number;
             /** Format: int64 */

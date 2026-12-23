@@ -10,7 +10,7 @@
     },
     "provider_manga": {
       "name": "provider manga",
-      "about": "A manga as one provider has it (its id there), never \"site manga\"; \"Set provider manga\" picks it."
+      "about": "A manga as one provider has it (its id there), never \"site manga\"; \"Link chapters\" gives it to chapters that lack it (their record only; \"Change provider\" is the library manga's)."
     },
     "version": {
       "name": "version",
@@ -169,6 +169,7 @@
       "use": "Use",
       "write": "Write",
       "download": "Download",
+      "link": "Link",
       "link_provider": "Link provider",
       "fill": "Fill",
       "rebind": "Rebind"
@@ -1007,7 +1008,7 @@
       "search_title_on": "searches its title on {provider}, or pick another provider or manga",
       "see_batches_emptying_deletes": "see the batches; emptying deletes them for good (no undo)",
       "serve_running": "is mangal serve running? It checks the watches on schedule; check them now meanwhile",
-      "set_their_manga_site": "set their manga on the site: one picked from a search of the title, or, where the site can tell, looked up from each chapter",
+      "set_their_manga_site": "link them to the manga they came from there: only their record changes, the library manga keeps its provider",
       "set_webhook_turn_notifications": "set the webhook, or turn the notifications off",
       "skip_list_stops_gap": "the skip list stops gap checks looking for the ones it doesn't have",
       "tag_anilist": "the folder name says {tag}: rename the folder if {current} is right, else bind {tag}",
@@ -1063,7 +1064,7 @@
       "rename": "Rename",
       "scan": "Scan the library",
       "migrate": "Provider renamed",
-      "origin": "Set provider manga",
+      "origin": "Link chapters",
       "look_up_ids": "Look up ids",
       "upgrade": "Upgrade",
       "merge": "Duplicates",
@@ -1242,7 +1243,7 @@
       "duplicate_other": "     {line}",
       "old_provider_counts": "{mangas} library mangas, {downloads} downloads, {reads} read chapters, {watches} watches, {bindings} metadata bindings, {tracking} tracked outside the library, {cache} cache entries",
       "upgrade_kind": "{what}: {n} chapter in {mangas} | {what}: {n} chapters in {mangas}",
-      "upgrade_no_id": "{n} chapter has no provider manga id: its manga has no provider manga on the site it came from (set its provider manga, or look up its ids) | {n} chapters have no provider manga id: their manga has no provider manga on the site they came from (set their provider manga, or look up their ids)",
+      "upgrade_no_id": "{n} chapter has no provider manga id: its manga has no provider manga on the site it came from (link it from the list, or look up its id) | {n} chapters have no provider manga id: their manga has no provider manga on the site they came from (link them from the list, or look up their ids)",
       "upgrade_gone": "{n} chapter is no longer on the site it came from (library ids found none): move its manga to another provider | {n} chapters are no longer on the site they came from (library ids found none): move their manga to another provider",
       "part": {
         "mangas": "{n} manga | {n} mangas"
@@ -1290,11 +1291,10 @@
       "watch": "watch {title} on {provider} (id {id}): its first check downloads the chapters after the library's last"
     },
     "card": {
-      "look_up_title_of": "Look up the {provider} manga ids of {title}",
       "look_up_title": "Look up the manga ids of every site's chapters",
       "manga_to_keep": "the manga to keep",
       "id_to_bind": "the id to bind",
-      "set_origin_title": "Pick the provider manga they came from",
+      "set_origin_title": "Pick the provider manga they came from, or have it looked up; the library manga keeps its provider",
       "look_up_ids_title": "Ask the sites the manga of the chapters without a provider manga id",
       "list_items": "List them ({n})",
       "hide_items": "Hide them ({n})",
@@ -1590,9 +1590,9 @@
     },
     "chapters": {
       "download_selected": "Download selected",
-      "origin_tip": "Fix which {provider} manga these chapters are recorded as coming from: only the record changes, no file does",
+      "origin_tip": "Pick the {provider} manga these chapters came from: only their record changes, the library manga keeps its provider",
       "origin_one_provider": "Select the chapters of one provider",
-      "set_origin": "Set provider manga",
+      "set_origin": "Link chapters",
       "fetch_tip": "These chapters from another provider, kept as versions next to them",
       "fetch": "Get versions",
       "repack_tip": "Split double pages or re-encode them as WebP, as new versions",
@@ -1668,16 +1668,23 @@
       }
     },
     "origin": {
-      "what_n": "{n} chapter | {n} chapters",
-      "what_none": "the chapters without a manga id",
-      "set_title": "Set the {provider} manga of {what} of {title}",
+      "title": "Link chapters: {title}",
+      "set_title": "Link {chapters} of {title} to a {provider} manga",
       "look_up_title": "Look up the {provider} manga ids of {title}",
-      "title": "Set provider manga: {title}",
-      "help": "The {provider} manga {what} came from: only their records change (no provider added, nothing moved, no watch touched), library undo reverts it.",
-      "manga_id": "Manga id",
-      "id_placeholder": "the site's manga id",
-      "look_up_tip": "Ask {provider} for each chapter's manga, where it can tell",
-      "look_up": "Look up ids"
+      "help": "Pick the {provider} manga they came from. Only their record changes: the library manga keeps its provider, its files and its watches.",
+      "which": "Chapters to link",
+      "every": "Every chapter from {provider} not linked: {ranges}",
+      "same": "Every chapter linked to the same manga: {ranges}",
+      "only": "Only chapter {n}",
+      "none": "Every chapter from {provider} is linked already.",
+      "look_up": "Look up automatically",
+      "look_up_tip": "Ask {provider} for each chapter's manga; you see what it found once it's done",
+      "or_pick": "or pick it below",
+      "cant": "{provider} can't tell it from the chapters: pick it below.",
+      "pick_hint": "Click a manga to pick it; its {icon} opens its page in a new tab.",
+      "picked": "Picked:",
+      "manga_id": "Or its id there",
+      "id_placeholder": "manga id"
     },
     "list": {
       "filter_watched": "watched",
@@ -1824,6 +1831,7 @@
     "clear": "Clear the search",
     "searching": "Searching…",
     "show_all": "Show all",
+    "open_page": "Open {title} in a new tab",
     "nothing_found": "Nothing found.",
     "not_installed": "{provider} isn't installed",
     "by_id_tip": "open the manga with this id",
@@ -2806,6 +2814,15 @@
       "chapter_page": "Chapter page",
       "chapter_page_title": "The chapter on its site",
       "manga_there": "Manga there",
+      "manga_page": "Provider page",
+      "manga_page_tip": "This manga on {provider}, in mangal, in a new tab",
+      "old_site": "downloaded from {site}",
+      "old_site_tip": "Downloaded from {site}, which {provider} replaced: its chapter page no longer opens",
+      "unlinked": "not linked",
+      "unlinked_tip": "mangal doesn't know which {provider} manga this chapter is from",
+      "link": "Link",
+      "relink": "Change",
+      "link_tip": "Pick the {provider} manga it came from; the library manga keeps its provider",
       "chapter_there": "Chapter there",
       "not_recorded": "not recorded",
       "compared": "Compared to the one in use",
@@ -4219,7 +4236,7 @@
       "both": "both",
       "prev_page": "prev page",
       "next_page": "next page",
-      "set_provider_manga": "set provider manga"
+      "set_provider_manga": "link chapters"
     },
     "base": {
       "quit_title": "Quit?",
@@ -4716,7 +4733,7 @@
         "merge": "merge",
         "upgrade": "upgrade",
         "look_up_ids": "look up ids",
-        "set_origin": "set provider manga"
+        "set_origin": "link chapters"
       },
       "jump": {
         "list": "list them ({count})",
@@ -4827,7 +4844,7 @@
         "findings": "health: {checks}",
         "migrate": "home: migrate",
         "upgrade": "library: upgrade",
-        "origin": "health L12: set provider manga",
+        "origin": "health L12: link chapters",
         "look_up_ids": "health L12: look up ids",
         "accounts": "accounts",
         "config": "home: config"

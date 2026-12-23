@@ -2,8 +2,9 @@
 package disk
 
 // Usage is a file system's size and free space (what an unprivileged user may still
-// write), in bytes; ID tells file systems apart.
+// write), in bytes; ID tells file systems apart, Mount is where it's mounted (a drive's
+// letter on Windows).
 type Usage struct {
-	ID          string
+	ID, Mount   string
 	Total, Free int64
 }

@@ -180,6 +180,8 @@ export function stepLinks(f: HealthFinding): { label: string; to: RouteLocationR
   const out: { label: string; to: RouteLocationRaw }[] = []
   for (const a of f.fix.steps ?? []) {
     if (f.fix.action && a.kind === f.fix.action.kind) continue
+    // L12's Link chapters button does both
+    if (a.kind === 'origin' || a.kind === 'look-up-ids') continue
     const l = stepLink(a)
     if (l && !out.some((o) => o.label === l.label)) out.push(l)
   }

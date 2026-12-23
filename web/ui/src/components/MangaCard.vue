@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import type { Manga } from '@/api/schemas'
 import { imageURL } from '@/api/urls'
 import { useI18n } from 'vue-i18n'
@@ -11,6 +12,8 @@ import { vClickNotSelect } from '@/composables/clickNotSelect'
 const props = defineProps<{
   manga: Pick<Manga, 'id' | 'title' | 'cover' | 'url'>
   picked?: boolean
+  // the manga's page, opened in a new tab by its own button (a card that's picked)
+  page?: RouteLocationRaw
   goes?: boolean
   // the one the manga has now; off: it can't be picked
   current?: boolean
@@ -39,6 +42,18 @@ const { t } = useI18n()
       data-test="card-current"
       >{{ t('provider_manga.field.current') }}</span
     >
+    <RouterLink
+      v-if="page"
+      class="btn btn-sm btn-dark manga-page position-absolute top-0 end-0 m-1 py-0 px-1"
+      :to="page"
+      target="_blank"
+      :title="t('search.open_page', { title: manga.title })"
+      :aria-label="t('search.open_page', { title: manga.title })"
+      data-test="card-page"
+      @click.stop
+      @keydown.enter.stop
+      ><i class="bi bi-box-arrow-up-right"
+    /></RouterLink>
     <CoverImg
       class="card-img-top"
       size="card"

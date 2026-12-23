@@ -117,6 +117,19 @@ func Download(d storage.Download) apiv1.Download {
 	return out
 }
 
+// LibraryDownload is a library chapter's download with whether it's linked to its provider
+// manga, oldSite the closed site it's from ("" for none): an id of that site isn't one now.
+func LibraryDownload(d storage.Download, oldSite string) apiv1.Download {
+	out := Download(d)
+	if oldSite != "" {
+		out.OldSite = &oldSite
+	}
+	if d.Provider != "" && (d.MangaID == "" || oldSite != "" && d.OriginNote != storage.OriginSet) {
+		out.Unlinked = new(true)
+	}
+	return out
+}
+
 // DownloadOf is the API's download as the library's row.
 func DownloadOf(d apiv1.Download) storage.Download {
 	return storage.Download{Path: d.Path, LibraryManga: deref(d.LibraryManga), Provider: d.Provider, MangaID: d.MangaId, MangaTitle: d.MangaTitle,

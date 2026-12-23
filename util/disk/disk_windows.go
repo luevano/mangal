@@ -18,5 +18,5 @@ func Of(path string) (Usage, error) {
 		return Usage{}, fmt.Errorf("free space of %s: %w", path, err)
 	}
 	abs, _ := filepath.Abs(path)
-	return Usage{ID: filepath.VolumeName(abs), Total: int64(total), Free: int64(free)}, nil
+	return Usage{ID: filepath.VolumeName(abs), Mount: filepath.VolumeName(abs), Total: int64(total), Free: int64(free)}, nil
 }

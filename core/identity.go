@@ -2,6 +2,7 @@ package core
 
 import (
 	"github.com/luevano/libmangal"
+	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -29,6 +30,15 @@ func (e Env) providerInfo(id string) libmangal.ProviderInfo {
 		}
 	}
 	return libmangal.ProviderInfo{ID: id}
+}
+
+// OldSite is the name of the provider's old site the chapter was downloaded from (MangaSee
+// for Weeb Central), "" for its current one: a page there no longer opens.
+func (e Env) OldSite(d storage.Download) string {
+	if d.ChapterURL == "" {
+		return ""
+	}
+	return library.OldSite(e.providerInfo(d.Provider), library.SiteHost(d.ChapterURL))
 }
 
 // ReadSet is the user's reads of the manga (History.ReadSet): a provider's manga is

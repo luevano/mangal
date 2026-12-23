@@ -367,7 +367,7 @@ func (a *API) ListLibraryChapters(ctx context.Context, request apiv1.ListLibrary
 	}
 	out := apiv1.ListLibraryChapters200JSONResponse{}
 	for _, state := range chapters {
-		ch := apiv1.LibraryChapter{Download: apiconv.Download(state.Download)}
+		ch := apiv1.LibraryChapter{Download: apiconv.LibraryDownload(state.Download, c.Env().OldSite(state.Download))}
 		if state.Read {
 			ch.Reads, ch.LastRead = state.Reads.Count, optTime(state.Reads.Last)
 		}

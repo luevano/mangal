@@ -5486,6 +5486,12 @@ components:
           type: string
           format: date-time
           description: when a scan found its file gone; the chapter is kept for its other versions until one takes over (health L15). Absent while the file is there
+        old_site:
+          type: string
+          description: the name of the provider's old site chapter_url is on, which no longer opens (a library manga's chapters and chapter-info only)
+        unlinked:
+          type: boolean
+          description: no provider manga id, or one of the old site (setLibraryChapterOrigin links it; a library manga's chapters and chapter-info only)
     DownloadList:
       type: object
       required: [total, downloads]
@@ -7794,6 +7800,9 @@ components:
           description: what's on it (library, data, cache, logs)
           items:
             type: string
+        mount:
+          type: string
+          description: where it's mounted (/mnt/media, D:); absent when unknown, or for who isn't an admin
         total:
           type: integer
           format: int64

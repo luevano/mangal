@@ -1,11 +1,8 @@
 package health
 
 import (
-	"cmp"
 	"fmt"
-	"net/url"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -147,24 +144,8 @@ func (s *snapshot) oldSite(provider, mangaID string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	info := l.Info()
-	if slices.Contains(hosts, siteHost(info.Website)) {
-		return "", false
-	}
-	for _, alias := range info.History {
-		if host := siteHost(alias.Website); host != "" && slices.Contains(hosts, host) {
-			return cmp.Or(alias.Name, alias.ID), true
-		}
-	}
-	return "", false
-}
-
-func siteHost(website string) string {
-	u, err := url.Parse(website)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimPrefix(strings.ToLower(u.Host), "www.")
+	old := library.OldSite(l.Info(), hosts...)
+	return old, old != ""
 }
 
 // isLua is true when the installed provider is a Lua one (not built in).

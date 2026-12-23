@@ -45,7 +45,7 @@ func HealthStatus(s health.Status) apiv1.HealthStatus {
 	out := apiv1.HealthStatus{
 		Taken: s.Taken, Version: s.Version, Started: optTime(s.Started),
 		Disks: orEmpty(mapList(s.Disks, func(d health.Disk) apiv1.StatusDisk {
-			return apiv1.StatusDisk{Uses: orEmpty(d.Uses), Total: d.Total, Free: d.Free, Low: optTrue(d.Low)}
+			return apiv1.StatusDisk{Uses: orEmpty(d.Uses), Mount: optString(d.Mount), Total: d.Total, Free: d.Free, Low: optTrue(d.Low)}
 		})),
 		Databases: orEmpty(mapList(s.Databases, func(d health.Database) apiv1.StatusDatabase {
 			return apiv1.StatusDatabase{Name: apiv1.StatusDatabaseName(d.Name), Size: d.Size, Wal: d.WAL, Backlog: d.Backlog, Stuck: optTrue(d.Stuck)}
@@ -113,7 +113,7 @@ func HealthStatusOf(s apiv1.HealthStatus) health.Status {
 	out := health.Status{
 		Taken: s.Taken, Version: s.Version, Started: deref(s.Started),
 		Disks: mapList(s.Disks, func(d apiv1.StatusDisk) health.Disk {
-			return health.Disk{Uses: d.Uses, Total: d.Total, Free: d.Free, Low: deref(d.Low)}
+			return health.Disk{Uses: d.Uses, Mount: deref(d.Mount), Total: d.Total, Free: d.Free, Low: deref(d.Low)}
 		}),
 		Databases: mapList(s.Databases, func(d apiv1.StatusDatabase) health.Database {
 			return health.Database{Name: string(d.Name), Size: d.Size, WAL: d.Wal, Backlog: d.Backlog, Stuck: deref(d.Stuck)}

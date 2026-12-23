@@ -189,7 +189,9 @@ func (a *API) GetChapterInfo(ctx context.Context, request apiv1.GetChapterInfoRe
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.GetChapterInfo200JSONResponse(apiconv.ChapterDetails(d)), nil
+	out := apiconv.ChapterDetails(d)
+	out.Download = apiconv.LibraryDownload(d.Download, c.Env().OldSite(d.Download))
+	return apiv1.GetChapterInfo200JSONResponse(out), nil
 }
 
 // RepackChapters implements apiv1.StrictServerInterface: applied, a job does it.

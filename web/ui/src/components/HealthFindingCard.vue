@@ -56,8 +56,8 @@ const items = computed(() => (open.value ? f.value.items : undefined))
 const pager = usePager(items, 50)
 
 // L12's chapters without a provider manga id: their sites tell their manga (the Upgrade page
-// has them by site); an item is a manga's of one provider (part), fixed by setting its
-// provider manga from a search there (not chapters their site no longer has: those move)
+// has them by site); an item is a manga's of one provider (part), its one button the dialog
+// that links them, looked up or picked (not chapters their site no longer has: those move)
 const noSourceID = computed(
   () =>
     f.value.check === 'L12' &&
@@ -67,17 +67,6 @@ const noSourceID = computed(
 )
 const originOpen = ref(false)
 function lookUpIDs() {
-  if (noSourceID.value) {
-    usePlan().open({
-      title: t('health.card.look_up_title_of', {
-        provider: f.value.part ?? '',
-        title: f.value.subject.name ?? ''
-      }),
-      verb: t('plan.verb.look_up'),
-      run: change('POST', '/library/ids', { manga: f.value.subject.id, providers: [f.value.part] })
-    })
-    return
-  }
   usePlan().open({
     title: t('health.card.look_up_title'),
     verb: t('plan.verb.look_up'),
@@ -146,9 +135,7 @@ function lookUpIDs() {
           </button>
           <button
             v-if="
-              f.check === 'L12' &&
-              (f.subject.kind !== 'manga' || noSourceID) &&
-              st.allows('POST /v1/library/ids')
+              f.check === 'L12' && f.subject.kind !== 'manga' && st.allows('POST /v1/library/ids')
             "
             class="opens btn btn-sm btn-outline-primary py-0"
             data-test="look-up-ids"

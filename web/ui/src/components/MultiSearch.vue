@@ -292,6 +292,11 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
                 :current="current === `${p.id}/${m.id}`"
                 :off="currentOff && current === `${p.id}/${m.id}`"
                 :goes="goes"
+                :page="
+                  goes
+                    ? undefined
+                    : { name: 'provider-manga', params: { provider: p.id, manga: m.id } }
+                "
                 data-test="multi-result"
                 @click="(currentOff && current === `${p.id}/${m.id}`) || emit('pick', p.id, m)"
               />

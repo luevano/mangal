@@ -44,7 +44,7 @@ func TestHints(t *testing.T) {
 			"enter list them (2) · alt+s upgrade · alt+e look up ids"},
 		{health.Finding{Check: "L12", Subject: health.Subject{Kind: "manga", ID: 3, Name: "Berserk"}, Part: "mango-mangadex",
 			Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionOrigin, Manga: 3}, {Kind: health.ActionLookUpIDs, Manga: 3}}}},
-			"enter library manga · alt+e look up ids · alt+x set provider manga"},
+			"enter library manga · alt+e look up ids · alt+x link chapters"},
 		// gone from its site: moved, no id to set
 		{health.Finding{Check: "L12", Subject: health.Subject{Kind: "manga", ID: 3, Name: "Berserk"}, Part: "mango-mangapill",
 			Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionMove, Manga: 3}}}},

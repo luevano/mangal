@@ -1256,6 +1256,9 @@ type Download struct {
 	MangaId      string `json:"manga_id"`
 	MangaTitle   string `json:"manga_title"`
 
+	// OldSite the name of the provider's old site chapter_url is on, which no longer opens (a library manga's chapters and chapter-info only)
+	OldSite *string `json:"old_site,omitempty"`
+
 	// PageFormat what the file's pages are by their names (webp, jpeg, png..., mixed); absent when unknown, as for a PDF
 	PageFormat *string `json:"page_format,omitempty"`
 	Pages      int     `json:"pages"`
@@ -1273,7 +1276,10 @@ type Download struct {
 
 	// TitleProvider the provider whose manga the chapter title is from, when not the download's (a fill or a retitle)
 	TitleProvider *string `json:"title_provider,omitempty"`
-	Volume        float32 `json:"volume"`
+
+	// Unlinked no provider manga id, or one of the old site (setLibraryChapterOrigin links it; a library manga's chapters and chapter-info only)
+	Unlinked *bool   `json:"unlinked,omitempty"`
+	Volume   float32 `json:"volume"`
 }
 
 // DownloadList defines model for DownloadList.
@@ -2970,8 +2976,11 @@ type StatusDisk struct {
 	Free int64 `json:"free"`
 
 	// Low under health.disk_free_percent or health.disk_free_min (A4)
-	Low   *bool `json:"low,omitempty"`
-	Total int64 `json:"total"`
+	Low *bool `json:"low,omitempty"`
+
+	// Mount where it's mounted (/mnt/media, D:); absent when unknown, or for who isn't an admin
+	Mount *string `json:"mount,omitempty"`
+	Total int64   `json:"total"`
 
 	// Uses what's on it (library, data, cache, logs)
 	Uses []string `json:"uses"`

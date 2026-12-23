@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, config } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+
+Object.assign(config.global.stubs, { RouterLink: RouterLinkStub })
 
 describe('VersionFetchDialog', () => {
   afterEach(() => vi.unstubAllGlobals())
