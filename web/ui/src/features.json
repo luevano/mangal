@@ -150,6 +150,18 @@
       ]
     },
     {
+      "name": "readers (Komga, Kavita)",
+      "web": [
+        "accounts"
+      ],
+      "api": [
+        "listMyReaders",
+        "connectMyReader",
+        "disconnectMyReader",
+        "syncMyReader"
+      ]
+    },
+    {
       "name": "continue reading",
       "web": [
         "library-manga",

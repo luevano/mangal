@@ -20,6 +20,7 @@ import (
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/util/cache"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
@@ -148,7 +149,7 @@ type KindsOptions struct {
 }
 
 // The kinds' order on the Jobs screen.
-var kindOrder = []jobs.Kind{jobs.KindCheck, jobs.KindSourceCheck, jobs.KindSourceURLs, jobs.KindScan, jobs.KindHealth}
+var kindOrder = []jobs.Kind{jobs.KindCheck, jobs.KindSourceCheck, jobs.KindSourceURLs, jobs.KindReaders, jobs.KindScan, jobs.KindHealth}
 
 // Kinds is the JobKinds over the manager m: the jobs started run there.
 func (c *Core) Kinds(m *jobs.Manager, opts KindsOptions) JobKinds {
@@ -174,6 +175,8 @@ const (
 	kindStartDelay = 15 * time.Minute
 	// kindMinGap is the shortest time between two scheduled runs of a kind.
 	kindMinGap = 15 * time.Minute
+	// readersStartDelay is kindStartDelay for the readers: a request to the LAN.
+	readersStartDelay = time.Minute
 )
 
 func (k *localKinds) kv() storage.KV { return k.core.kindsKV() }
@@ -241,8 +244,8 @@ func kindNames() []string {
 	return names
 }
 
-// ParseJobKind is a kind of the Jobs screen by its name (check, sources, urls, scan,
-// health).
+// ParseJobKind is a kind of the Jobs screen by its name (check, sources, urls, readers,
+// scan, health).
 func ParseJobKind(name string) (jobs.Kind, error) {
 	var kind jobs.Kind
 	if err := kind.UnmarshalText([]byte(name)); err != nil || !slices.Contains(kindOrder, kind) {
@@ -340,6 +343,27 @@ func (k *localKinds) get(ctx context.Context, kind jobs.Kind, details bool) (Job
 		jk.Delay = config.Jobs.DelayMin.Current() + "-" + config.Jobs.DelayMax.Current()
 		if err := k.sourcesState(&jk, st, settings, since); err != nil {
 			return jk, err
+		}
+	case jobs.KindReaders:
+		jk.Title, jk.About = "Reader progress", "marks read what was read on the connected readers (Komga, Kavita)"
+		jk.Enabled = config.Jobs.Readers.Enabled.Current()
+		jk.Schedule, jk.ScheduleKey = config.Jobs.Readers.Interval.Current(), config.Jobs.Readers.Interval.Key
+		conns, err := k.core.readerConns()
+		if err != nil {
+			return jk, err
+		}
+		interval := kindInterval(jk)
+		switch jk.NoNext = noNext(jk, since); {
+		case jk.NoNext != "":
+		case interval == 0:
+			jk.NoNext = "turned off (" + jk.ScheduleKey + " is 0)"
+		case len(conns) == 0:
+			jk.NoNext = "no reader connected"
+		default:
+			jk.Next = since.Add(readersStartDelay)
+			if jk.Last != nil && jk.Last.Finished.Add(max(interval, kindMinGap)).After(jk.Next) {
+				jk.Next = jk.Last.Finished.Add(max(interval, kindMinGap))
+			}
 		}
 	case jobs.KindScan:
 		jk.Title, jk.About, jk.Manual = "Library scan", "reads the download folder: chapters added, moved or removed, new folders", true
@@ -649,6 +673,8 @@ func (k *localKinds) Set(ctx context.Context, kind jobs.Kind, s JobSettings) (Jo
 			key = config.Jobs.Sources.Enabled.Key
 		case jobs.KindSourceURLs:
 			key = config.Jobs.URLs.Enabled.Key
+		case jobs.KindReaders:
+			key = config.Jobs.Readers.Enabled.Key
 		default:
 			return jk, invalid("%s is manual: it can't be turned off", jk.Title)
 		}
@@ -724,6 +750,8 @@ func (k *localKinds) Run(ctx context.Context, kind jobs.Kind, all bool) (Job, er
 		spec, err = k.sourceCheckSpec(all)
 	case jobs.KindSourceURLs:
 		spec, err = k.urlsSpec(all)
+	case jobs.KindReaders:
+		spec, err = k.readersSpec(all)
 	case jobs.KindScan:
 		spec = k.scanSpec()
 	case jobs.KindHealth:
@@ -940,6 +968,69 @@ func currentID(c *Core, id string) string {
 		}
 	}
 	return id
+}
+
+// readerConn is a user's connected reader.
+type readerConn struct{ user, reader string }
+
+// readerConns are every user's connected readers.
+func (c *Core) readerConns() ([]readerConn, error) {
+	names := []string{HistoryUser(context.Background())}
+	users, err := c.env.Storage.Users().List()
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range users {
+		names = append(names, u.Name)
+	}
+	slices.Sort(names)
+	var out []readerConn
+	for _, user := range slices.Compact(names) {
+		conns, err := cache.AuthFrom(c.env.Storage, nil).Readers(user)
+		if err != nil {
+			return nil, err
+		}
+		for _, reader := range slices.Sorted(maps.Keys(conns)) {
+			out = append(out, readerConn{user, reader})
+		}
+	}
+	return out, nil
+}
+
+func (k *localKinds) readersSpec(all bool) (jobs.Spec, error) {
+	conns, err := k.core.readerConns()
+	if err != nil {
+		return jobs.Spec{}, err
+	}
+	if len(conns) == 0 {
+		return jobs.Spec{}, fmt.Errorf("%w: no reader is connected", ErrNothingToDo)
+	}
+	return jobs.Spec{Kind: jobs.KindReaders, Title: "reader progress", Run: func(ctx context.Context, p *jobs.Progress) error {
+		run := JobRun{Job: p.ID(), All: all, Started: k.core.env.Now()}
+		marked := 0
+		var errs []error
+		for i, c := range conns {
+			p.Step(i, len(conns))
+			p.Running("asking " + c.reader)
+			res, err := k.core.Readers.Sync(WithHistoryUser(ctx, c.user), c.reader, ReaderSyncOptions{All: all})
+			marked += res.Marked
+			if err != nil {
+				errs = append(errs, err)
+			}
+			if ctx.Err() != nil {
+				break
+			}
+		}
+		run.Finished = k.core.env.Now()
+		run.say(Text{"jobs.summary.readers", map[string]string{"n": strconv.Itoa(marked), "readers": strconv.Itoa(len(conns))}})
+		if err := errors.Join(errs...); err != nil {
+			run.Error = err.Error()
+		}
+		p.Message(cmp.Or(run.Error, run.Summary))
+		k.record(jobs.KindReaders, run, nil)
+		// a reader that's off isn't a failed job, told every time: the run and the reader have the error
+		return ctx.Err()
+	}}, nil
 }
 
 func (k *localKinds) scanSpec() jobs.Spec {

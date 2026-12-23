@@ -214,6 +214,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/readers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The readers (Komga, Kavita) and your connections to them */
+        get: operations["listMyReaders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/readers/{reader}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Connect your account of a reader
+         * @description Asked with the key before anything is kept. The address is reached by the server, private ones too, hence the permission.
+         */
+        put: operations["connectMyReader"];
+        post?: never;
+        /**
+         * Forget your connection to a reader
+         * @description What it marked read stays.
+         */
+        delete: operations["disconnectMyReader"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/readers/{reader}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark read what you read on a reader
+         * @description What was read there since the last sync (all, ever). A volume file marks the chapters whose pages were read. Nothing is ever marked unread.
+         */
+        post: operations["syncMyReader"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/settings/{key}": {
         parameters: {
             query?: never;
@@ -4891,6 +4952,57 @@ export interface components {
             covers: number;
             covers_error?: string;
         };
+        ReaderConn: {
+            reader: string;
+            name: string;
+            /** @description absent when it is not connected */
+            url?: string;
+            account?: string;
+            /** @description the reader only tells this account the names of the files, so some may not be told apart (a Komga user who is not an admin) */
+            names_only?: boolean;
+            /** @description what is read there does not count on the trackers */
+            no_trackers?: boolean;
+            last?: components["schemas"]["ReaderRun"];
+        };
+        ReaderRun: {
+            /** Format: date-time */
+            at: string;
+            /** @description the chapters marked read */
+            marked: number;
+            /** @description the files not found in the library */
+            unmatched: number;
+            error?: string;
+        };
+        ReaderLogin: {
+            url: string;
+            /** @description your API key there, without it the one kept stays (same address only) */
+            key?: string;
+            no_trackers?: boolean;
+        };
+        ReaderSyncRequest: {
+            /** @description everything ever read there, not only since the last sync */
+            all?: boolean;
+            /** @description only say what it would mark */
+            plan?: boolean;
+        };
+        ReaderSync: {
+            /** @description the files read there, whole or in part */
+            books: number;
+            mangas: components["schemas"]["ReaderManga"][];
+            marked: number;
+            /** @description the first files not found in the library */
+            unmatched: string[];
+            unmatched_count: number;
+            /** @description the trackers told */
+            synced?: string[];
+            tracker_error?: string;
+        };
+        ReaderManga: {
+            /** Format: int64 */
+            manga: number;
+            title: string;
+            chapters: number[];
+        };
         VolumeTagPlan: {
             changes: components["schemas"]["VolumeTagChange"][];
             /** @description how many chapters have that volume already */
@@ -7014,6 +7126,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackerLoginResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMyReaders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description every reader mangal can ask, connected or not */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderConn"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    connectMyReader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reader: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReaderLogin"];
+            };
+        };
+        responses: {
+            /** @description the connection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderConn"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    disconnectMyReader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reader: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    syncMyReader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reader: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReaderSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description what was marked, or would be (plan) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderSync"];
                 };
             };
             default: components["responses"]["Error"];

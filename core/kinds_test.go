@@ -89,10 +89,10 @@ func TestJobKinds(t *testing.T) {
 	for _, k := range list {
 		names = append(names, k.Kind.String())
 	}
-	if !slices.Equal(names, []string{"check", "sources", "urls", "scan", "health"}) {
+	if !slices.Equal(names, []string{"check", "sources", "urls", "readers", "scan", "health"}) {
 		t.Fatalf("kinds %q", names)
 	}
-	if !list[3].Manual || !list[4].Manual || list[3].Next.IsZero() == false {
+	if !list[4].Manual || !list[5].Manual || list[4].Next.IsZero() == false {
 		t.Errorf("scan, health %+v %+v", list[3], list[4])
 	}
 

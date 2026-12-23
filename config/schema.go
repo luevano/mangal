@@ -242,6 +242,7 @@ type configJobs struct {
 	URLs     configJobsURLs
 	Scan     configJobsScan
 	Health   configJobsHealth
+	Readers  configJobsReaders
 	DelayMin *entry[string, string]
 	DelayMax *entry[string, string]
 }
@@ -264,6 +265,11 @@ type configJobsURLs struct {
 	Enabled   *entry[bool, bool]
 	Interval  *entry[string, string]
 	Providers *entry[map[string]any, ProviderSettings]
+}
+
+type configJobsReaders struct {
+	Enabled  *entry[bool, bool]
+	Interval *entry[string, string]
 }
 
 type configJobsHealth struct {

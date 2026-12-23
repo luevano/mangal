@@ -2857,6 +2857,20 @@ type ReadResponse struct {
 	Synced []string `json:"synced"`
 }
 
+// ReaderConn defines model for ReaderConn.
+type ReaderConn = core.ReaderConn
+
+// ReaderLogin defines model for ReaderLogin.
+type ReaderLogin struct {
+	// Key your API key there, without it the one kept stays (same address only)
+	Key        *string `json:"key,omitempty"`
+	NoTrackers *bool   `json:"no_trackers,omitempty"`
+	Url        string  `json:"url"`
+}
+
+// ReaderManga defines model for ReaderManga.
+type ReaderManga = core.ReaderManga
+
 // ReaderPosition defines model for ReaderPosition.
 type ReaderPosition struct {
 	// Chapter the reader's chapter key
@@ -2871,6 +2885,15 @@ type ReaderPosition struct {
 	// Updated when it was on that page (now when not given)
 	Updated *time.Time `json:"updated,omitempty"`
 }
+
+// ReaderRun defines model for ReaderRun.
+type ReaderRun = core.ReaderRun
+
+// ReaderSync defines model for ReaderSync.
+type ReaderSync = core.ReaderSync
+
+// ReaderSyncRequest defines model for ReaderSyncRequest.
+type ReaderSyncRequest = core.ReaderSyncOptions
 
 // RelinkRequest defines model for RelinkRequest.
 type RelinkRequest = core.RelinkRequest
@@ -4566,6 +4589,12 @@ type LookupSourceURLsJSONRequestBody = SourceURLsRequest
 
 // LoginMyAccountJSONRequestBody defines body for LoginMyAccount for application/json ContentType.
 type LoginMyAccountJSONRequestBody = TrackerLogin
+
+// ConnectMyReaderJSONRequestBody defines body for ConnectMyReader for application/json ContentType.
+type ConnectMyReaderJSONRequestBody = ReaderLogin
+
+// SyncMyReaderJSONRequestBody defines body for SyncMyReader for application/json ContentType.
+type SyncMyReaderJSONRequestBody = ReaderSyncRequest
 
 // AddMySearchJSONRequestBody defines body for AddMySearch for application/json ContentType.
 type AddMySearchJSONRequestBody AddMySearchJSONBody

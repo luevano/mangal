@@ -314,7 +314,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			switch j.Kind {
 			case jobs.KindCheck:
 				return func() tea.Msg { return watches.NewLiveLog() }
-			case jobs.KindScan, jobs.KindSourceURLs, jobs.KindSourceCheck, jobs.KindHealth:
+			case jobs.KindScan, jobs.KindSourceURLs, jobs.KindSourceCheck, jobs.KindReaders, jobs.KindHealth:
 				return func() tea.Msg { return jobkinds.New() }
 			}
 			return func() tea.Msg { return download.New(j.ID) }

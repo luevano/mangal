@@ -542,6 +542,9 @@ func (l localUsers) Rename(_ context.Context, name, to string) error {
 	if err := cache.ClaimUserData(c.env.Storage, name, to); err != nil {
 		return err
 	}
+	if err := l.auth().MoveReaders(name, to); err != nil {
+		return err
+	}
 	if strings.EqualFold(config.Auth.User.Get(), name) {
 		return config.Auth.User.Write(to)
 	}
@@ -562,6 +565,9 @@ func (l localUsers) Remove(_ context.Context, name string) error {
 		return err
 	}
 	if err := notFound(st.RemoveChecked(name, keepsAdmin(name, nil, true))); err != nil {
+		return err
+	}
+	if err := l.auth().MoveReaders(name, ""); err != nil {
 		return err
 	}
 	// its tokens go with it (they'd have nothing left anyway)

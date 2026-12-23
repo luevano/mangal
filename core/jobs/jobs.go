@@ -82,6 +82,8 @@ const (
 	KindHealth
 	// KindRepack repacks library chapters into new versions (MANGA-102).
 	KindRepack
+	// KindReaders marks read what was read on the connected readers (Komga, Kavita).
+	KindReaders
 )
 
 func (k Kind) String() string {
@@ -98,6 +100,8 @@ func (k Kind) String() string {
 		return "health"
 	case KindRepack:
 		return "repack"
+	case KindReaders:
+		return "readers"
 	}
 	return "download"
 }
@@ -105,7 +109,7 @@ func (k Kind) String() string {
 func (k Kind) MarshalText() ([]byte, error) { return []byte(k.String()), nil }
 
 func (k *Kind) UnmarshalText(b []byte) error {
-	for kind := KindDownload; kind <= KindRepack; kind++ {
+	for kind := KindDownload; kind <= KindReaders; kind++ {
 		if kind.String() == string(b) {
 			*k = kind
 			return nil

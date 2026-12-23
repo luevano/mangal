@@ -162,6 +162,12 @@ var Jobs = configJobs{
 		ChapterInfo: boolEntry("jobs.scan.chapter_info", false,
 			"A library scan also reads the chapter info (pages, image formats and sizes) of the chapters that have none: each file's page headers are read, which takes a while on a big library. Off, a chapter's info is read when it's first shown or opened in the reader."),
 	},
+	Readers: configJobsReaders{
+		Enabled: boolEntry("jobs.readers.enabled", true,
+			"Whether `mangal serve` marks read what its users read on their connected readers (Komga, Kavita) every jobs.readers.interval."),
+		Interval: durationEntry("jobs.readers.interval", "30m",
+			"How often `mangal serve` asks the connected readers (Komga, Kavita) what was read since the last time, 15m at the shortest. Read on each run.", false),
+	},
 	Health: configJobsHealth{
 		Providers: providersEntry("jobs.health.providers", ProviderSettings{}, validateDuration,
 			"Network health checks (A2, a probe of each provider) per provider id: off (not asked) or on. A provider that avoids unattended requests (MangaPlus: a lockout risk) is off unless set on."),

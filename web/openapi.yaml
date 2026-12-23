@@ -219,6 +219,96 @@ paths:
                 $ref: '#/components/schemas/TrackerLoginResponse'
         default:
           $ref: '#/components/responses/Error'
+  /v1/me/readers:
+    get:
+      summary: The readers (Komga, Kavita) and your connections to them
+      operationId: listMyReaders
+      tags: [v1, auth]
+      x-mangal-scope: progress
+      responses:
+        '200':
+          description: every reader mangal can ask, connected or not
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReaderConn'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/me/readers/{reader}:
+    put:
+      summary: Connect your account of a reader
+      description: Asked with the key before anything is kept. The address is reached by the server, private ones too, hence the permission.
+      operationId: connectMyReader
+      tags: [v1, auth]
+      x-mangal-scope: manage
+      parameters:
+        - name: reader
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReaderLogin'
+      responses:
+        '200':
+          description: the connection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReaderConn'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      summary: Forget your connection to a reader
+      description: What it marked read stays.
+      operationId: disconnectMyReader
+      tags: [v1, auth]
+      x-mangal-scope: progress
+      parameters:
+        - name: reader
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: forgotten
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/me/readers/{reader}/sync:
+    post:
+      summary: Mark read what you read on a reader
+      description: What was read there since the last sync (all, ever). A volume file marks the chapters whose pages were read. Nothing is ever marked unread.
+      operationId: syncMyReader
+      tags: [v1, auth]
+      x-mangal-scope: progress
+      parameters:
+        - name: reader
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReaderSyncRequest'
+      responses:
+        '200':
+          description: what was marked, or would be (plan)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReaderSync'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/me/settings/{key}:
     put:
       summary: Set one of your own settings
@@ -7434,6 +7524,118 @@ components:
           description: how many volume covers it added
         covers_error:
           type: string
+    ReaderConn:
+      type: object
+      x-go-type: core.ReaderConn
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [reader, name]
+      properties:
+        reader:
+          type: string
+        name:
+          type: string
+        url:
+          type: string
+          description: absent when it is not connected
+        account:
+          type: string
+        names_only:
+          type: boolean
+          description: the reader only tells this account the names of the files, so some may not be told apart (a Komga user who is not an admin)
+        no_trackers:
+          type: boolean
+          description: what is read there does not count on the trackers
+        last:
+          $ref: '#/components/schemas/ReaderRun'
+    ReaderRun:
+      type: object
+      x-go-type: core.ReaderRun
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [at, marked, unmatched]
+      properties:
+        at:
+          type: string
+          format: date-time
+        marked:
+          type: integer
+          description: the chapters marked read
+        unmatched:
+          type: integer
+          description: the files not found in the library
+        error:
+          type: string
+    ReaderLogin:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+        key:
+          type: string
+          description: your API key there, without it the one kept stays (same address only)
+        no_trackers:
+          type: boolean
+    ReaderSyncRequest:
+      type: object
+      x-go-type: core.ReaderSyncOptions
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      properties:
+        all:
+          type: boolean
+          description: everything ever read there, not only since the last sync
+        plan:
+          type: boolean
+          description: only say what it would mark
+    ReaderSync:
+      type: object
+      x-go-type: core.ReaderSync
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [books, mangas, marked, unmatched, unmatched_count]
+      properties:
+        books:
+          type: integer
+          description: the files read there, whole or in part
+        mangas:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReaderManga'
+        marked:
+          type: integer
+        unmatched:
+          type: array
+          description: the first files not found in the library
+          items:
+            type: string
+        unmatched_count:
+          type: integer
+        synced:
+          type: array
+          description: the trackers told
+          items:
+            type: string
+        tracker_error:
+          type: string
+    ReaderManga:
+      type: object
+      x-go-type: core.ReaderManga
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [manga, title, chapters]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        title:
+          type: string
+        chapters:
+          type: array
+          items:
+            type: number
+            format: float
     VolumeTagPlan:
       type: object
       x-go-type: core.VolumeTagPlan
