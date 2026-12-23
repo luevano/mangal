@@ -965,6 +965,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/covers/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete some of a library manga's covers
+         * @description Their files go to the trash, the cover in use stays. Undoable.
+         */
+        post: operations["deleteLibraryCovers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/covers/volume": {
         parameters: {
             query?: never;
@@ -973,7 +993,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set the volume, language and type of a library manga's cover */
+        /** Set the volume, language and type of a library manga's covers */
         put: operations["setLibraryCoverVolume"];
         post?: never;
         delete?: never;
@@ -4385,6 +4405,21 @@ export interface components {
             /** @description the cover file it has now, moving into .covers/ as old's file; old's id is 0 for a cover file no cover is yet */
             old_file?: string;
         };
+        /** @description a cover delete's plan (the plan's detail of kind cover-delete) */
+        CoverDeleteDetail: {
+            /** Format: int64 */
+            manga: number;
+            title: string;
+            covers: components["schemas"]["DeletedCover"][];
+            kept?: components["schemas"]["LibraryCover"];
+        };
+        DeletedCover: {
+            cover: components["schemas"]["LibraryCover"];
+            /** @description the volumes it is the main cover of */
+            main_of?: number[];
+            /** @description the volumes whose file was made with it */
+            used_by?: number[];
+        };
         /** @description a version switch's or delete's plan (the plan's detail of kind version); paths relative to the download directory */
         VersionDetail: {
             /** Format: int64 */
@@ -4931,10 +4966,11 @@ export interface components {
             /** Format: int64 */
             cover: number;
         };
-        /** @description what is set of a cover, what is left out stays */
+        /** @description what is set of the covers (cover, covers or both, all or none), what is left out stays */
         CoverVolumeRequest: {
             /** Format: int64 */
-            cover: number;
+            cover?: number;
+            covers?: number[];
             /**
              * Format: float
              * @description 0 for the whole manga's
@@ -5388,6 +5424,9 @@ export interface components {
         CoverPrecedenceRequest: {
             /** @description pinned, newest or a source order ("provider, anilist"); empty for the default */
             precedence: string;
+        };
+        DeleteCoversRequest: components["schemas"]["ApplyFields"] & {
+            covers: number[];
         };
         UseCoverRequest: components["schemas"]["ApplyFields"] & {
             /** Format: int64 */
@@ -8536,6 +8575,28 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UseCoverRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteLibraryCovers: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteCoversRequest"];
             };
         };
         responses: {

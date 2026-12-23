@@ -3,6 +3,7 @@ import type { Component } from 'vue'
 import AddPlan from './AddPlan.vue'
 import ApprovePlan from './ApprovePlan.vue'
 import BindPlan from './BindPlan.vue'
+import CoverDeletePlan from './CoverDeletePlan.vue'
 import CoverPlan from './CoverPlan.vue'
 import DeletePlan from './DeletePlan.vue'
 import EmptyTrashPlan from './EmptyTrashPlan.vue'
@@ -42,6 +43,7 @@ export const planViews: Record<string, PlanView> = {
   bind: { component: BindPlan },
   unbind: { component: BindPlan },
   cover: { component: CoverPlan },
+  'cover-delete': { component: CoverDeletePlan },
   delete: { component: DeletePlan },
   'empty-trash': { component: EmptyTrashPlan },
   fill: { component: FetchPlan, size: 'large' },

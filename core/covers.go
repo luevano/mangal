@@ -20,6 +20,7 @@ import (
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
+	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/afero"
 )
 
@@ -39,6 +40,9 @@ const MaxCoverUpload = 20 << 20
 
 // KindCover is making one of a library manga's covers its cover file.
 const KindCover Kind = "cover"
+
+// KindCoverDelete is moving some of a library manga's covers to the trash.
+const KindCoverDelete Kind = "cover-delete"
 
 // Covers are the covers of the library mangas: the active one is their folder's cover file
 // (library.CoverFiles), every other one they had is kept in its .covers/ (library.CoversDir).
@@ -878,6 +882,147 @@ func (r UseCoverReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 					return err
 				}
 				opts.lineMsg(res, tx("plan.line.cover.done", "file", cv.File, "path", c.rel(m.Path())), false)
+				return nil
+			})
+		},
+	}, nil
+}
+
+// DeleteCoversReq moves some of a library manga's covers from .covers/ to the trash. The one
+// in use (the folder's cover file) stays.
+type DeleteCoversReq struct {
+	Manga  int64   `json:"manga"`
+	Covers []int64 `json:"covers"`
+}
+
+func (DeleteCoversReq) Kind() Kind { return KindCoverDelete }
+
+// CoverDeleteDetail is a DeleteCoversReq's plan.
+type CoverDeleteDetail struct {
+	Manga  int64          `json:"manga"`
+	Title  string         `json:"title"`
+	Covers []DeletedCover `json:"covers"`
+	// Kept is the one asked for that stays, being the cover in use.
+	Kept *storage.Cover `json:"kept,omitempty"`
+}
+
+// DeletedCover is a cover to delete: the volumes it's the main cover of, and those whose
+// volume file was made with it (their copy stays).
+type DeletedCover struct {
+	Cover  storage.Cover `json:"cover"`
+	MainOf []float32     `json:"main_of,omitempty"`
+	UsedBy []float32     `json:"used_by,omitempty"`
+}
+
+func (r DeleteCoversReq) plan(ctx context.Context, c *Core) (*prepared, error) {
+	m, err := c.manga(r.Manga)
+	if err != nil {
+		return nil, err
+	}
+	if len(r.Covers) == 0 {
+		return nil, invalid("the covers to delete are needed")
+	}
+	if err := c.mangaFolder(m); err != nil {
+		return nil, err
+	}
+	mv, err := c.mangaVolumes(m)
+	if err != nil {
+		return nil, err
+	}
+	// the cover file's, whatever the database says is in use
+	inUse := map[string]bool{}
+	found, err := library.FindCovers(c.env.FS, m.Path())
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range found {
+		data, err := afero.ReadFile(c.env.FS, filepath.Join(m.Path(), name))
+		if err != nil {
+			return nil, err
+		}
+		if img, err := library.ReadCoverImage(data); err == nil {
+			inUse[img.Hash] = true
+		}
+	}
+	d := CoverDeleteDetail{Manga: m.ID, Title: m.Title, Covers: []DeletedCover{}}
+	var lines, warnings, blocked planTexts
+	var losing []float32
+	var mayReturn bool
+	ids := slices.Compact(slices.Sorted(slices.Values(r.Covers)))
+	for _, id := range ids {
+		i := slices.IndexFunc(mv.covers, func(cv storage.Cover) bool { return cv.ID == id })
+		if i < 0 {
+			return nil, &NotFoundError{What: fmt.Sprintf("%q has no cover %d", m.Title, id)}
+		}
+		cv := mv.covers[i]
+		if cv.Active || inUse[cv.Hash] {
+			d.Kept = &cv
+			warnings.msgs(tx("plan.warning.cover_in_use", "file", cv.File))
+			continue
+		}
+		dc := DeletedCover{Cover: cv}
+		for _, e := range mv.list.Volumes {
+			if e.Cover == cv.ID {
+				dc.MainOf = append(dc.MainOf, e.Number)
+				losing = append(losing, e.Number)
+			}
+			if e.File != nil && strings.Contains(e.File.Built, cv.Hash) {
+				dc.UsedBy = append(dc.UsedBy, e.Number)
+			}
+		}
+		lines.msgs(tx("plan.line.cover.delete", "file", library.CoversDir+"/"+cv.File, "source", cv.Source))
+		for _, n := range dc.UsedBy {
+			lines.msgs(library.Indent(tx("plan.line.cover.used_by", "volume", stringutil.FormatFloat32(n))))
+		}
+		mayReturn = mayReturn || cv.Source != CoverCustom && cv.Source != CoverFile && cv.Source != CoverPage
+		d.Covers = append(d.Covers, dc)
+	}
+	if len(losing) != 0 {
+		slices.Sort(losing)
+		names := make([]string, len(losing))
+		for i, n := range losing {
+			names[i] = stringutil.FormatFloat32(n)
+		}
+		warnings.msgs(tx("plan.warning.cover_main", "volumes", strings.Join(names, ", "), "n", strconv.Itoa(len(losing))))
+	}
+	if mayReturn {
+		lines.msgs(tx("plan.line.cover.may_return"))
+	}
+	if len(d.Covers) == 0 {
+		blocked.msgs(tx("plan.blocked.cover_in_use"))
+	}
+	sum := Text{"plan.summary.cover_delete", map[string]string{"n": strconv.Itoa(len(d.Covers)), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
+	summary := sum.String()
+	return &prepared{
+		plan: Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes,
+			Warnings: warnings.en, WarningCodes: warnings.codes, Blocked: blocked.en, BlockedCodes: blocked.codes, Detail: d},
+		tables: libraryTables,
+		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
+			// what's on disk is recorded first (a copy of the cover in use goes)
+			if _, err := c.collectCovers(ctx, m, false); err != nil {
+				return err
+			}
+			list, err := c.env.Storage.Library().Covers(m.ID)
+			if err != nil {
+				return err
+			}
+			var gone []int64
+			var names []string
+			for _, cv := range list {
+				if !cv.Active && slices.ContainsFunc(d.Covers, func(dc DeletedCover) bool { return dc.Cover.ID == cv.ID }) {
+					gone, names = append(gone, cv.ID), append(names, cv.File)
+				}
+			}
+			return c.journaled(ctx, string(KindCoverDelete), summary, res, func(j library.Journal) error {
+				files := c.files()
+				files.Journal = j
+				if err := files.DeleteCovers(ctx, m.Path(), names); err != nil {
+					return err
+				}
+				if err := c.env.Storage.Library().RemoveCovers(m.ID, gone); err != nil {
+					return err
+				}
+				opts.lineMsg(res, tx("plan.line.cover.deleted", "n", strconv.Itoa(len(gone))), false)
 				return nil
 			})
 		},

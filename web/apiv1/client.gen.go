@@ -730,6 +730,24 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers (the `AddLibraryCover` operationId).
 	AddLibraryCoverWithBody(ctx context.Context, id IDParam, params *AddLibraryCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteLibraryCoversWithBody Delete some of a library manga's covers
+	//
+	// Their files go to the trash, the cover in use stays. Undoable.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/covers/delete (the `DeleteLibraryCovers` operationId).
+	DeleteLibraryCoversWithBody(ctx context.Context, id IDParam, params *DeleteLibraryCoversParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteLibraryCovers Delete some of a library manga's covers
+	//
+	// Their files go to the trash, the cover in use stays. Undoable.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/covers/delete (the `DeleteLibraryCovers` operationId).
+	DeleteLibraryCovers(ctx context.Context, id IDParam, params *DeleteLibraryCoversParams, body DeleteLibraryCoversJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// FetchLibraryCovers Get the cover of each of the manga's sources (its providers, its metadata sites) and keep the new ones
 	//
 	// A cover is new unless the manga has it or the same art (a perceptual hash within a few bits); when there are new ones, one becomes active by the manga's precedence. Nothing is removed. A download, Refresh data and Rewrite metadata do it too, with download.manga.cover on.
@@ -787,14 +805,14 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers/use (the `UseLibraryCover` operationId).
 	UseLibraryCover(ctx context.Context, id IDParam, params *UseLibraryCoverParams, body UseLibraryCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetLibraryCoverVolumeWithBody Set the volume, language and type of a library manga's cover
+	// SetLibraryCoverVolumeWithBody Set the volume, language and type of a library manga's covers
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
 	SetLibraryCoverVolumeWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetLibraryCoverVolume Set the volume, language and type of a library manga's cover
+	// SetLibraryCoverVolume Set the volume, language and type of a library manga's covers
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3755,6 +3773,44 @@ func (c *Client) AddLibraryCoverWithBody(ctx context.Context, id IDParam, params
 	return c.Client.Do(req)
 }
 
+// DeleteLibraryCoversWithBody Delete some of a library manga's covers
+//
+// Their files go to the trash, the cover in use stays. Undoable.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/covers/delete (the `DeleteLibraryCovers` operationId).
+func (c *Client) DeleteLibraryCoversWithBody(ctx context.Context, id IDParam, params *DeleteLibraryCoversParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteLibraryCoversRequestWithBody(c.Server, id, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteLibraryCovers Delete some of a library manga's covers
+//
+// Their files go to the trash, the cover in use stays. Undoable.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/covers/delete (the `DeleteLibraryCovers` operationId).
+func (c *Client) DeleteLibraryCovers(ctx context.Context, id IDParam, params *DeleteLibraryCoversParams, body DeleteLibraryCoversJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteLibraryCoversRequest(c.Server, id, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // FetchLibraryCovers Get the cover of each of the manga's sources (its providers, its metadata sites) and keep the new ones
 //
 // A cover is new unless the manga has it or the same art (a perceptual hash within a few bits); when there are new ones, one becomes active by the manga's precedence. Nothing is removed. A download, Refresh data and Rewrite metadata do it too, with download.manga.cover on.
@@ -3882,7 +3938,7 @@ func (c *Client) UseLibraryCover(ctx context.Context, id IDParam, params *UseLib
 	return c.Client.Do(req)
 }
 
-// SetLibraryCoverVolumeWithBody Set the volume, language and type of a library manga's cover
+// SetLibraryCoverVolumeWithBody Set the volume, language and type of a library manga's covers
 //
 // Takes any type of body and a specified content type.
 //
@@ -3899,7 +3955,7 @@ func (c *Client) SetLibraryCoverVolumeWithBody(ctx context.Context, id IDParam, 
 	return c.Client.Do(req)
 }
 
-// SetLibraryCoverVolume Set the volume, language and type of a library manga's cover
+// SetLibraryCoverVolume Set the volume, language and type of a library manga's covers
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10507,6 +10563,80 @@ func NewAddLibraryCoverRequestWithBody(server string, id IDParam, params *AddLib
 		if params.Page != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteLibraryCoversRequest calls the generic DeleteLibraryCovers builder with application/json body
+func NewDeleteLibraryCoversRequest(server string, id IDParam, params *DeleteLibraryCoversParams, body DeleteLibraryCoversJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeleteLibraryCoversRequestWithBody(server, id, params, "application/json", bodyReader)
+}
+
+// NewDeleteLibraryCoversRequestWithBody constructs an http.Request for the DeleteLibraryCovers method, with any body, and a specified content type
+func NewDeleteLibraryCoversRequestWithBody(server string, id IDParam, params *DeleteLibraryCoversParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/covers/delete", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -18241,6 +18371,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers (the `AddLibraryCover` operationId).
 	AddLibraryCoverWithBodyWithResponse(ctx context.Context, id IDParam, params *AddLibraryCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddLibraryCoverResponse, error)
 
+	// DeleteLibraryCoversWithBodyWithResponse Delete some of a library manga's covers
+	//
+	// Their files go to the trash, the cover in use stays. Undoable.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/covers/delete (the `DeleteLibraryCovers` operationId).
+	DeleteLibraryCoversWithBodyWithResponse(ctx context.Context, id IDParam, params *DeleteLibraryCoversParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteLibraryCoversResponse, error)
+
+	// DeleteLibraryCoversWithResponse Delete some of a library manga's covers
+	//
+	// Their files go to the trash, the cover in use stays. Undoable.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/covers/delete (the `DeleteLibraryCovers` operationId).
+	DeleteLibraryCoversWithResponse(ctx context.Context, id IDParam, params *DeleteLibraryCoversParams, body DeleteLibraryCoversJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteLibraryCoversResponse, error)
+
 	// FetchLibraryCoversWithResponse Get the cover of each of the manga's sources (its providers, its metadata sites) and keep the new ones
 	//
 	// A cover is new unless the manga has it or the same art (a perceptual hash within a few bits); when there are new ones, one becomes active by the manga's precedence. Nothing is removed. A download, Refresh data and Rewrite metadata do it too, with download.manga.cover on.
@@ -18300,14 +18448,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers/use (the `UseLibraryCover` operationId).
 	UseLibraryCoverWithResponse(ctx context.Context, id IDParam, params *UseLibraryCoverParams, body UseLibraryCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*UseLibraryCoverResponse, error)
 
-	// SetLibraryCoverVolumeWithBodyWithResponse Set the volume, language and type of a library manga's cover
+	// SetLibraryCoverVolumeWithBodyWithResponse Set the volume, language and type of a library manga's covers
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
 	SetLibraryCoverVolumeWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryCoverVolumeResponse, error)
 
-	// SetLibraryCoverVolumeWithResponse Set the volume, language and type of a library manga's cover
+	// SetLibraryCoverVolumeWithResponse Set the volume, language and type of a library manga's covers
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22894,6 +23042,54 @@ func (r AddLibraryCoverResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AddLibraryCoverResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteLibraryCoversResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteLibraryCoversResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteLibraryCoversResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteLibraryCoversResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteLibraryCoversResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteLibraryCoversResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteLibraryCoversResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30668,6 +30864,36 @@ func (c *ClientWithResponses) AddLibraryCoverWithBodyWithResponse(ctx context.Co
 	return ParseAddLibraryCoverResponse(rsp)
 }
 
+// DeleteLibraryCoversWithBodyWithResponse Delete some of a library manga's covers
+//
+// Their files go to the trash, the cover in use stays. Undoable.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/covers/delete (the `DeleteLibraryCovers` operationId).
+func (c *ClientWithResponses) DeleteLibraryCoversWithBodyWithResponse(ctx context.Context, id IDParam, params *DeleteLibraryCoversParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteLibraryCoversResponse, error) {
+	rsp, err := c.DeleteLibraryCoversWithBody(ctx, id, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteLibraryCoversResponse(rsp)
+}
+
+// DeleteLibraryCoversWithResponse Delete some of a library manga's covers
+//
+// Their files go to the trash, the cover in use stays. Undoable.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/covers/delete (the `DeleteLibraryCovers` operationId).
+func (c *ClientWithResponses) DeleteLibraryCoversWithResponse(ctx context.Context, id IDParam, params *DeleteLibraryCoversParams, body DeleteLibraryCoversJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteLibraryCoversResponse, error) {
+	rsp, err := c.DeleteLibraryCovers(ctx, id, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteLibraryCoversResponse(rsp)
+}
+
 // FetchLibraryCoversWithResponse Get the cover of each of the manga's sources (its providers, its metadata sites) and keep the new ones
 //
 // A cover is new unless the manga has it or the same art (a perceptual hash within a few bits); when there are new ones, one becomes active by the manga's precedence. Nothing is removed. A download, Refresh data and Rewrite metadata do it too, with download.manga.cover on.
@@ -30769,7 +30995,7 @@ func (c *ClientWithResponses) UseLibraryCoverWithResponse(ctx context.Context, i
 	return ParseUseLibraryCoverResponse(rsp)
 }
 
-// SetLibraryCoverVolumeWithBodyWithResponse Set the volume, language and type of a library manga's cover
+// SetLibraryCoverVolumeWithBodyWithResponse Set the volume, language and type of a library manga's covers
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -30782,7 +31008,7 @@ func (c *ClientWithResponses) SetLibraryCoverVolumeWithBodyWithResponse(ctx cont
 	return ParseSetLibraryCoverVolumeResponse(rsp)
 }
 
-// SetLibraryCoverVolumeWithResponse Set the volume, language and type of a library manga's cover
+// SetLibraryCoverVolumeWithResponse Set the volume, language and type of a library manga's covers
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35618,6 +35844,39 @@ func ParseAddLibraryCoverResponse(rsp *http.Response) (*AddLibraryCoverResponse,
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest LibraryCover
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteLibraryCoversResponse parses an HTTP response from a DeleteLibraryCoversWithResponse call
+func ParseDeleteLibraryCoversResponse(rsp *http.Response) (*DeleteLibraryCoversResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteLibraryCoversResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

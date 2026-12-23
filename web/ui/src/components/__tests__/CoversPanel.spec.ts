@@ -31,8 +31,10 @@ const list = {
 async function setup(scopes: string[]) {
   setActivePinia(createPinia())
   const calls: string[] = []
+  const sent: unknown[] = []
   vi.stubGlobal('fetch', async (input: Request) => {
     calls.push(`${input.method} ${new URL(input.url).pathname}`)
+    if (input.method === 'PUT') sent.push(await input.clone().json())
     if (input.url.includes('/covers')) return Response.json(list)
     return Response.json([])
   })
@@ -55,7 +57,7 @@ async function setup(scopes: string[]) {
   const { default: CoversPanel } = await import('../CoversPanel.vue')
   const w = mount(CoversPanel, { props: { manga: 7, title: 'Berserk' } })
   await flushPromises()
-  return { w, calls, plan: usePlan() }
+  return { w, calls, sent, plan: usePlan() }
 }
 
 describe('CoversPanel', () => {
@@ -87,5 +89,21 @@ describe('CoversPanel', () => {
     await flushPromises()
     expect(calls).toContain('POST /api/v1/library/mangas/7/covers/fetch')
     expect((w.find('[data-test=cover-precedence]').element as HTMLSelectElement).value).toBe('')
+  })
+
+  it('selects covers, sets their tags at once and deletes them', async () => {
+    const { w, sent, plan } = await setup(['read', 'manage'])
+    const open = vi.spyOn(plan, 'open').mockResolvedValue()
+    for (const box of w.findAll('[data-test=select-cover]')) await box.setValue(true)
+    await w.find('[data-test=delete-selected]').trigger('click')
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Delete a cover of Berserk', verb: 'Delete' })
+    )
+    await w.find('[data-test=tag-selected]').trigger('click')
+    await w.find('[data-test=cover-locale]').setValue('ja')
+    await w.find('[data-test=clear-kind]').setValue(true)
+    await w.find('[data-test=cover-volume-dialog] form').trigger('submit')
+    await flushPromises()
+    expect(sent).toEqual([{ covers: [2, 1], locale: 'ja', kind: '' }])
   })
 })

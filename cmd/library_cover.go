@@ -26,7 +26,12 @@ var libraryCoverUseArgs = struct {
 
 func init() {
 	libraryCmd.AddCommand(libraryCoverCmd)
-	libraryCoverCmd.AddCommand(libraryCoverLsCmd, libraryCoverFetchCmd, libraryCoverAddCmd, libraryCoverUseCmd, libraryCoverPrecedenceCmd)
+	libraryCoverCmd.AddCommand(libraryCoverLsCmd, libraryCoverFetchCmd, libraryCoverAddCmd, libraryCoverUseCmd, libraryCoverPrecedenceCmd, libraryCoverRmCmd, libraryCoverSetCmd)
+	libraryCoverRmCmd.Flags().BoolVar(&libraryCoverRmArgs.Apply, "apply", false, "Delete them, instead of only listing what would change")
+	libraryCoverSetCmd.Flags().StringVar(&libraryCoverSetArgs.Volume, "volume", "", "The volume they are covers of, 0 for the whole manga's")
+	libraryCoverSetCmd.Flags().StringVar(&libraryCoverSetArgs.Locale, "locale", "", `Their language (ja, pt-br), "" for none`)
+	libraryCoverSetCmd.Flags().StringVar(&libraryCoverSetArgs.Kind, "kind", "", `Their type, free text (special, deluxe), "" for none`)
+	libraryCoverSetCmd.MarkFlagsOneRequired("volume", "locale", "kind")
 	libraryCoverAddCmd.Flags().StringVar(&libraryCoverAddArgs.From, "from", "", "Take the cover of this metadata site's or provider's manga, by its id")
 	libraryCoverAddCmd.Flags().StringSliceVar(&libraryCoverAddArgs.Volumes, "volume", nil, "The volume the image is the cover of; with --from, the volumes whose covers to get (1,2), from a provider that lists them")
 	libraryCoverAddCmd.Flags().BoolVar(&libraryCoverAddArgs.Page, "page", false, "An image to add to chapters as a page (mangal library version repack --insert), never made the cover on its own")
@@ -47,7 +52,7 @@ them, never copied. A download, Refresh data and Rewrite metadata (with
 download.manga.cover on) get the cover of each of the manga's sources (its providers, its
 metadata sites) and keep the new ones; the same art re-encoded or resized isn't new. Which new
 one becomes the cover file is the precedence (download.manga.cover_precedence, or the manga's own).
-Nothing is ever deleted.`,
+Nothing is deleted on its own: "rm" moves covers to the trash.`,
 }
 
 var libraryCoverLsArgs struct {
@@ -293,37 +298,131 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 		if err != nil || cover < 1 {
 			return fmt.Errorf("cover %q: not a cover number", args[1])
 		}
+		return coverChange(cmd, core.UseCoverReq{Manga: id, Cover: cover}, libraryCoverUseArgs.Apply)
+	},
+}
+
+var libraryCoverRmArgs struct {
+	Apply bool
+}
+
+var libraryCoverRmCmd = &cobra.Command{
+	Use:   "rm <id> <cover...>",
+	Short: "Delete some of a library manga's covers",
+	Long: `Move the covers (their numbers from "mangal library cover ls") out of ` + library.CoversDir + `/ into the
+trash. The cover in use stays. A later fetch may bring a site's cover back.
+
+Only lists what would change unless --apply is set; "mangal library undo" undoes it.`,
+	Example: "  mangal library cover rm 12 3 4 --apply",
+	Args:    cobra.MinimumNArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(cmd, args[0])
+		if err != nil {
+			return err
+		}
+		covers, err := coverNumbers(args[1:])
+		if err != nil {
+			return err
+		}
+		return coverChange(cmd, core.DeleteCoversReq{Manga: id, Covers: covers}, libraryCoverRmArgs.Apply)
+	},
+}
+
+var libraryCoverSetArgs struct {
+	Volume, Locale, Kind string
+}
+
+var libraryCoverSetCmd = &cobra.Command{
+	Use:     "set <id> <cover...>",
+	Short:   "Set the volume, language or type of several covers at once, what has no flag stays",
+	Example: "  mangal library cover set 12 3 4 5 --locale ja\n  mangal library cover set 12 3 4 --volume 2 --kind \"\"",
+	Args:    cobra.MinimumNArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(cmd, args[0])
+		if err != nil {
+			return err
+		}
+		covers, err := coverNumbers(args[1:])
+		if err != nil {
+			return err
+		}
+		var tags core.CoverTags
+		if cmd.Flags().Changed("volume") {
+			volume, _, err := numberRange(libraryCoverSetArgs.Volume)
+			if err != nil {
+				return err
+			}
+			tags.Volume = &volume
+		}
+		if cmd.Flags().Changed("locale") {
+			tags.Locale = &libraryCoverSetArgs.Locale
+		}
+		if cmd.Flags().Changed("kind") {
+			tags.Kind = &libraryCoverSetArgs.Kind
+		}
 		svc, err := newServices(cmd)
 		if err != nil {
 			return err
 		}
-		st := newStatus(cmd)
-		defer st.Done()
-		ctx := changeCtx(cmd, st)
-		plan, err := svc.Changes.Plan(ctx, core.UseCoverReq{Manga: id, Cover: cover})
-		st.Clear()
+		list, err := svc.Volumes.SetCovers(cmd.Context(), id, covers, tags)
 		if err != nil {
 			return err
 		}
-		printLines(cmd, plan.Lines)
-		if plan.Nothing {
-			return nil
-		}
-		if !libraryCoverUseArgs.Apply {
-			cmd.Println(i18n.T("cli.library.cover.apply_hint", nil))
-			return nil
-		}
-		res, err := svc.Changes.ApplyPlan(ctx, plan, applyOpts(st))
-		st.Done()
-		undoHint(cmd, res.Snapshot, err)
-		if err != nil {
-			return err
-		}
-		for _, l := range res.Lines {
-			cmd.Println(l.Text)
-		}
+		printVolumes(cmd, list)
 		return nil
 	},
+}
+
+func coverNumbers(args []string) ([]int64, error) {
+	covers := make([]int64, len(args))
+	for i, a := range args {
+		n, err := strconv.ParseInt(a, 10, 64)
+		if err != nil || n < 1 {
+			return nil, fmt.Errorf("cover %q: not a cover number", a)
+		}
+		covers[i] = n
+	}
+	return covers, nil
+}
+
+// coverChange plans a change to a manga's covers, and applies it with apply.
+func coverChange(cmd *cobra.Command, change core.Change, apply bool) error {
+	svc, err := newServices(cmd)
+	if err != nil {
+		return err
+	}
+	st := newStatus(cmd)
+	defer st.Done()
+	ctx := changeCtx(cmd, st)
+	plan, err := svc.Changes.Plan(ctx, change)
+	st.Clear()
+	if err != nil {
+		return err
+	}
+	printLines(cmd, plan.Lines)
+	for _, w := range plan.Warnings {
+		cmd.PrintErrln(w)
+	}
+	if len(plan.Blocked) != 0 {
+		return errors.New(strings.Join(plan.Blocked, "; "))
+	}
+	if plan.Nothing {
+		return nil
+	}
+	if !apply {
+		cmd.Println(i18n.T("cli.library.cover.apply_hint", nil))
+		return nil
+	}
+	res, err := svc.Changes.ApplyPlan(ctx, plan, applyOpts(st))
+	st.Done()
+	undoHint(cmd, res.Snapshot, err)
+	if err != nil {
+		return err
+	}
+	for _, l := range res.Lines {
+		cmd.Println(l.Text)
+	}
+	return nil
 }
 
 var libraryCoverPrecedenceCmd = &cobra.Command{

@@ -125,6 +125,7 @@
   "POST /v1/library/layout": "manage",
   "POST /v1/library/links": "manage",
   "POST /v1/library/mangas/{id}/covers": "manage",
+  "POST /v1/library/mangas/{id}/covers/delete": "manage",
   "POST /v1/library/mangas/{id}/covers/fetch": "manage",
   "POST /v1/library/mangas/{id}/covers/from": "manage",
   "POST /v1/library/mangas/{id}/covers/use": "manage",

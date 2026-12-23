@@ -163,3 +163,15 @@ func (f Files) SetCover(ctx context.Context, mangaDir, cur, keep, cover string) 
 	}
 	return nil
 }
+
+// DeleteCovers moves the covers of the manga folder's CoversDir (their names) to the trash,
+// recorded in f.Journal: an undo moves them back.
+func (f Files) DeleteCovers(ctx context.Context, mangaDir string, names []string) error {
+	batch := newTrashBatch()
+	for _, name := range names {
+		if err := f.trashIfExists(ctx, batch, filepath.Join(mangaDir, CoversDir, name)); err != nil {
+			return err
+		}
+	}
+	return nil
+}

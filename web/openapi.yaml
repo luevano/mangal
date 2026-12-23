@@ -1357,9 +1357,31 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/covers/delete:
+    post:
+      summary: Delete some of a library manga's covers
+      description: Their files go to the trash, the cover in use stays. Undoable.
+      operationId: deleteLibraryCovers
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteCoversRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/covers/volume:
     put:
-      summary: Set the volume, language and type of a library manga's cover
+      summary: Set the volume, language and type of a library manga's covers
       operationId: setLibraryCoverVolume
       tags: [v1, library]
       x-mangal-scope: manage
@@ -6434,6 +6456,46 @@ components:
         old_file:
           type: string
           description: the cover file it has now, moving into .covers/ as old's file; old's id is 0 for a cover file no cover is yet
+    CoverDeleteDetail:
+      type: object
+      description: a cover delete's plan (the plan's detail of kind cover-delete)
+      x-go-type: core.CoverDeleteDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [manga, title, covers]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        title:
+          type: string
+        covers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeletedCover'
+        kept:
+          $ref: '#/components/schemas/LibraryCover'
+    DeletedCover:
+      type: object
+      x-go-type: core.DeletedCover
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [cover]
+      properties:
+        cover:
+          $ref: '#/components/schemas/LibraryCover'
+        main_of:
+          type: array
+          description: the volumes it is the main cover of
+          items:
+            type: number
+            format: float
+        used_by:
+          type: array
+          description: the volumes whose file was made with it
+          items:
+            type: number
+            format: float
     VersionDetail:
       type: object
       description: a version switch's or delete's plan (the plan's detail of kind version); paths relative to the download directory
@@ -7484,12 +7546,16 @@ components:
           format: int64
     CoverVolumeRequest:
       type: object
-      description: what is set of a cover, what is left out stays
-      required: [cover]
+      description: what is set of the covers (cover, covers or both, all or none), what is left out stays
       properties:
         cover:
           type: integer
           format: int64
+        covers:
+          type: array
+          items:
+            type: integer
+            format: int64
         volume:
           type: number
           format: float
@@ -8386,6 +8452,17 @@ components:
         precedence:
           type: string
           description: pinned, newest or a source order ("provider, anilist"); empty for the default
+    DeleteCoversRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          required: [covers]
+          properties:
+            covers:
+              type: array
+              items:
+                type: integer
+                format: int64
     UseCoverRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'

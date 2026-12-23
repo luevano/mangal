@@ -72,7 +72,15 @@ func (r remoteVolumes) Set(ctx context.Context, manga int64, v storage.VolumeInf
 }
 
 func (r remoteVolumes) SetCover(ctx context.Context, manga, cover int64, tags core.CoverTags) (core.VolumeList, error) {
-	resp, err := r.c.API.SetLibraryCoverVolumeWithResponse(ctx, manga, apiv1.CoverVolumeRequest{Cover: cover, Volume: tags.Volume, Locale: tags.Locale, Kind: tags.Kind})
+	resp, err := r.c.API.SetLibraryCoverVolumeWithResponse(ctx, manga, apiv1.CoverVolumeRequest{Cover: &cover, Volume: tags.Volume, Locale: tags.Locale, Kind: tags.Kind})
+	if err != nil {
+		return core.VolumeList{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+}
+
+func (r remoteVolumes) SetCovers(ctx context.Context, manga int64, covers []int64, tags core.CoverTags) (core.VolumeList, error) {
+	resp, err := r.c.API.SetLibraryCoverVolumeWithResponse(ctx, manga, apiv1.CoverVolumeRequest{Covers: &covers, Volume: tags.Volume, Locale: tags.Locale, Kind: tags.Kind})
 	if err != nil {
 		return core.VolumeList{}, fmt.Errorf("mangal serve: %w", err)
 	}
