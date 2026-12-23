@@ -133,6 +133,12 @@ func Volume(in libmangal.NameInput) string {
 	return execute(e.Key, e.Get(), data, func() string { return libmangal.DefaultVolumeName(in) })
 }
 
+// VolumeFile is the name of the manga's file with the whole volume (download.volume.file_template).
+func VolumeFile(in libmangal.NameInput) string {
+	e := config.Download.Volume.FileTemplate
+	return execute(e.Key, e.Get(), in, func() string { return in.Manga.Title + " " + libmangal.DefaultVolumeName(in) })
+}
+
 func Chapter(in libmangal.NameInput) string {
 	e := config.Download.Chapter.NameTemplate
 	data := chapterTemplateData{Provider: in.Provider, Chapter: in.Chapter, Volume: in.Volume, Manga: in.Manga}

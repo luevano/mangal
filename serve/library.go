@@ -399,6 +399,14 @@ func (a *API) ListLibraryChapters(ctx context.Context, request apiv1.ListLibrary
 	if err != nil {
 		return nil, err
 	}
+	downloads := make([]storage.Download, len(chapters))
+	for i, state := range chapters {
+		downloads[i] = state.Download
+	}
+	tags, err := c.Env().Storage.Library().VolumeTags(m.ID, downloads)
+	if err != nil {
+		return nil, err
+	}
 	out := apiv1.ListLibraryChapters200JSONResponse{}
 	for _, state := range chapters {
 		ch := apiv1.LibraryChapter{Download: apiconv.LibraryDownload(state.Download, c.Env().OldSite(state.Download))}
@@ -407,6 +415,12 @@ func (a *API) ListLibraryChapters(ctx context.Context, request apiv1.ListLibrary
 		}
 		if state.Next {
 			ch.Next = new(true)
+		}
+		if v := tags.Of(state.Download); v != 0 {
+			ch.Volume = &v
+		}
+		if v := tags.Apart(state.Download); v != 0 {
+			ch.Apart = &v
 		}
 		out = append(out, ch)
 	}

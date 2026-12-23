@@ -138,6 +138,10 @@ func (r Retitler) PlanRetitle(m storage.Manga, from storage.Source, titles map[f
 	if err != nil {
 		return plan, err
 	}
+	tags, err := r.Library.VolumeTags(m.ID, downloads)
+	if err != nil {
+		return plan, err
+	}
 	taken := map[string]bool{}
 	apart := storage.ApartNumbers(downloads)
 	lowestFirst(downloads, apart)
@@ -167,6 +171,7 @@ func (r Retitler) PlanRetitle(m storage.Manga, from storage.Source, titles map[f
 		rt := Retitle{Download: dl, Title: title, To: dl.Path}
 		renamed := dl
 		renamed.ChapterTitle = title
+		renamed.Volume = tags.In(dl.Chapter, dl.Volume)
 		if name := chapterFileName(r.ChapterName, r.Loaders, renamed); name != "" {
 			rt.To = filepath.Join(filepath.Dir(dl.Path), name)
 			if apart[dl.Chapter] {
@@ -179,6 +184,11 @@ func (r Retitler) PlanRetitle(m storage.Manga, from storage.Source, titles map[f
 			return plan, err
 		} else if !exists {
 			rt.Skip = "the file is missing (a library scan finds it)"
+			plan.Retitles = append(plan.Retitles, rt)
+			continue
+		}
+		if IsPacked(dl.Path) {
+			rt.Skip = SkipPacked
 			plan.Retitles = append(plan.Retitles, rt)
 			continue
 		}

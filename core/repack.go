@@ -36,8 +36,17 @@ const (
 type RepackChapter struct {
 	Path   string `json:"path"`
 	Remove []int  `json:"remove,omitempty"`
+	// Insert are the manga's covers put in as pages (an uploaded page is one: CoverPage).
+	Insert []RepackInsert `json:"insert,omitempty"`
 	// Version is the chapter's version to repack, 0 for the active one.
 	Version int64 `json:"version,omitempty"`
+}
+
+// RepackInsert is a cover of the manga put in as a page after the chapter's page After (from
+// 1, 0 for in front), as it's numbered before any is removed.
+type RepackInsert struct {
+	After int   `json:"after"`
+	Cover int64 `json:"cover"`
 }
 
 // RepackReq repacks a library manga's chapters: pages removed, upscaled (an upscaler set
@@ -99,14 +108,15 @@ type RepackChapterPlan struct {
 	// Version is the version repacked (not the active one), else 0.
 	Version int64 `json:"version,omitempty"`
 	// Format is the chapter's now, To the new version's.
-	Format      string `json:"format"`
-	To          string `json:"to"`
-	Pages       int    `json:"pages"`
-	PagesAfter  int    `json:"pages_after"`
-	Removed     []int  `json:"removed,omitempty"`
-	Upscale     bool   `json:"upscale,omitempty"`
-	Spreads     int    `json:"spreads,omitempty"`
-	RightToLeft bool   `json:"right_to_left,omitempty"`
+	Format      string         `json:"format"`
+	To          string         `json:"to"`
+	Pages       int            `json:"pages"`
+	PagesAfter  int            `json:"pages_after"`
+	Removed     []int          `json:"removed,omitempty"`
+	Inserted    []RepackInsert `json:"inserted,omitempty"`
+	Upscale     bool           `json:"upscale,omitempty"`
+	Spreads     int            `json:"spreads,omitempty"`
+	RightToLeft bool           `json:"right_to_left,omitempty"`
 	// DirectionUnknown is a split chapter that doesn't say its direction (right to left
 	// then).
 	DirectionUnknown bool `json:"direction_unknown,omitempty"`
@@ -165,12 +175,27 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		seen[dl.Path] = true
 		report(ctx, library.Progress{Message: "reading the pages", Done: i, Total: len(r.Chapters)})
 		number := stringutil.FormatFloat32(dl.Chapter)
+		if !r.Inactive && library.IsPacked(dl.Path) {
+			blocked.add("plan.blocked.packed", map[string]string{"chapter": number})
+			continue
+		}
 		src, srcFormat, from, err := c.repackSource(m, dl, rc.Version)
 		if err != nil {
 			return nil, err
 		}
 		o, directed, unknown := c.repackOptions(r.Processing, up, src, srcFormat)
 		o.Remove = rc.Remove
+		for _, in := range rc.Insert {
+			_, cv, err := c.cover(m.ID, in.Cover)
+			if err != nil {
+				return nil, err
+			}
+			path, err := c.coverPath(m, cv)
+			if err != nil {
+				return nil, err
+			}
+			o.Insert = append(o.Insert, library.PageInsert{After: in.After, File: path})
+		}
 
 		p, err := library.PlanRepack(c.env.FS, src, o)
 		if err != nil {
@@ -182,7 +207,11 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			continue
 		}
 		steps := o.Steps(p.Spreads, p.Format)
-		pages := p.Pages - p.Removed + p.Spreads
+		pages := p.Pages - p.Removed + p.Spreads + len(o.Insert)
+		if pages == 0 {
+			blocked.add("plan.blocked.no_pages_left", map[string]string{"chapter": number})
+			continue
+		}
 		var mem Memory
 		if len(steps) != 0 {
 			// the info is the pages' headers, read once and kept (a version's isn't: the chapter's stands in)
@@ -200,7 +229,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			}
 		}
 		cp := RepackChapterPlan{Chapter: dl.Chapter, Path: c.rel(dl.Path), Format: p.Format.String(), To: o.Format.String(), Pages: p.Pages, PagesAfter: pages,
-			Removed: rc.Remove, Upscale: up != nil, WebP: o.WebP, Nothing: len(steps) == 0, Version: from,
+			Removed: rc.Remove, Inserted: rc.Insert, Upscale: up != nil, WebP: o.WebP, Nothing: len(steps) == 0, Version: from,
 			NoComicInfo: noComicInfo(o.Format), NoPages: o.Format == libmangal.FormatPDF, Stream: mem.Stream}
 		if directed {
 			cp.Spreads, cp.RightToLeft, cp.DirectionUnknown = p.Spreads, o.RightToLeft, unknown

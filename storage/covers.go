@@ -43,13 +43,17 @@ type Cover struct {
 	Width  int       `json:"width,omitempty"`
 	Height int       `json:"height,omitempty"`
 	Added  time.Time `json:"added"`
+	// Volume is the volume it's the cover of, 0 for the whole manga's; VolumeManual when
+	// that was set by hand.
+	Volume       float32 `json:"volume,omitempty"`
+	VolumeManual bool    `json:"volume_manual,omitempty"`
 	// Active is true for the one that is the manga's cover file.
 	Active bool `json:"active,omitempty"`
 }
 
 // Covers are the library manga's covers, newest first.
 func (l Library) Covers(manga int64) ([]Cover, error) {
-	rows, err := l.DB.Query(`SELECT id, manga, source, file, hash, phash, size, width, height, added, active
+	rows, err := l.DB.Query(`SELECT id, manga, source, file, hash, phash, size, width, height, added, active, volume, volume_manual
 FROM covers WHERE manga = ? ORDER BY added DESC, id DESC`, manga)
 	if err != nil {
 		return nil, fmt.Errorf("covers of library manga %d: %w", manga, err)
@@ -59,7 +63,7 @@ FROM covers WHERE manga = ? ORDER BY added DESC, id DESC`, manga)
 	for rows.Next() {
 		var c Cover
 		var added int64
-		if err := rows.Scan(&c.ID, &c.Manga, &c.Source, &c.File, &c.Hash, &c.PHash, &c.Size, &c.Width, &c.Height, &added, &c.Active); err != nil {
+		if err := rows.Scan(&c.ID, &c.Manga, &c.Source, &c.File, &c.Hash, &c.PHash, &c.Size, &c.Width, &c.Height, &added, &c.Active, &c.Volume, &c.VolumeManual); err != nil {
 			return nil, fmt.Errorf("covers of library manga %d: %w", manga, err)
 		}
 		c.Added = time.Unix(added, 0).UTC()
@@ -71,8 +75,8 @@ FROM covers WHERE manga = ? ORDER BY added DESC, id DESC`, manga)
 // AddCover records a cover (its ID and Active are ignored) and returns it with its id.
 func (l Library) AddCover(c Cover) (Cover, error) {
 	err := l.DB.InTx(func(tx *sql.Tx) error {
-		res, err := tx.Exec(`INSERT INTO covers (manga, source, file, hash, phash, size, width, height, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			c.Manga, c.Source, c.File, c.Hash, c.PHash, c.Size, c.Width, c.Height, c.Added.Unix())
+		res, err := tx.Exec(`INSERT INTO covers (manga, source, file, hash, phash, size, width, height, added, volume) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			c.Manga, c.Source, c.File, c.Hash, c.PHash, c.Size, c.Width, c.Height, c.Added.Unix(), c.Volume)
 		if err != nil {
 			return err
 		}

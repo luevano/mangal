@@ -183,6 +183,10 @@ func (r MetadataRewriter) planChapters(rw *MetadataRewrite, meta metadata.Metada
 			skip("the file is missing (a library scan finds it)")
 			continue
 		}
+		if IsPacked(dl.Path) {
+			skip(SkipPacked)
+			continue
+		}
 		data, ok, err := comicInfoData(r.FS, dl)
 		if err != nil {
 			return err

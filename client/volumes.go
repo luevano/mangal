@@ -4,10 +4,14 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
+	"github.com/luevano/mangal/v5/storage"
 )
 
 // ByVolume marks a chapter whose number restarts each volume: its download is a chapter of
@@ -60,4 +64,24 @@ func keptApart(ctx context.Context, c *libmangal.Client, chapter mangadata.Chapt
 	}
 	options.ByVolume, err = library.KeptApart(dir, chapter.Info().Number, volume)
 	return err
+}
+
+// libraryVolume is the volume the library has the named chapter in (its tags), else its
+// site's: many have every chapter in volume 1.
+func libraryVolume(library storage.Library, in libmangal.NameInput) float32 {
+	own := in.Volume.Number
+	if !strings.Contains(config.Download.Chapter.NameTemplate.Get(), "Volume") {
+		return own
+	}
+	m, ok, err := library.MangaBySource(in.Provider.ID, in.Manga.ID)
+	if err == nil && ok {
+		var tags storage.VolumeTags
+		if tags, err = library.VolumeTags(m.ID, nil); err == nil {
+			return tags.In(in.Chapter.Number, own)
+		}
+	}
+	if err != nil {
+		log.Warn("volume of chapter %g of %q: %s", in.Chapter.Number, in.Manga.Title, err)
+	}
+	return own
 }

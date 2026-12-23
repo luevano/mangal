@@ -431,6 +431,21 @@ func TestPlanUsesLinks(t *testing.T) {
 	if r := got["2.cbz"]; r.To != filepath.Join(folder, "[0002.0] Two.cbz") || r.Skip != "" || !r.Chapter {
 		t.Errorf("2: %+v", r)
 	}
+	// the volume mangal has it in, not its site's
+	if err := lib.SetChapterVolumes(mangas[0].ID, []storage.ChapterVolume{{Number: 2, Volume: 4, Source: "mango-mangadex"}}); err != nil {
+		t.Fatal(err)
+	}
+	withVolume := n
+	withVolume.ChapterName = func(in libmangal.NameInput) string {
+		return fmt.Sprintf("Vol. %g %s", in.Volume.Number, in.Chapter.Title)
+	}
+	named, err := withVolume.PlanChapters(context.Background(), mangas)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(named, func(r Rename) bool { return r.To == filepath.Join(folder, "Vol. 4 Two.cbz") }) {
+		t.Errorf("volume names %+v", named)
+	}
 	if r := got["3.cbz"]; r.Skip != "a file of that name exists" {
 		t.Errorf("3: %+v", r)
 	}

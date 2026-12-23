@@ -483,7 +483,7 @@ func (a *API) loaders() ([]libmangal.ProviderLoader, error) {
 // migrate, empty trash, clear history, settings, ...) need admin.
 var manageKinds = []core.Kind{core.KindMerge, core.KindMove, core.KindLink, core.KindBackups, core.KindMark,
 	core.KindForget, core.KindDelete, core.KindRetitle, core.KindHealthFix, core.KindBind, core.KindUnbind, core.KindApprove,
-	core.KindDismissPick, core.KindUpgrade, core.KindSources, core.KindIDLookup, core.KindOrigin, core.KindRewriteMetadata, core.KindCover, core.KindVersion, core.KindRepack, "scan"}
+	core.KindDismissPick, core.KindUpgrade, core.KindSources, core.KindIDLookup, core.KindOrigin, core.KindRewriteMetadata, core.KindCover, core.KindVersion, core.KindRepack, core.KindLayout, "scan"}
 
 // canUndo refuses undoing an operation that isn't manage's to whoever isn't an admin.
 func (a *API) canUndo(ctx context.Context, id int64) error {

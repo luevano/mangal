@@ -14,6 +14,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/library/volfile"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/afero"
 )
@@ -38,7 +39,7 @@ func testCore(t *testing.T) (*Core, string) {
 	}
 	c, err := New(context.Background(), Env{
 		Storage:      storage.Storage{Data: data, Cache: cache},
-		FS:           afero.NewOsFs(),
+		FS:           volfile.New(afero.NewOsFs()),
 		Root:         func() string { return root },
 		ProviderDirs: func() bool { return false },
 		Modes:        func() library.Modes { return library.DefaultModes },

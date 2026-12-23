@@ -300,6 +300,9 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return &prepared{plan: Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Nothing: true, Detail: d}, tables: libraryTables}, nil
 	}
 	var blocked planTexts
+	if library.IsPacked(dl.Path) {
+		blocked.add("plan.blocked.packed", map[string]string{"chapter": number})
+	}
 	if exists, err := afero.Exists(c.env.FS, from); err != nil {
 		return nil, err
 	} else if !exists {

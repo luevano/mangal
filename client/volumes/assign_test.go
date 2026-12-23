@@ -1,0 +1,33 @@
+package volumes
+
+import (
+	"testing"
+
+	"github.com/luevano/libmangal"
+	"github.com/luevano/mangal/v5/storage"
+	"github.com/stretchr/testify/require"
+)
+
+func TestAssign(t *testing.T) {
+	vol := func(n float32, chapters ...float32) libmangal.MangaVolume {
+		return libmangal.MangaVolume{Number: n, Chapters: chapters}
+	}
+	of := func(list ...libmangal.MangaVolume) map[[2]float32]float32 {
+		out := map[[2]float32]float32{}
+		for _, v := range Assign(list) {
+			out[[2]float32{v.Number, v.Apart}] = v.Volume
+		}
+		return out
+	}
+	// 3 is in both, 2.5 and 9 in none
+	require.Equal(t, map[[2]float32]float32{{1}: 1, {2}: 1, {2.5}: 1, {3}: 1, {4}: 2, {5}: 2},
+		of(vol(0, 2.5, 9), vol(1, 1, 2, 3), vol(2, 3, 4, 5)))
+	require.Empty(t, of(vol(1, 1, 2, 3)), "a site without volumes")
+	require.Equal(t, map[[2]float32]float32{{1, 1}: 1, {2, 1}: 1, {1, 2}: 2, {2, 2}: 2}, of(vol(1, 1, 2), vol(2, 1, 2)))
+
+	tags := storage.NewVolumeTags([]storage.ChapterVolume{{Number: 1, Volume: 1}, {Number: 1, Apart: 2, Volume: 5}},
+		[]storage.Download{{Volume: 2, Chapter: 1}})
+	require.Equal(t, float32(5), tags.Of(storage.Download{Volume: 2, Chapter: 1}))
+	require.Equal(t, float32(1), tags.Of(storage.Download{Volume: 9, Chapter: 1}))
+	require.Equal(t, float32(9), tags.Of(storage.Download{Volume: 9, Chapter: 7}))
+}

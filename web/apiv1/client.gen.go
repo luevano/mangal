@@ -657,6 +657,24 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/ids (the `LookupLibraryIDs` operationId).
 	LookupLibraryIDs(ctx context.Context, params *LookupLibraryIDsParams, body LookupLibraryIDsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ApplyLayoutWithBody Lay library mangas' files out by volume (folders, or one file per volume), from however they are now
+	//
+	// Plans; applied, a job does it. Undoable. Volume files need the chapters' pages, so a manga's space doubles unless its chapters are packed in them.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/layout (the `ApplyLayout` operationId).
+	ApplyLayoutWithBody(ctx context.Context, params *ApplyLayoutParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyLayout Lay library mangas' files out by volume (folders, or one file per volume), from however they are now
+	//
+	// Plans; applied, a job does it. Undoable. Volume files need the chapters' pages, so a manga's space doubles unless its chapters are packed in them.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/layout (the `ApplyLayout` operationId).
+	ApplyLayout(ctx context.Context, params *ApplyLayoutParams, body ApplyLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// LinkLibraryMangaWithBody Set a library manga's metadata links
 	//
 	// Takes any type of body and a specified content type.
@@ -710,7 +728,7 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/covers (the `AddLibraryCover` operationId).
-	AddLibraryCoverWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	AddLibraryCoverWithBody(ctx context.Context, id IDParam, params *AddLibraryCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// FetchLibraryCovers Get the cover of each of the manga's sources (its providers, its metadata sites) and keep the new ones
 	//
@@ -769,6 +787,20 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers/use (the `UseLibraryCover` operationId).
 	UseLibraryCover(ctx context.Context, id IDParam, params *UseLibraryCoverParams, body UseLibraryCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SetLibraryCoverVolumeWithBody Set the volume a library manga's cover is of
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
+	SetLibraryCoverVolumeWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLibraryCoverVolume Set the volume a library manga's cover is of
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
+	SetLibraryCoverVolume(ctx context.Context, id IDParam, body SetLibraryCoverVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetLibraryCoverFile One of a library manga's covers
 	//
 	// Corresponds with GET /v1/library/mangas/{id}/covers/{cover} (the `GetLibraryCoverFile` operationId).
@@ -796,6 +828,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/hold (the `HoldLibraryManga` operationId).
 	HoldLibraryManga(ctx context.Context, id IDParam, body HoldLibraryMangaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLibraryLayoutWithBody Set a library manga's own volume layout, or back to the default (no layout in the body)
+	//
+	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/layout (the `SetLibraryLayout` operationId).
+	SetLibraryLayoutWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLibraryLayout Set a library manga's own volume layout, or back to the default (no layout in the body)
+	//
+	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/layout (the `SetLibraryLayout` operationId).
+	SetLibraryLayout(ctx context.Context, id IDParam, body SetLibraryLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetLibraryLinks A library manga's metadata links
 	//
@@ -1043,6 +1093,75 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/versions/use (the `UseChapterVersion` operationId).
 	UseChapterVersion(ctx context.Context, id IDParam, params *UseChapterVersionParams, body UseChapterVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListLibraryVolumes A library manga's volumes with their chapters, covers and files, and how its files are laid out by volume
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/volumes (the `ListLibraryVolumes` operationId).
+	ListLibraryVolumes(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FetchVolumeCoversWithBody Keep the covers of the volumes that have none, from the manga's providers that list them
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/covers (the `FetchVolumeCovers` operationId).
+	FetchVolumeCoversWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FetchVolumeCovers Keep the covers of the volumes that have none, from the manga's providers that list them
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/covers (the `FetchVolumeCovers` operationId).
+	FetchVolumeCovers(ctx context.Context, id IDParam, body FetchVolumeCoversJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLibraryVolumeWithBody Set a volume's title and main cover
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/volumes/info (the `SetLibraryVolume` operationId).
+	SetLibraryVolumeWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLibraryVolume Set a volume's title and main cover
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/volumes/info (the `SetLibraryVolume` operationId).
+	SetLibraryVolume(ctx context.Context, id IDParam, body SetLibraryVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupLibraryVolumesWithBody Ask a site which volume each chapter is in
+	//
+	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/lookup (the `LookupLibraryVolumes` operationId).
+	LookupLibraryVolumesWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupLibraryVolumes Ask a site which volume each chapter is in
+	//
+	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/lookup (the `LookupLibraryVolumes` operationId).
+	LookupLibraryVolumes(ctx context.Context, id IDParam, body LookupLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TagLibraryVolumesWithBody Set which volume chapters are in, by hand
+	//
+	// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/tag (the `TagLibraryVolumes` operationId).
+	TagLibraryVolumesWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TagLibraryVolumes Set which volume chapters are in, by hand
+	//
+	// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/tag (the `TagLibraryVolumes` operationId).
+	TagLibraryVolumes(ctx context.Context, id IDParam, body TagLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetLibraryMangaZip Every downloaded chapter of a library manga in one zip
 	//
@@ -3312,6 +3431,44 @@ func (c *Client) LookupLibraryIDs(ctx context.Context, params *LookupLibraryIDsP
 	return c.Client.Do(req)
 }
 
+// ApplyLayoutWithBody Lay library mangas' files out by volume (folders, or one file per volume), from however they are now
+//
+// Plans; applied, a job does it. Undoable. Volume files need the chapters' pages, so a manga's space doubles unless its chapters are packed in them.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/layout (the `ApplyLayout` operationId).
+func (c *Client) ApplyLayoutWithBody(ctx context.Context, params *ApplyLayoutParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyLayoutRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyLayout Lay library mangas' files out by volume (folders, or one file per volume), from however they are now
+//
+// Plans; applied, a job does it. Undoable. Volume files need the chapters' pages, so a manga's space doubles unless its chapters are packed in them.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/layout (the `ApplyLayout` operationId).
+func (c *Client) ApplyLayout(ctx context.Context, params *ApplyLayoutParams, body ApplyLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyLayoutRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // LinkLibraryMangaWithBody Set a library manga's metadata links
 //
 // Takes any type of body and a specified content type.
@@ -3445,8 +3602,8 @@ func (c *Client) ListLibraryCovers(ctx context.Context, id IDParam, reqEditors .
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/library/mangas/{id}/covers (the `AddLibraryCover` operationId).
-func (c *Client) AddLibraryCoverWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAddLibraryCoverRequestWithBody(c.Server, id, contentType, body)
+func (c *Client) AddLibraryCoverWithBody(ctx context.Context, id IDParam, params *AddLibraryCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddLibraryCoverRequestWithBody(c.Server, id, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3584,6 +3741,40 @@ func (c *Client) UseLibraryCover(ctx context.Context, id IDParam, params *UseLib
 	return c.Client.Do(req)
 }
 
+// SetLibraryCoverVolumeWithBody Set the volume a library manga's cover is of
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
+func (c *Client) SetLibraryCoverVolumeWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryCoverVolumeRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLibraryCoverVolume Set the volume a library manga's cover is of
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
+func (c *Client) SetLibraryCoverVolume(ctx context.Context, id IDParam, body SetLibraryCoverVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryCoverVolumeRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetLibraryCoverFile One of a library manga's covers
 //
 // Corresponds with GET /v1/library/mangas/{id}/covers/{cover} (the `GetLibraryCoverFile` operationId).
@@ -3642,6 +3833,44 @@ func (c *Client) HoldLibraryMangaWithBody(ctx context.Context, id IDParam, conte
 // Corresponds with POST /v1/library/mangas/{id}/hold (the `HoldLibraryManga` operationId).
 func (c *Client) HoldLibraryManga(ctx context.Context, id IDParam, body HoldLibraryMangaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewHoldLibraryMangaRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLibraryLayoutWithBody Set a library manga's own volume layout, or back to the default (no layout in the body)
+//
+// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/layout (the `SetLibraryLayout` operationId).
+func (c *Client) SetLibraryLayoutWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryLayoutRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLibraryLayout Set a library manga's own volume layout, or back to the default (no layout in the body)
+//
+// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/layout (the `SetLibraryLayout` operationId).
+func (c *Client) SetLibraryLayout(ctx context.Context, id IDParam, body SetLibraryLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryLayoutRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4189,6 +4418,165 @@ func (c *Client) UseChapterVersionWithBody(ctx context.Context, id IDParam, para
 // Corresponds with POST /v1/library/mangas/{id}/versions/use (the `UseChapterVersion` operationId).
 func (c *Client) UseChapterVersion(ctx context.Context, id IDParam, params *UseChapterVersionParams, body UseChapterVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUseChapterVersionRequest(c.Server, id, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLibraryVolumes A library manga's volumes with their chapters, covers and files, and how its files are laid out by volume
+//
+// Corresponds with GET /v1/library/mangas/{id}/volumes (the `ListLibraryVolumes` operationId).
+func (c *Client) ListLibraryVolumes(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLibraryVolumesRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FetchVolumeCoversWithBody Keep the covers of the volumes that have none, from the manga's providers that list them
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/covers (the `FetchVolumeCovers` operationId).
+func (c *Client) FetchVolumeCoversWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFetchVolumeCoversRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FetchVolumeCovers Keep the covers of the volumes that have none, from the manga's providers that list them
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/covers (the `FetchVolumeCovers` operationId).
+func (c *Client) FetchVolumeCovers(ctx context.Context, id IDParam, body FetchVolumeCoversJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFetchVolumeCoversRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLibraryVolumeWithBody Set a volume's title and main cover
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/volumes/info (the `SetLibraryVolume` operationId).
+func (c *Client) SetLibraryVolumeWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryVolumeRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLibraryVolume Set a volume's title and main cover
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/volumes/info (the `SetLibraryVolume` operationId).
+func (c *Client) SetLibraryVolume(ctx context.Context, id IDParam, body SetLibraryVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryVolumeRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupLibraryVolumesWithBody Ask a site which volume each chapter is in
+//
+// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/lookup (the `LookupLibraryVolumes` operationId).
+func (c *Client) LookupLibraryVolumesWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupLibraryVolumesRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupLibraryVolumes Ask a site which volume each chapter is in
+//
+// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/lookup (the `LookupLibraryVolumes` operationId).
+func (c *Client) LookupLibraryVolumes(ctx context.Context, id IDParam, body LookupLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupLibraryVolumesRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TagLibraryVolumesWithBody Set which volume chapters are in, by hand
+//
+// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/tag (the `TagLibraryVolumes` operationId).
+func (c *Client) TagLibraryVolumesWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTagLibraryVolumesRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TagLibraryVolumes Set which volume chapters are in, by hand
+//
+// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/tag (the `TagLibraryVolumes` operationId).
+func (c *Client) TagLibraryVolumes(ctx context.Context, id IDParam, body TagLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTagLibraryVolumesRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9092,6 +9480,73 @@ func NewLookupLibraryIDsRequestWithBody(server string, params *LookupLibraryIDsP
 	return req, nil
 }
 
+// NewApplyLayoutRequest calls the generic ApplyLayout builder with application/json body
+func NewApplyLayoutRequest(server string, params *ApplyLayoutParams, body ApplyLayoutJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyLayoutRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewApplyLayoutRequestWithBody constructs an http.Request for the ApplyLayout method, with any body, and a specified content type
+func NewApplyLayoutRequestWithBody(server string, params *ApplyLayoutParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/layout")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewLinkLibraryMangaRequest calls the generic LinkLibraryManga builder with application/json body
 func NewLinkLibraryMangaRequest(server string, params *LinkLibraryMangaParams, body LinkLibraryMangaJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -9551,7 +10006,7 @@ func NewListLibraryCoversRequest(server string, id IDParam) (*http.Request, erro
 }
 
 // NewAddLibraryCoverRequestWithBody constructs an http.Request for the AddLibraryCover method, with any body, and a specified content type
-func NewAddLibraryCoverRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewAddLibraryCoverRequestWithBody(server string, id IDParam, params *AddLibraryCoverParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -9574,6 +10029,45 @@ func NewAddLibraryCoverRequestWithBody(server string, id IDParam, contentType st
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: "float"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
@@ -9788,6 +10282,53 @@ func NewUseLibraryCoverRequestWithBody(server string, id IDParam, params *UseLib
 	return req, nil
 }
 
+// NewSetLibraryCoverVolumeRequest calls the generic SetLibraryCoverVolume builder with application/json body
+func NewSetLibraryCoverVolumeRequest(server string, id IDParam, body SetLibraryCoverVolumeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetLibraryCoverVolumeRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetLibraryCoverVolumeRequestWithBody constructs an http.Request for the SetLibraryCoverVolume method, with any body, and a specified content type
+func NewSetLibraryCoverVolumeRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/covers/volume", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetLibraryCoverFileRequest constructs an http.Request for the GetLibraryCoverFile method
 func NewGetLibraryCoverFileRequest(server string, id IDParam, cover int64) (*http.Request, error) {
 	var err error
@@ -9948,6 +10489,53 @@ func NewHoldLibraryMangaRequestWithBody(server string, id IDParam, contentType s
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetLibraryLayoutRequest calls the generic SetLibraryLayout builder with application/json body
+func NewSetLibraryLayoutRequest(server string, id IDParam, body SetLibraryLayoutJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetLibraryLayoutRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetLibraryLayoutRequestWithBody constructs an http.Request for the SetLibraryLayout method, with any body, and a specified content type
+func NewSetLibraryLayoutRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/layout", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -11117,6 +11705,228 @@ func NewUseChapterVersionRequestWithBody(server string, id IDParam, params *UseC
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListLibraryVolumesRequest constructs an http.Request for the ListLibraryVolumes method
+func NewListLibraryVolumesRequest(server string, id IDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/volumes", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewFetchVolumeCoversRequest calls the generic FetchVolumeCovers builder with application/json body
+func NewFetchVolumeCoversRequest(server string, id IDParam, body FetchVolumeCoversJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFetchVolumeCoversRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewFetchVolumeCoversRequestWithBody constructs an http.Request for the FetchVolumeCovers method, with any body, and a specified content type
+func NewFetchVolumeCoversRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/volumes/covers", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetLibraryVolumeRequest calls the generic SetLibraryVolume builder with application/json body
+func NewSetLibraryVolumeRequest(server string, id IDParam, body SetLibraryVolumeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetLibraryVolumeRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetLibraryVolumeRequestWithBody constructs an http.Request for the SetLibraryVolume method, with any body, and a specified content type
+func NewSetLibraryVolumeRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/volumes/info", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewLookupLibraryVolumesRequest calls the generic LookupLibraryVolumes builder with application/json body
+func NewLookupLibraryVolumesRequest(server string, id IDParam, body LookupLibraryVolumesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLookupLibraryVolumesRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewLookupLibraryVolumesRequestWithBody constructs an http.Request for the LookupLibraryVolumes method, with any body, and a specified content type
+func NewLookupLibraryVolumesRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/volumes/lookup", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTagLibraryVolumesRequest calls the generic TagLibraryVolumes builder with application/json body
+func NewTagLibraryVolumesRequest(server string, id IDParam, body TagLibraryVolumesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTagLibraryVolumesRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewTagLibraryVolumesRequestWithBody constructs an http.Request for the TagLibraryVolumes method, with any body, and a specified content type
+func NewTagLibraryVolumesRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/volumes/tag", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
@@ -16457,6 +17267,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/ids (the `LookupLibraryIDs` operationId).
 	LookupLibraryIDsWithResponse(ctx context.Context, params *LookupLibraryIDsParams, body LookupLibraryIDsJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupLibraryIDsResponse, error)
 
+	// ApplyLayoutWithBodyWithResponse Lay library mangas' files out by volume (folders, or one file per volume), from however they are now
+	//
+	// Plans; applied, a job does it. Undoable. Volume files need the chapters' pages, so a manga's space doubles unless its chapters are packed in them.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/layout (the `ApplyLayout` operationId).
+	ApplyLayoutWithBodyWithResponse(ctx context.Context, params *ApplyLayoutParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyLayoutResponse, error)
+
+	// ApplyLayoutWithResponse Lay library mangas' files out by volume (folders, or one file per volume), from however they are now
+	//
+	// Plans; applied, a job does it. Undoable. Volume files need the chapters' pages, so a manga's space doubles unless its chapters are packed in them.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/layout (the `ApplyLayout` operationId).
+	ApplyLayoutWithResponse(ctx context.Context, params *ApplyLayoutParams, body ApplyLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyLayoutResponse, error)
+
 	// LinkLibraryMangaWithBodyWithResponse Set a library manga's metadata links
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -16522,7 +17350,7 @@ type ClientWithResponsesInterface interface {
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/covers (the `AddLibraryCover` operationId).
-	AddLibraryCoverWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddLibraryCoverResponse, error)
+	AddLibraryCoverWithBodyWithResponse(ctx context.Context, id IDParam, params *AddLibraryCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddLibraryCoverResponse, error)
 
 	// FetchLibraryCoversWithResponse Get the cover of each of the manga's sources (its providers, its metadata sites) and keep the new ones
 	//
@@ -16583,6 +17411,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers/use (the `UseLibraryCover` operationId).
 	UseLibraryCoverWithResponse(ctx context.Context, id IDParam, params *UseLibraryCoverParams, body UseLibraryCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*UseLibraryCoverResponse, error)
 
+	// SetLibraryCoverVolumeWithBodyWithResponse Set the volume a library manga's cover is of
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
+	SetLibraryCoverVolumeWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryCoverVolumeResponse, error)
+
+	// SetLibraryCoverVolumeWithResponse Set the volume a library manga's cover is of
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
+	SetLibraryCoverVolumeWithResponse(ctx context.Context, id IDParam, body SetLibraryCoverVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryCoverVolumeResponse, error)
+
 	// GetLibraryCoverFileWithResponse One of a library manga's covers
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -16614,6 +17456,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/hold (the `HoldLibraryManga` operationId).
 	HoldLibraryMangaWithResponse(ctx context.Context, id IDParam, body HoldLibraryMangaJSONRequestBody, reqEditors ...RequestEditorFn) (*HoldLibraryMangaResponse, error)
+
+	// SetLibraryLayoutWithBodyWithResponse Set a library manga's own volume layout, or back to the default (no layout in the body)
+	//
+	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/layout (the `SetLibraryLayout` operationId).
+	SetLibraryLayoutWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryLayoutResponse, error)
+
+	// SetLibraryLayoutWithResponse Set a library manga's own volume layout, or back to the default (no layout in the body)
+	//
+	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/layout (the `SetLibraryLayout` operationId).
+	SetLibraryLayoutWithResponse(ctx context.Context, id IDParam, body SetLibraryLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryLayoutResponse, error)
 
 	// GetLibraryLinksWithResponse A library manga's metadata links
 	//
@@ -16881,6 +17741,77 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/versions/use (the `UseChapterVersion` operationId).
 	UseChapterVersionWithResponse(ctx context.Context, id IDParam, params *UseChapterVersionParams, body UseChapterVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*UseChapterVersionResponse, error)
+
+	// ListLibraryVolumesWithResponse A library manga's volumes with their chapters, covers and files, and how its files are laid out by volume
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/volumes (the `ListLibraryVolumes` operationId).
+	ListLibraryVolumesWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*ListLibraryVolumesResponse, error)
+
+	// FetchVolumeCoversWithBodyWithResponse Keep the covers of the volumes that have none, from the manga's providers that list them
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/covers (the `FetchVolumeCovers` operationId).
+	FetchVolumeCoversWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FetchVolumeCoversResponse, error)
+
+	// FetchVolumeCoversWithResponse Keep the covers of the volumes that have none, from the manga's providers that list them
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/covers (the `FetchVolumeCovers` operationId).
+	FetchVolumeCoversWithResponse(ctx context.Context, id IDParam, body FetchVolumeCoversJSONRequestBody, reqEditors ...RequestEditorFn) (*FetchVolumeCoversResponse, error)
+
+	// SetLibraryVolumeWithBodyWithResponse Set a volume's title and main cover
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/volumes/info (the `SetLibraryVolume` operationId).
+	SetLibraryVolumeWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryVolumeResponse, error)
+
+	// SetLibraryVolumeWithResponse Set a volume's title and main cover
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/volumes/info (the `SetLibraryVolume` operationId).
+	SetLibraryVolumeWithResponse(ctx context.Context, id IDParam, body SetLibraryVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryVolumeResponse, error)
+
+	// LookupLibraryVolumesWithBodyWithResponse Ask a site which volume each chapter is in
+	//
+	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/lookup (the `LookupLibraryVolumes` operationId).
+	LookupLibraryVolumesWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupLibraryVolumesResponse, error)
+
+	// LookupLibraryVolumesWithResponse Ask a site which volume each chapter is in
+	//
+	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/lookup (the `LookupLibraryVolumes` operationId).
+	LookupLibraryVolumesWithResponse(ctx context.Context, id IDParam, body LookupLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupLibraryVolumesResponse, error)
+
+	// TagLibraryVolumesWithBodyWithResponse Set which volume chapters are in, by hand
+	//
+	// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/tag (the `TagLibraryVolumes` operationId).
+	TagLibraryVolumesWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TagLibraryVolumesResponse, error)
+
+	// TagLibraryVolumesWithResponse Set which volume chapters are in, by hand
+	//
+	// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/tag (the `TagLibraryVolumes` operationId).
+	TagLibraryVolumesWithResponse(ctx context.Context, id IDParam, body TagLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*TagLibraryVolumesResponse, error)
 
 	// GetLibraryMangaZipWithResponse Every downloaded chapter of a library manga in one zip
 	//
@@ -20501,6 +21432,54 @@ func (r LookupLibraryIDsResponse) ContentType() string {
 	return ""
 }
 
+type ApplyLayoutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApplyLayoutResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ApplyLayoutResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyLayoutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyLayoutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyLayoutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyLayoutResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type LinkLibraryMangaResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21077,6 +22056,54 @@ func (r UseLibraryCoverResponse) ContentType() string {
 	return ""
 }
 
+type SetLibraryCoverVolumeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VolumeList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetLibraryCoverVolumeResponse) GetJSON200() *VolumeList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetLibraryCoverVolumeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetLibraryCoverVolumeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetLibraryCoverVolumeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetLibraryCoverVolumeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetLibraryCoverVolumeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetLibraryCoverFileResponse200Headers the declared response headers of an HTTP 200 response for GetLibraryCoverFile
 type GetLibraryCoverFileResponse200Headers struct {
 	CacheControl *string
@@ -21215,6 +22242,54 @@ func (r HoldLibraryMangaResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r HoldLibraryMangaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetLibraryLayoutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VolumeList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetLibraryLayoutResponse) GetJSON200() *VolumeList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetLibraryLayoutResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetLibraryLayoutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetLibraryLayoutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetLibraryLayoutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetLibraryLayoutResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22168,6 +23243,246 @@ func (r UseChapterVersionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UseChapterVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListLibraryVolumesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VolumeList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListLibraryVolumesResponse) GetJSON200() *VolumeList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListLibraryVolumesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLibraryVolumesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLibraryVolumesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLibraryVolumesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLibraryVolumesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FetchVolumeCoversResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoverFetch
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FetchVolumeCoversResponse) GetJSON200() *CoverFetch {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FetchVolumeCoversResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FetchVolumeCoversResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FetchVolumeCoversResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FetchVolumeCoversResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FetchVolumeCoversResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetLibraryVolumeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VolumeList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetLibraryVolumeResponse) GetJSON200() *VolumeList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetLibraryVolumeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetLibraryVolumeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetLibraryVolumeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetLibraryVolumeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetLibraryVolumeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LookupLibraryVolumesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VolumeLookup
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LookupLibraryVolumesResponse) GetJSON200() *VolumeLookup {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r LookupLibraryVolumesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r LookupLibraryVolumesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LookupLibraryVolumesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LookupLibraryVolumesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LookupLibraryVolumesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TagLibraryVolumesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VolumeList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TagLibraryVolumesResponse) GetJSON200() *VolumeList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r TagLibraryVolumesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r TagLibraryVolumesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TagLibraryVolumesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TagLibraryVolumesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TagLibraryVolumesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27693,6 +29008,36 @@ func (c *ClientWithResponses) LookupLibraryIDsWithResponse(ctx context.Context, 
 	return ParseLookupLibraryIDsResponse(rsp)
 }
 
+// ApplyLayoutWithBodyWithResponse Lay library mangas' files out by volume (folders, or one file per volume), from however they are now
+//
+// Plans; applied, a job does it. Undoable. Volume files need the chapters' pages, so a manga's space doubles unless its chapters are packed in them.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/layout (the `ApplyLayout` operationId).
+func (c *ClientWithResponses) ApplyLayoutWithBodyWithResponse(ctx context.Context, params *ApplyLayoutParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyLayoutResponse, error) {
+	rsp, err := c.ApplyLayoutWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyLayoutResponse(rsp)
+}
+
+// ApplyLayoutWithResponse Lay library mangas' files out by volume (folders, or one file per volume), from however they are now
+//
+// Plans; applied, a job does it. Undoable. Volume files need the chapters' pages, so a manga's space doubles unless its chapters are packed in them.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/layout (the `ApplyLayout` operationId).
+func (c *ClientWithResponses) ApplyLayoutWithResponse(ctx context.Context, params *ApplyLayoutParams, body ApplyLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyLayoutResponse, error) {
+	rsp, err := c.ApplyLayout(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyLayoutResponse(rsp)
+}
+
 // LinkLibraryMangaWithBodyWithResponse Set a library manga's metadata links
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -27806,8 +29151,8 @@ func (c *ClientWithResponses) ListLibraryCoversWithResponse(ctx context.Context,
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/library/mangas/{id}/covers (the `AddLibraryCover` operationId).
-func (c *ClientWithResponses) AddLibraryCoverWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddLibraryCoverResponse, error) {
-	rsp, err := c.AddLibraryCoverWithBody(ctx, id, contentType, body, reqEditors...)
+func (c *ClientWithResponses) AddLibraryCoverWithBodyWithResponse(ctx context.Context, id IDParam, params *AddLibraryCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddLibraryCoverResponse, error) {
+	rsp, err := c.AddLibraryCoverWithBody(ctx, id, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -27915,6 +29260,32 @@ func (c *ClientWithResponses) UseLibraryCoverWithResponse(ctx context.Context, i
 	return ParseUseLibraryCoverResponse(rsp)
 }
 
+// SetLibraryCoverVolumeWithBodyWithResponse Set the volume a library manga's cover is of
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
+func (c *ClientWithResponses) SetLibraryCoverVolumeWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryCoverVolumeResponse, error) {
+	rsp, err := c.SetLibraryCoverVolumeWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryCoverVolumeResponse(rsp)
+}
+
+// SetLibraryCoverVolumeWithResponse Set the volume a library manga's cover is of
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
+func (c *ClientWithResponses) SetLibraryCoverVolumeWithResponse(ctx context.Context, id IDParam, body SetLibraryCoverVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryCoverVolumeResponse, error) {
+	rsp, err := c.SetLibraryCoverVolume(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryCoverVolumeResponse(rsp)
+}
+
 // GetLibraryCoverFileWithResponse One of a library manga's covers
 //
 // Returns a wrapper object for the known response body format(s).
@@ -27969,6 +29340,36 @@ func (c *ClientWithResponses) HoldLibraryMangaWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseHoldLibraryMangaResponse(rsp)
+}
+
+// SetLibraryLayoutWithBodyWithResponse Set a library manga's own volume layout, or back to the default (no layout in the body)
+//
+// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/layout (the `SetLibraryLayout` operationId).
+func (c *ClientWithResponses) SetLibraryLayoutWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryLayoutResponse, error) {
+	rsp, err := c.SetLibraryLayoutWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryLayoutResponse(rsp)
+}
+
+// SetLibraryLayoutWithResponse Set a library manga's own volume layout, or back to the default (no layout in the body)
+//
+// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/layout (the `SetLibraryLayout` operationId).
+func (c *ClientWithResponses) SetLibraryLayoutWithResponse(ctx context.Context, id IDParam, body SetLibraryLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryLayoutResponse, error) {
+	rsp, err := c.SetLibraryLayout(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryLayoutResponse(rsp)
 }
 
 // GetLibraryLinksWithResponse A library manga's metadata links
@@ -28416,6 +29817,131 @@ func (c *ClientWithResponses) UseChapterVersionWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseUseChapterVersionResponse(rsp)
+}
+
+// ListLibraryVolumesWithResponse A library manga's volumes with their chapters, covers and files, and how its files are laid out by volume
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/mangas/{id}/volumes (the `ListLibraryVolumes` operationId).
+func (c *ClientWithResponses) ListLibraryVolumesWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*ListLibraryVolumesResponse, error) {
+	rsp, err := c.ListLibraryVolumes(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLibraryVolumesResponse(rsp)
+}
+
+// FetchVolumeCoversWithBodyWithResponse Keep the covers of the volumes that have none, from the manga's providers that list them
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/covers (the `FetchVolumeCovers` operationId).
+func (c *ClientWithResponses) FetchVolumeCoversWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FetchVolumeCoversResponse, error) {
+	rsp, err := c.FetchVolumeCoversWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFetchVolumeCoversResponse(rsp)
+}
+
+// FetchVolumeCoversWithResponse Keep the covers of the volumes that have none, from the manga's providers that list them
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/covers (the `FetchVolumeCovers` operationId).
+func (c *ClientWithResponses) FetchVolumeCoversWithResponse(ctx context.Context, id IDParam, body FetchVolumeCoversJSONRequestBody, reqEditors ...RequestEditorFn) (*FetchVolumeCoversResponse, error) {
+	rsp, err := c.FetchVolumeCovers(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFetchVolumeCoversResponse(rsp)
+}
+
+// SetLibraryVolumeWithBodyWithResponse Set a volume's title and main cover
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/volumes/info (the `SetLibraryVolume` operationId).
+func (c *ClientWithResponses) SetLibraryVolumeWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryVolumeResponse, error) {
+	rsp, err := c.SetLibraryVolumeWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryVolumeResponse(rsp)
+}
+
+// SetLibraryVolumeWithResponse Set a volume's title and main cover
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/volumes/info (the `SetLibraryVolume` operationId).
+func (c *ClientWithResponses) SetLibraryVolumeWithResponse(ctx context.Context, id IDParam, body SetLibraryVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryVolumeResponse, error) {
+	rsp, err := c.SetLibraryVolume(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryVolumeResponse(rsp)
+}
+
+// LookupLibraryVolumesWithBodyWithResponse Ask a site which volume each chapter is in
+//
+// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/lookup (the `LookupLibraryVolumes` operationId).
+func (c *ClientWithResponses) LookupLibraryVolumesWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupLibraryVolumesResponse, error) {
+	rsp, err := c.LookupLibraryVolumesWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupLibraryVolumesResponse(rsp)
+}
+
+// LookupLibraryVolumesWithResponse Ask a site which volume each chapter is in
+//
+// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/lookup (the `LookupLibraryVolumes` operationId).
+func (c *ClientWithResponses) LookupLibraryVolumesWithResponse(ctx context.Context, id IDParam, body LookupLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupLibraryVolumesResponse, error) {
+	rsp, err := c.LookupLibraryVolumes(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupLibraryVolumesResponse(rsp)
+}
+
+// TagLibraryVolumesWithBodyWithResponse Set which volume chapters are in, by hand
+//
+// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/tag (the `TagLibraryVolumes` operationId).
+func (c *ClientWithResponses) TagLibraryVolumesWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TagLibraryVolumesResponse, error) {
+	rsp, err := c.TagLibraryVolumesWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTagLibraryVolumesResponse(rsp)
+}
+
+// TagLibraryVolumesWithResponse Set which volume chapters are in, by hand
+//
+// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/tag (the `TagLibraryVolumes` operationId).
+func (c *ClientWithResponses) TagLibraryVolumesWithResponse(ctx context.Context, id IDParam, body TagLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*TagLibraryVolumesResponse, error) {
+	rsp, err := c.TagLibraryVolumes(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTagLibraryVolumesResponse(rsp)
 }
 
 // GetLibraryMangaZipWithResponse Every downloaded chapter of a library manga in one zip
@@ -32048,6 +33574,39 @@ func ParseLookupLibraryIDsResponse(rsp *http.Response) (*LookupLibraryIDsRespons
 	return response, nil
 }
 
+// ParseApplyLayoutResponse parses an HTTP response from a ApplyLayoutWithResponse call
+func ParseApplyLayoutResponse(rsp *http.Response) (*ApplyLayoutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyLayoutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseLinkLibraryMangaResponse parses an HTTP response from a LinkLibraryMangaWithResponse call
 func ParseLinkLibraryMangaResponse(rsp *http.Response) (*LinkLibraryMangaResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -32450,6 +34009,39 @@ func ParseUseLibraryCoverResponse(rsp *http.Response) (*UseLibraryCoverResponse,
 	return response, nil
 }
 
+// ParseSetLibraryCoverVolumeResponse parses an HTTP response from a SetLibraryCoverVolumeWithResponse call
+func ParseSetLibraryCoverVolumeResponse(rsp *http.Response) (*SetLibraryCoverVolumeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetLibraryCoverVolumeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VolumeList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetLibraryCoverFileResponse parses an HTTP response from a GetLibraryCoverFileWithResponse call
 func ParseGetLibraryCoverFileResponse(rsp *http.Response) (*GetLibraryCoverFileResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -32544,6 +34136,39 @@ func ParseHoldLibraryMangaResponse(rsp *http.Response) (*HoldLibraryMangaRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest HoldResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetLibraryLayoutResponse parses an HTTP response from a SetLibraryLayoutWithResponse call
+func ParseSetLibraryLayoutResponse(rsp *http.Response) (*SetLibraryLayoutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetLibraryLayoutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VolumeList
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -33206,6 +34831,171 @@ func ParseUseChapterVersionResponse(rsp *http.Response) (*UseChapterVersionRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListLibraryVolumesResponse parses an HTTP response from a ListLibraryVolumesWithResponse call
+func ParseListLibraryVolumesResponse(rsp *http.Response) (*ListLibraryVolumesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLibraryVolumesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VolumeList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFetchVolumeCoversResponse parses an HTTP response from a FetchVolumeCoversWithResponse call
+func ParseFetchVolumeCoversResponse(rsp *http.Response) (*FetchVolumeCoversResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FetchVolumeCoversResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoverFetch
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetLibraryVolumeResponse parses an HTTP response from a SetLibraryVolumeWithResponse call
+func ParseSetLibraryVolumeResponse(rsp *http.Response) (*SetLibraryVolumeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetLibraryVolumeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VolumeList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLookupLibraryVolumesResponse parses an HTTP response from a LookupLibraryVolumesWithResponse call
+func ParseLookupLibraryVolumesResponse(rsp *http.Response) (*LookupLibraryVolumesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LookupLibraryVolumesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VolumeLookup
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTagLibraryVolumesResponse parses an HTTP response from a TagLibraryVolumesWithResponse call
+func ParseTagLibraryVolumesResponse(rsp *http.Response) (*TagLibraryVolumesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TagLibraryVolumesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VolumeList
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

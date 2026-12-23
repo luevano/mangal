@@ -76,7 +76,7 @@ func TestMigrateLibraryApart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	db, err := Open(path, dataMigrations)
+	db, err := Open(path, dataMigrations[:before+1])
 	if err != nil {
 		t.Fatal(err)
 	}

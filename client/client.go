@@ -439,10 +439,13 @@ func newClient(ctx context.Context, loader libmangal.ProviderLoader) (*libmangal
 	options.ProviderName = template.Provider
 	options.MangaNameOf = template.Manga
 	options.VolumeNameOf = template.Volume
-	options.ChapterNameOf = template.Chapter
 	library, err := libraryStore()
 	if err != nil {
 		return nil, fmt.Errorf("open data db: %w", err)
+	}
+	options.ChapterNameOf = func(in libmangal.NameInput) string {
+		in.Volume.Number = libraryVolume(library, in)
+		return template.Chapter(in)
 	}
 	index := libraryIndex{library: library, temp: path.Temp(), fs: options.FS, dirMode: options.ModeDir}
 	options.MangaDirIndex = index

@@ -35,6 +35,8 @@ type RepackOptions struct {
 	Format libmangal.Format
 	// Remove are the pages (from 1, in reading order) left out.
 	Remove []int
+	// Insert are images put in as pages.
+	Insert []PageInsert
 	// Upscale, if set, upscales the pages in a folder under TempDir (mangal's cache).
 	Upscale *Upscaler
 	TempDir string
@@ -54,12 +56,21 @@ type RepackOptions struct {
 	Stream bool
 }
 
+// PageInsert is an image put in after the chapter's page After (from 1, 0 for in front).
+type PageInsert struct {
+	After int
+	File  string
+}
+
 // Steps says what the options do to a chapter in format from (0 for any), as a version's
 // steps: "removed 2 pages", "split 3 spreads (right to left)", "webp 90", "as ZIP".
 func (o RepackOptions) Steps(spreads int, from libmangal.Format) []string {
 	var steps []string
 	if len(o.Remove) != 0 {
 		steps = append(steps, "removed "+quantify(len(o.Remove), "page", "pages"))
+	}
+	if len(o.Insert) != 0 {
+		steps = append(steps, "added "+quantify(len(o.Insert), "page", "pages"))
 	}
 	if o.Upscale != nil {
 		steps = append(steps, o.Upscale.Step())
@@ -133,6 +144,11 @@ func PlanRepack(fsys afero.Fs, path string, o RepackOptions) (RepackPlan, error)
 		} else if !removed[n] {
 			removed[n] = true
 			p.Removed++
+		}
+	}
+	for _, in := range o.Insert {
+		if in.After < 0 || in.After > len(ch.Pages) {
+			p.Bad = append(p.Bad, in.After)
 		}
 	}
 	if o.Split {
@@ -232,7 +248,7 @@ func repackTo(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, w io.Writer
 	if err != nil {
 		return RepackResult{}, err
 	}
-	res, err := repack(ctx, ch, o, onPage, pw.WritePage)
+	res, err := repack(ctx, fsys, ch, o, onPage, pw.WritePage)
 	if err != nil {
 		_ = pw.Close()
 		return res, err
@@ -266,7 +282,7 @@ func RepackPages(ctx context.Context, fsys afero.Fs, src string, o RepackOptions
 func repackPages(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, o RepackOptions, onPage func(step string, done, total int)) (Repacked, error) {
 	r := Repacked{Format: o.format()}
 	var err error
-	r.Result, err = repack(ctx, ch, o, onPage, func(p libmangal.PageImage) error {
+	r.Result, err = repack(ctx, fsys, ch, o, onPage, func(p libmangal.PageImage) error {
 		r.Pages = append(r.Pages, p)
 		return nil
 	})
@@ -304,7 +320,7 @@ func (r *Repacked) Release() {
 // repackCount is how many pages a repack of ch makes: the kept ones, a spread two when
 // split (its dimensions read: openRepack).
 func repackCount(ch *pages.Chapter, o RepackOptions) int {
-	n := 0
+	n := len(o.Insert)
 	for i, pg := range ch.Pages {
 		switch {
 		case slices.Contains(o.Remove, i+1):
@@ -318,7 +334,7 @@ func repackCount(ch *pages.Chapter, o RepackOptions) int {
 }
 
 // repack makes the chapter's pages as o says, giving each to emit as it's made (in order).
-func repack(ctx context.Context, ch *pages.Chapter, o RepackOptions, onPage func(step string, done, total int), emit func(libmangal.PageImage) error) (RepackResult, error) {
+func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, o RepackOptions, onPage func(step string, done, total int), emit func(libmangal.PageImage) error) (RepackResult, error) {
 	if onPage == nil {
 		onPage = func(string, int, int) {}
 	}
@@ -334,11 +350,36 @@ func repack(ctx context.Context, ch *pages.Chapter, o RepackOptions, onPage func
 			return res, err
 		}
 	}
+	insert := func(after int) error {
+		for _, in := range o.Insert {
+			if in.After != after {
+				continue
+			}
+			data, err := afero.ReadFile(fsys, in.File)
+			if err != nil {
+				return fmt.Errorf("page to add: %w", err)
+			}
+			if o.WebP {
+				data = toWebP(data, o.quality())
+			}
+			if err := emit(libmangal.PageImage{Image: data, Extension: pageExt(data, in.File)}); err != nil {
+				return err
+			}
+			res.Pages++
+		}
+		return nil
+	}
+	if err := insert(0); err != nil {
+		return res, err
+	}
 	for i, pg := range ch.Pages {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
 		if slices.Contains(o.Remove, i+1) {
+			if err := insert(i + 1); err != nil {
+				return res, err
+			}
 			continue
 		}
 		data, err := readPage(ch, i, up)
@@ -365,6 +406,9 @@ func repack(ctx context.Context, ch *pages.Chapter, o RepackOptions, onPage func
 				return res, err
 			}
 			res.Pages++
+		}
+		if err := insert(i + 1); err != nil {
+			return res, err
 		}
 		onPage("packing", i+1, len(ch.Pages))
 	}

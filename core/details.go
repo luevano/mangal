@@ -41,6 +41,7 @@ var detailTypes = map[Kind][2]reflect.Type{
 	KindCover:           {reflect.TypeFor[CoverDetail]()},
 	KindVersion:         {reflect.TypeFor[VersionDetail]()},
 	KindRepack:          {reflect.TypeFor[RepackDetail]()},
+	KindLayout:          {reflect.TypeFor[LayoutDetail]()},
 	KindAdd:             {reflect.TypeFor[AddDetail](), reflect.TypeFor[AddResult]()},
 }
 

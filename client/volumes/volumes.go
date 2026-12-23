@@ -41,6 +41,10 @@ func Restart(chapters []mangadata.Chapter) bool {
 			numbers[p.Volume] = append(numbers[p.Volume], p.Number)
 		}
 	}
+	return restart(numbers)
+}
+
+func restart(numbers map[float32][]float32) bool {
 	if len(numbers) < 2 {
 		return false
 	}

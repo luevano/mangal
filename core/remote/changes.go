@@ -109,9 +109,13 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 		body := apiv1.RepackRequest{Split: opt(ch.Split), SplitMode: opt(ch.SplitMode), Format: opt(ch.Format), Direction: opt(ch.Direction), Webp: opt(ch.WebP), Quality: opt(ch.Quality), Upscale: apiconv.Upscale(ch.Upscale), Inactive: opt(ch.Inactive),
 			Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}
 		for _, c := range ch.Chapters {
-			body.Chapters = append(body.Chapters, apiv1.RepackChapter{Path: c.Path, Remove: optList(c.Remove), Version: opt(c.Version)})
+			body.Chapters = append(body.Chapters, apiv1.RepackChapter{Path: c.Path, Remove: optList(c.Remove), Version: opt(c.Version), Insert: optList(c.Insert)})
 		}
 		resp, err = sent(api.RepackChaptersWithResponse(ctx, ch.Manga, &apiv1.RepackChaptersParams{Apply: p}, body))
+	case core.LayoutReq:
+		resp, err = sent(api.ApplyLayoutWithResponse(ctx, &apiv1.ApplyLayoutParams{Apply: p},
+			apiv1.LayoutRequest{Mangas: ch.Mangas, Layout: ch.Layout, Save: opt(ch.Save), Volumes: optList(ch.Volumes), Incomplete: opt(ch.Incomplete),
+				Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.UseCoverReq:
 		resp, err = sent(api.UseLibraryCoverWithResponse(ctx, ch.Manga, &apiv1.UseLibraryCoverParams{Apply: p},
 			apiv1.UseCoverRequest{Cover: ch.Cover, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))

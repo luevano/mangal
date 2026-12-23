@@ -14,6 +14,7 @@ import { computed, ref, watch } from 'vue'
 import FoldBar, { type BarItem } from '@/components/FoldBar.vue'
 import { usePinned } from '@/composables/usePinned'
 import FolderNamesDialog from '@/components/FolderNamesDialog.vue'
+import LayoutDialog from '@/components/LayoutDialog.vue'
 import ColumnsMenu from '@/components/ColumnsMenu.vue'
 import { useColumns } from '@/composables/useColumns'
 import { RouterLink, useRouter } from 'vue-router'
@@ -273,6 +274,8 @@ usePinned(head, '--bar-h')
 const canSelect = computed(() => st.allows('POST /v1/library/rewrite-metadata'))
 const sel = useSelection(table.rows, (m) => m.id)
 const selected = sel.selected
+// the ticked mangas' files by volume
+const layoutOpen = ref(false)
 
 function planAll(title: string, verb: string, path: string, body: object = {}) {
   plan.open({ title, verb, run: change('POST', path, body) })
@@ -320,12 +323,27 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
         >
           {{ t('library.list.rewrite') }}
         </button>
+        <button
+          v-if="st.allows('POST /v1/library/layout')"
+          class="opens btn btn-sm btn-outline-primary py-0"
+          data-test="layout-selected"
+          :title="t('library.list.layout_tip')"
+          @click="layoutOpen = true"
+        >
+          {{ t('library.list.layout') }}
+        </button>
       </template>
     </span>
     <!-- the actions on the right, folding into one menu as the page narrows -->
     <FoldBar :items="bar" class="fold-min" data-test="library-bar" />
   </div>
   <!-- outside the pinned bar: a sticky area keeps what's in it under the pinned tabs -->
+  <LayoutDialog
+    :open="layoutOpen"
+    :mangas="[...selected] as number[]"
+    :title="t('library.list.mangas_n', { n: selected.size }, selected.size)"
+    @close="layoutOpen = false"
+  />
   <FolderNamesDialog :open="folderNames" @close="folderNames = false" />
 
   <LoadState

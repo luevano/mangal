@@ -1,0 +1,98 @@
+package volumes
+
+import (
+	"maps"
+	"slices"
+
+	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/mangal/v5/client/selector"
+	"github.com/luevano/mangal/v5/storage"
+)
+
+// ListOf is the volume list a chapter list gives, for a site that has no other.
+func ListOf(chapters []mangadata.Chapter) []libmangal.MangaVolume {
+	numbers := map[float32][]float32{}
+	for _, ch := range chapters {
+		p := selector.PositionOf(ch)
+		numbers[p.Volume] = append(numbers[p.Volume], p.Number)
+	}
+	out := make([]libmangal.MangaVolume, 0, len(numbers))
+	for _, v := range slices.Sorted(maps.Keys(numbers)) {
+		slices.Sort(numbers[v])
+		out = append(out, libmangal.MangaVolume{Number: v, Chapters: slices.Compact(numbers[v])})
+	}
+	return out
+}
+
+// Assign is the volume of each chapter of a site's volume list, by number: one volume per
+// number, unless the numbers restart each volume (then each is of its own, Apart). A number
+// uploaders put in several volumes goes where its neighbours are, and one without a volume
+// between two chapters of the same goes there too. A list with one volume says nothing: sites
+// without volumes put everything in 1.
+func Assign(list []libmangal.MangaVolume) []storage.ChapterVolume {
+	in := map[float32][]float32{}
+	numbers := map[float32][]float32{}
+	for _, v := range list {
+		for _, n := range v.Chapters {
+			if v.Number != 0 {
+				in[n] = append(in[n], v.Number)
+				numbers[v.Number] = append(numbers[v.Number], n)
+			} else if in[n] == nil {
+				in[n] = nil
+			}
+		}
+	}
+	if len(numbers) < 2 {
+		return nil
+	}
+	var out []storage.ChapterVolume
+	if restart(numbers) {
+		for _, v := range slices.Sorted(maps.Keys(numbers)) {
+			for _, n := range numbers[v] {
+				out = append(out, storage.ChapterVolume{Number: n, Apart: v, Volume: v})
+			}
+		}
+		return out
+	}
+	all := slices.Sorted(maps.Keys(in))
+	volume := make([]float32, len(all))
+	for i, n := range all {
+		if len(in[n]) == 1 {
+			volume[i] = in[n][0]
+		}
+	}
+	around := func(i int, known []float32) (before, after float32) {
+		for j := i - 1; j >= 0 && before == 0; j-- {
+			before = known[j]
+		}
+		for j := i + 1; j < len(all) && after == 0; j++ {
+			after = known[j]
+		}
+		return before, after
+	}
+	sure := slices.Clone(volume)
+	for i, n := range all {
+		if len(in[n]) < 2 {
+			continue
+		}
+		before, after := around(i, sure)
+		slices.Sort(in[n])
+		volume[i] = in[n][0]
+		if j := slices.IndexFunc(in[n], func(v float32) bool { return v >= before && (after == 0 || v <= after) }); j >= 0 {
+			volume[i] = in[n][j]
+		}
+	}
+	sure = slices.Clone(volume)
+	for i := range all {
+		if before, after := around(i, sure); volume[i] == 0 && before == after {
+			volume[i] = before
+		}
+	}
+	for i, n := range all {
+		if volume[i] != 0 {
+			out = append(out, storage.ChapterVolume{Number: n, Volume: volume[i]})
+		}
+	}
+	return out
+}

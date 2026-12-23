@@ -18,6 +18,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/library/pages"
+	"github.com/luevano/mangal/v5/library/volfile"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/meta"
 	"github.com/luevano/mangal/v5/storage"
@@ -137,7 +138,13 @@ func (s Scanner) scanManga(ctx context.Context, m storage.Manga, root string, pr
 	var files []chapterFile
 	if m.Dir != "" {
 		report(ctx, Progress{Message: "reading the chapter files", Item: m.Title})
+		if err := s.markVolumeFiles(m, known); err != nil {
+			return res, err
+		}
 		if files, err = s.chapterFiles(folder, known); err != nil {
+			return res, err
+		}
+		if files, err = s.adoptVolumes(m, files, known); err != nil {
 			return res, err
 		}
 	}
@@ -217,7 +224,7 @@ func (s Scanner) scanManga(ctx context.Context, m storage.Manga, root string, pr
 		return cmp.Or(cmp.Compare(a.suffixed(), b.suffixed()), cmp.Compare(a.volume, b.volume))
 	})
 	for _, f := range files {
-		if known[f.path] {
+		if known[f.path] || f.manifest != nil {
 			continue
 		}
 		if !f.hasNumber {
@@ -515,6 +522,10 @@ type chapterFile struct {
 	modTime   time.Time
 	// volume is what the file's name, folder or ComicInfo.xml say, 0 for none
 	volume float32
+	// manifest is a volume file's: its chapters are inside
+	manifest *volfile.Manifest
+	// kept is a file of ChaptersDir
+	kept bool
 }
 
 var (
@@ -595,7 +606,104 @@ var (
 func (s Scanner) chapterFiles(folder string, known map[string]bool) ([]chapterFile, error) {
 	var files []chapterFile
 	err := s.walkChapters(folder, 0, &files, known)
-	return files, err
+	if err != nil {
+		return nil, err
+	}
+	// the chapters of its volume files
+	kept := filepath.Join(folder, ChaptersDir)
+	if ok, err := afero.DirExists(s.FS, kept); err != nil || !ok {
+		return files, err
+	}
+	n := len(files)
+	if err := s.walkChapters(kept, 1, &files, known); err != nil {
+		return nil, err
+	}
+	for i := range files[n:] {
+		files[n+i].kept = true
+	}
+	return files, nil
+}
+
+// markVolumeFiles counts the manga's volume files as known, so none is taken for a chapter,
+// and forgets those gone.
+func (s Scanner) markVolumeFiles(m storage.Manga, known map[string]bool) error {
+	list, err := s.Library.VolumeFiles(m.ID)
+	if err != nil {
+		return err
+	}
+	for _, v := range list {
+		p := filepath.Join(m.Path(), v.File)
+		if ok, err := afero.Exists(s.FS, p); err != nil {
+			return err
+		} else if !ok {
+			if err := s.Library.RemoveVolumeFile(m.ID, v.Volume); err != nil {
+				return err
+			}
+			continue
+		}
+		known[p] = true
+	}
+	return nil
+}
+
+// volumeStem is the name of a volume file that can't say it is one (an EPUB, a PDF).
+var volumeStem = regexp.MustCompile(`Vol\. (\d+(?:\.\d+)?)$`)
+
+// adoptVolumes records the volume files found that weren't (a lost database, a renamed
+// file), with the chapters only in them as files.
+func (s Scanner) adoptVolumes(m storage.Manga, files []chapterFile, known map[string]bool) ([]chapterFile, error) {
+	type key struct{ number, volume float32 }
+	kept := map[key]bool{}
+	hasKept := false
+	for _, f := range files {
+		if f.manifest == nil && f.hasNumber {
+			kept[key{f.number, f.volume}], kept[key{f.number, 0}] = true, true
+		}
+		hasKept = hasKept || f.kept
+	}
+	for p := range known {
+		hasKept = hasKept || filepath.Base(filepath.Dir(p)) == ChaptersDir
+	}
+	var out []chapterFile
+	for _, f := range files {
+		v := storage.VolumeFile{Manga: m.ID, File: filepath.Base(f.path), Format: f.format.String(), Created: f.modTime}
+		if info, err := s.FS.Stat(f.path); err == nil {
+			v.Size = info.Size()
+		}
+		if f.manifest == nil {
+			stem := strings.TrimSuffix(v.File, chapterExt(v.File))
+			match := volumeStem.FindStringSubmatch(stem)
+			if known[f.path] || f.kept || !hasKept || match == nil || slices.Contains(PackFormats, f.format) {
+				out = append(out, f)
+				continue
+			}
+			n, _ := strconv.ParseFloat(match[1], 32)
+			v.Volume = float32(n)
+			known[f.path] = true
+			if err := s.Library.SetVolumeFile(v); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		v.Volume = f.manifest.Volume
+		for _, c := range f.manifest.Chapters {
+			if kept[key{c.Number, c.Volume}] || c.Volume == 0 && kept[key{c.Number, 0}] {
+				continue
+			}
+			v.Packed = true
+			packed := chapterFile{path: filepath.Join(f.path, c.Name()), format: libmangal.FormatCBZ, hasNumber: true, number: c.Number, title: c.Title,
+				url: c.URL, pages: c.Pages, modTime: f.modTime, volume: c.Volume}
+			if c.Provider != "" {
+				packed.origin = Origin{Provider: c.Provider, MangaID: c.MangaID, ChapterURL: c.URL}
+			}
+			out = append(out, packed)
+		}
+		known[f.path] = true
+		if err := s.Library.SetVolumeFile(v); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 func (s Scanner) walkChapters(dir string, depth int, files *[]chapterFile, known map[string]bool) error {
@@ -651,7 +759,8 @@ func (s Scanner) countImages(dir string) (int, error) {
 	}
 	n := 0
 	for _, e := range entries {
-		if !e.IsDir() && slices.Contains(imageExts, strings.ToLower(filepath.Ext(e.Name()))) {
+		// a volume folder's cover isn't a page
+		if !e.IsDir() && !slices.Contains(CoverFiles, strings.ToLower(e.Name())) && slices.Contains(imageExts, strings.ToLower(filepath.Ext(e.Name()))) {
 			n++
 		}
 	}
@@ -683,6 +792,12 @@ func (s Scanner) readZip(f *chapterFile) {
 	r, err := zip.NewReader(readerAt, stat.Size())
 	if err != nil {
 		warn("%s", err)
+		return
+	}
+	if m, ok, err := volfile.ReadManifest(r); err != nil {
+		warn("%s", err)
+	} else if ok {
+		f.manifest = &m
 		return
 	}
 	for _, entry := range r.File {

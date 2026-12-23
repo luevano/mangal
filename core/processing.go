@@ -331,7 +331,15 @@ func processAfterDownload(ctx context.Context, paths []string) {
 		log.Warn("processing: %s", err)
 		return
 	}
+	// before a repack gives them another path
+	var mangas []int64
+	for _, p := range paths {
+		if id, ok, err := c.env.Storage.Library().DownloadManga(p); err == nil && ok && !slices.Contains(mangas, id) {
+			mangas = append(mangas, id)
+		}
+	}
 	c.processDownloads(ctx, paths)
+	c.layoutAfterDownload(ctx, mangas)
 }
 
 func (c *Core) processDownloads(ctx context.Context, paths []string) {

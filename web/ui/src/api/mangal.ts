@@ -863,6 +863,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/covers/volume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the volume a library manga's cover is of */
+        put: operations["setLibraryCoverVolume"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/volumes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A library manga's volumes with their chapters, covers and files, and how its files are laid out by volume */
+        get: operations["listLibraryVolumes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/volumes/tag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set which volume chapters are in, by hand
+         * @description Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
+         */
+        post: operations["tagLibraryVolumes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/volumes/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a site which volume each chapter is in
+         * @description One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+         */
+        post: operations["lookupLibraryVolumes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/volumes/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a volume's title and main cover */
+        put: operations["setLibraryVolume"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/volumes/covers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep the covers of the volumes that have none, from the manga's providers that list them */
+        post: operations["fetchVolumeCovers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a library manga's own volume layout, or back to the default (no layout in the body)
+         * @description Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+         */
+        put: operations["setLibraryLayout"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lay library mangas' files out by volume (folders, or one file per volume), from however they are now
+         * @description Plans; applied, a job does it. Undoable. Volume files need the chapters' pages, so a manga's space doubles unless its chapters are packed in them.
+         */
+        post: operations["applyLayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/chapter-info": {
         parameters: {
             query?: never;
@@ -3862,6 +4010,16 @@ export interface components {
             last_read?: string;
             /** @description the chapter to continue reading with (the first above the highest read) */
             next?: boolean;
+            /**
+             * Format: float
+             * @description the volume it's in, as set by hand or looked up, else its download's; absent for none
+             */
+            volume?: number;
+            /**
+             * Format: float
+             * @description its volume in tagLibraryVolumes' refs, only when the manga's numbers restart each volume
+             */
+            apart?: number;
         };
         Duplicate: {
             source: string;
@@ -4158,6 +4316,7 @@ export interface components {
             to: string;
             pages: number;
             pages_after: number;
+            inserted?: components["schemas"]["RepackInsert"][];
             removed?: number[];
             upscale?: boolean;
             /** @description the spreads split */
@@ -4531,7 +4690,7 @@ export interface components {
         LibraryCover: {
             /** Format: int64 */
             id: number;
-            /** @description a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover file no source gave) */
+            /** @description a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded), page (uploaded to be a page) or file (a cover file no source gave) */
             source: string;
             /** @description its name in the manga's .covers/ (the active one's when it goes back there) */
             file: string;
@@ -4547,6 +4706,13 @@ export interface components {
             added: string;
             /** @description true for the one that is the manga's cover file (cover.jpg, cover.png, ...) */
             active?: boolean;
+            /**
+             * Format: float
+             * @description the volume it's the cover of, absent for the whole manga's
+             */
+            volume?: number;
+            /** @description the volume was set by hand */
+            volume_manual?: boolean;
         };
         CoverList: {
             /** Format: int64 */
@@ -4575,6 +4741,222 @@ export interface components {
             query?: string;
             /** @description the urls of the covers to keep, of those listProviderMangaCovers lists; without it the manga's cover */
             covers?: string[];
+        };
+        /** @description a cover of the manga put in as a page */
+        RepackInsert: {
+            /** @description the page it goes after (from 1, 0 for in front), as numbered before any is removed */
+            after: number;
+            /** Format: int64 */
+            cover: number;
+        };
+        CoverVolumeRequest: {
+            /** Format: int64 */
+            cover: number;
+            /**
+             * Format: float
+             * @description 0 for the whole manga's
+             */
+            volume: number;
+        };
+        /** @description a chapter by its number */
+        VolumeChapterRef: {
+            /** Format: float */
+            number: number;
+            /**
+             * Format: float
+             * @description the volume its site has it in, only when the manga's numbers restart each volume
+             */
+            apart?: number;
+        };
+        VolumeTagRequest: {
+            chapters: components["schemas"]["VolumeChapterRef"][];
+            /**
+             * Format: float
+             * @description 0 for in none; without it what was set is forgotten
+             */
+            volume?: number;
+        };
+        /** @description a provider's manga */
+        VolumeFrom: {
+            provider?: string;
+            id?: string;
+        };
+        VolumeInfo: {
+            /** Format: float */
+            number: number;
+            title?: string;
+            /**
+             * Format: int64
+             * @description the main cover, the first of the volume without it
+             */
+            cover?: number;
+        };
+        VolumeCoversRequest: {
+            /** @description the volumes, every one with chapters downloaded without it */
+            volumes?: number[];
+        };
+        /** @description how a manga's files are laid out by volume */
+        Layout: {
+            /** @description none (as downloaded), flat, folders or files (one per volume) */
+            kind: string;
+            /** @description a volume file's, CBZ, ZIP, EPUB, PDF, TAR or TARGZ; CBZ without it */
+            format?: string;
+            /** @description the chapters stay only inside the volume file (CBZ, ZIP), else they are kept in .chapters/ */
+            pack?: boolean;
+            /** @description the volume's covers in front inside its file, none, main or all */
+            covers?: string;
+            /** @description write the main cover next to the volume's file, or in its folder */
+            cover_file?: boolean;
+            /** @description apply it after each download */
+            auto?: boolean;
+            from?: components["schemas"]["VolumeFrom"];
+        };
+        LayoutSetting: {
+            layout?: components["schemas"]["Layout"];
+        };
+        VolumeList: {
+            /** Format: int64 */
+            manga: number;
+            layout?: components["schemas"]["Layout"];
+            default: components["schemas"]["Layout"];
+            from?: components["schemas"]["VolumeFrom"];
+            /**
+             * Format: date-time
+             * @description when the volumes were last looked up
+             */
+            checked?: string;
+            volumes: components["schemas"]["VolumeEntry"][];
+            /** @description the downloaded chapters in no volume */
+            loose: components["schemas"]["VolumeChapter"][];
+        };
+        /** @description a lookup, with the volumes as they are after it */
+        VolumeLookup: {
+            /** Format: int64 */
+            manga: number;
+            layout?: components["schemas"]["Layout"];
+            default: components["schemas"]["Layout"];
+            from?: components["schemas"]["VolumeFrom"];
+            /** Format: date-time */
+            checked?: string;
+            volumes: components["schemas"]["VolumeEntry"][];
+            loose: components["schemas"]["VolumeChapter"][];
+            used?: components["schemas"]["VolumeFrom"];
+            /** @description how many chapters got a volume */
+            found: number;
+        };
+        VolumeEntry: {
+            /** Format: float */
+            number: number;
+            title?: string;
+            /**
+             * Format: int64
+             * @description its main cover
+             */
+            cover?: number;
+            covers?: number[];
+            chapters: components["schemas"]["VolumeChapter"][];
+            /** @description chapters a lookup knows and the library doesn't have */
+            missing?: components["schemas"]["VolumeChapterRef"][];
+            /** @description no chapter is missing and a later volume exists */
+            complete: boolean;
+            /** Format: int64 */
+            size: number;
+            file?: components["schemas"]["VolumeFile"];
+            /** @description the file isn't what applying the layout would make */
+            stale?: boolean;
+        };
+        VolumeChapter: {
+            /** Format: float */
+            number: number;
+            /** Format: float */
+            apart?: number;
+            title?: string;
+            path: string;
+            /** @description who says its volume, manual or a provider; absent for its download */
+            source?: string;
+            /** @description it's only inside the volume's file */
+            packed?: boolean;
+            /** Format: int64 */
+            size: number;
+        };
+        VolumeFile: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            manga: number;
+            /** Format: float */
+            volume: number;
+            file: string;
+            /** @description the image next to it */
+            cover?: string;
+            format: string;
+            packed?: boolean;
+            /** Format: int64 */
+            size: number;
+            /** Format: date-time */
+            created: string;
+        };
+        LayoutRequest: components["schemas"]["ApplyFields"] & {
+            mangas: number[];
+            layout?: components["schemas"]["Layout"];
+            /** @description keep the layout as each manga's own */
+            save?: boolean;
+            /** @description the volumes to lay out, every one without it */
+            volumes?: number[];
+            /** @description write the files of volumes that aren't complete too, and lay out a manga with a single volume */
+            incomplete?: boolean;
+        };
+        /** @description a layout's plan (the plan's detail of kind layout) */
+        LayoutDetail: {
+            mangas: components["schemas"]["LayoutManga"][];
+            /**
+             * Format: int64
+             * @description bytes the new volume files take
+             */
+            adds: number;
+            /**
+             * Format: int64
+             * @description bytes that go to the trash
+             */
+            trash: number;
+        };
+        LayoutManga: {
+            /** Format: int64 */
+            manga: number;
+            title: string;
+            layout: components["schemas"]["Layout"];
+            volumes: components["schemas"]["LayoutVolume"][];
+            moves: components["schemas"]["LayoutMove"][];
+            /** @description left as it is until it has a second volume */
+            one_volume?: boolean;
+        };
+        LayoutVolume: {
+            /** Format: float */
+            number: number;
+            title?: string;
+            /** @description stays, builds, rebuilds, opens (its file taken apart), moves, waits (not complete) or cant (why) */
+            action: string;
+            why?: string;
+            chapters: number[];
+            missing?: number[];
+            /** @description the volume file, relative to the manga's folder */
+            file?: string;
+            cover?: string;
+            /** @description covers in front inside it */
+            covers?: number;
+            /** Format: int64 */
+            size: number;
+        };
+        /** @description a chapter going somewhere else, paths relative to the manga's folder */
+        LayoutMove: {
+            /** Format: float */
+            chapter: number;
+            /** Format: float */
+            volume?: number;
+            /** @description move, keep (to .chapters/), pack (into the volume file) or take_out */
+            how: string;
+            from: string;
+            to: string;
         };
         CoverPrecedenceRequest: {
             /** @description pinned, newest or a source order ("provider, anilist"); empty for the default */
@@ -4819,6 +5201,8 @@ export interface components {
             path: string;
             /** @description the pages (from 1) to leave out */
             remove?: number[];
+            /** @description covers of the manga put in as pages (an image uploaded with page is one) */
+            insert?: components["schemas"]["RepackInsert"][];
             /**
              * Format: int64
              * @description the chapter's version to repack (listChapterVersions' id), the active one without it
@@ -7400,7 +7784,12 @@ export interface operations {
     };
     addLibraryCover: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description the volume it's the cover of, the whole manga's without it */
+                volume?: number;
+                /** @description an image to add to chapters as a page (repackChapters' insert), never made the cover on its own */
+                page?: boolean;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["IDParam"];
@@ -7542,6 +7931,211 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UseCoverRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    setLibraryCoverVolume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverVolumeRequest"];
+            };
+        };
+        responses: {
+            /** @description the volumes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolumeList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listLibraryVolumes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the volumes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolumeList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    tagLibraryVolumes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VolumeTagRequest"];
+            };
+        };
+        responses: {
+            /** @description the volumes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolumeList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    lookupLibraryVolumes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VolumeFrom"];
+            };
+        };
+        responses: {
+            /** @description the volumes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolumeLookup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setLibraryVolume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VolumeInfo"];
+            };
+        };
+        responses: {
+            /** @description the volumes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolumeList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchVolumeCovers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VolumeCoversRequest"];
+            };
+        };
+        responses: {
+            /** @description what was kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverFetch"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setLibraryLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutSetting"];
+            };
+        };
+        responses: {
+            /** @description the volumes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolumeList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyLayout: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutRequest"];
             };
         };
         responses: {

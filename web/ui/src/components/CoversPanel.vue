@@ -7,12 +7,13 @@ import { coverFileURL } from '@/api/urls'
 import type { CoverFetch, CoverList, LibraryCover } from '@/api/schemas'
 import AddCoversDialog from '@/components/AddCoversDialog.vue'
 import CoverImg from '@/components/CoverImg.vue'
+import FormModal from '@/components/FormModal.vue'
 import LoadState from '@/components/LoadState.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import TimeText from '@/components/TimeText.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
-import { size, sourceNames } from '@/composables/format'
+import { num, size, sourceNames } from '@/composables/format'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 
@@ -27,6 +28,7 @@ const emit = defineEmits<{ active: [hash: string] }>()
 const st = useStatus()
 const plan = usePlan()
 const action = useAction()
+const canSetVolume = computed(() => st.allows('PUT /v1/library/mangas/{id}/covers/volume'))
 const path = computed(() => ({ params: { path: { id: props.manga } } }))
 const covers = useLoad(
   () => ok(client.GET('/v1/library/mangas/{id}/covers', path.value)),
@@ -43,6 +45,7 @@ watch(covers.data, (l) => {
 
 function sourceName(c: LibraryCover): string {
   if (c.source === 'custom') return t('covers.uploaded')
+  if (c.source === 'page') return t('covers.page')
   if (c.source === 'file') return t('covers.folder')
   return sourceNames[c.source] ?? ''
 }
@@ -87,6 +90,27 @@ async function savePrecedence() {
     t('covers.precedence_saved')
   )
   if (r) loaded(r)
+}
+
+// the volume a cover is of
+const volumeOf = ref<LibraryCover>()
+const volume = ref<number | ''>('')
+function openVolume(c: LibraryCover) {
+  volume.value = c.volume ?? ''
+  volumeOf.value = c
+}
+async function saveVolume() {
+  const r = await action.run(() =>
+    ok(
+      client.PUT('/v1/library/mangas/{id}/covers/volume', {
+        ...path.value,
+        body: { cover: volumeOf.value!.id, volume: Number(volume.value) || 0 }
+      })
+    )
+  )
+  if (!r) return
+  volumeOf.value = undefined
+  await covers.load()
 }
 
 const adding = ref(false)
@@ -186,6 +210,26 @@ function use(c: LibraryCover) {
       @added="covers.load()"
       @use="useFound"
     />
+    <FormModal
+      :title="t('covers.volume_title')"
+      :open="!!volumeOf"
+      :submit-text="t('plan.verb.set')"
+      :busy="action.busy.value"
+      data-test="cover-volume-dialog"
+      @close="volumeOf = undefined"
+      @submit="saveVolume"
+    >
+      <label class="form-label small" for="cover-volume">{{ t('covers.volume_field') }}</label>
+      <input
+        id="cover-volume"
+        v-model="volume"
+        type="number"
+        min="0"
+        step="any"
+        class="form-control form-control-sm"
+        data-test="cover-volume-number"
+      />
+    </FormModal>
     <LoadState
       :loading="covers.loading.value && !covers.data.value"
       :error="covers.error.value"
@@ -206,6 +250,19 @@ function use(c: LibraryCover) {
             <div class="text-secondary">
               {{ c.width ? `${c.width}×${c.height} · ` : '' }}{{ size(c.size) }}
             </div>
+            <component
+              :is="canSetVolume ? 'button' : 'span'"
+              v-if="c.source !== 'page' && (c.volume || canSetVolume)"
+              :type="canSetVolume ? 'button' : undefined"
+              class="badge text-bg-light border me-1"
+              :class="{ opens: canSetVolume }"
+              :title="canSetVolume ? t('covers.volume_tip') : undefined"
+              data-test="cover-volume"
+              @click="canSetVolume && openVolume(c)"
+              >{{
+                c.volume ? t('volumes.volume', { n: num(c.volume) }) : t('covers.whole_manga')
+              }}</component
+            >
             <span v-if="c.active" class="badge text-bg-primary" data-test="active-cover">{{
               t('covers.in_use')
             }}</span>
