@@ -17,7 +17,7 @@ import (
 func TestSlugFollows(t *testing.T) {
 	c, _ := testLinkCore(t)
 	env := c.env
-	env.BindMetadata = func(_ context.Context, _ metadata.IDCode, id string) (metadata.Metadata, error) {
+	env.CheckLink = func(_ context.Context, _ metadata.IDCode, id string) (metadata.Metadata, error) {
 		return testMeta("A", id, ""), nil
 	}
 	c, _ = New(context.Background(), env)

@@ -316,3 +316,23 @@ func TestAutoBind(t *testing.T) {
 		t.Errorf("nothing found: %v %v", bound, err)
 	}
 }
+
+// a MyAnimeList id without an API client is only a link: alone it's as no binding (the
+// download searches), with another site's id that one's the metadata
+func TestWithMetadata(t *testing.T) {
+	mal := storage.Binding{Source: metadata.IDCodeMyAnimeList, ID: "583"}
+	al := storage.Binding{Source: metadata.IDCodeAnilist, ID: "1"}
+	anilist, _ := MetadataSourceOf(metadata.IDCodeAnilist)
+	myAnimeList, _ := MetadataSourceOf(metadata.IDCodeMyAnimeList)
+	without := newFakeMetaProviders(t, &fakeMetaProvider{src: anilist})
+	if got := WithMetadata(without, []storage.Binding{mal}); len(got) != 0 {
+		t.Errorf("mal alone: %v", got)
+	}
+	if got := WithMetadata(without, []storage.Binding{mal, al}); len(got) != 1 || got[0].Source != al.Source {
+		t.Errorf("mal and anilist: %v", got)
+	}
+	with := newFakeMetaProviders(t, &fakeMetaProvider{src: anilist}, &fakeMetaProvider{src: myAnimeList})
+	if got := WithMetadata(with, []storage.Binding{mal, al}); len(got) != 2 {
+		t.Errorf("with an API client: %v", got)
+	}
+}

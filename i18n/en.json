@@ -753,7 +753,8 @@
         "primary_none": "primary: none -> {site}: the next downloads' metadata (ComicInfo.xml, series.json) follow it",
         "not_bound": "{provider} {id} isn't bound to {site}",
         "none_to_approve": "no {site} binding to approve",
-        "approve": "approve {provider} {id}'s {site} {site_id} (score {score}%)"
+        "approve": "approve {provider} {id}'s {site} {site_id} (score {score}%)",
+        "unchecked": "{summary} (not checked: {site} has no API client here)"
       },
       "pick": {
         "none": "library manga {manga} has no {site} ids to pick from",
@@ -1538,7 +1539,7 @@
       "delete": "Delete {title}",
       "forget": "Forget {title}",
       "mark": "Write the marker of {title}",
-      "rename": "Rename {title}",
+      "rename": "Rename the folder and files of {title}",
       "change_provider": "Change the provider of {title} to {provider}",
       "link_provider": "Link {title} to {provider}",
       "retitle": "Retitle the chapters of {title} from {from}",
@@ -1553,8 +1554,8 @@
       "retitle_tip": "Give the chapters another provider's titles",
       "retitle": "Retitle",
       "hold": "Hold",
-      "merge": "Merge with another manga",
-      "rename": "Rename folder and files",
+      "merge": "Merge",
+      "rename": "Rename",
       "write_marker": "Write marker",
       "rewrite_tip": "ComicInfo.xml, series.json, cover and marker from the primary metadata site",
       "rewrite": "Rewrite metadata",
@@ -1562,8 +1563,8 @@
       "processing": "Processing",
       "forget": "Forget",
       "delete": "Delete",
-      "merge_tip": "The same manga twice in the library: one keeps the chapters, files and history of both",
-      "rename_tip": "Its folder and chapter files, named again from the metadata and the name templates (the plan shows them)"
+      "merge_tip": "Merge with another manga: the same one twice in the library, one keeps the chapters, files and history of both",
+      "rename_tip": "Rename the folder and chapter files, from the metadata and the name templates"
     },
     "badge": {
       "folder_missing": "folder missing",
@@ -2551,7 +2552,8 @@
       "bind_manga": "Bind {title}",
       "bind_manga_to": "Bind {title} to {site}",
       "replace_manga": "Rebind the {site} id of {title}",
-      "rebind_manga": "Rebind all of {title}"
+      "rebind_manga": "Rebind all of {title}",
+      "replace_untitled": "Rebind {site} from {old} to {id}"
     },
     "menu": {
       "the_primary": "The primary"
@@ -2592,7 +2594,11 @@
       "open": "Open",
       "details": "Details",
       "bound_label": "Bound now",
-      "folder_label": "In the folder's name, not bound"
+      "folder_label": "In the folder's name, not bound",
+      "by_id": "{site} link or id",
+      "by_id_help": "Find it on {site}, then paste its link or id here. Without the API client it's a link only: not checked, and downloads take their metadata from the other sites.",
+      "by_id_bad": "That isn't a {site} manga link or id",
+      "bind": "Bind"
     },
     "conflict": "its sources disagree on this site: one of them may be another manga",
     "conflict_on": "this one is on {sources}",
@@ -5594,5 +5600,16 @@
     "label": "Chapters",
     "placeholder": "1, 5-6, 10, 11-",
     "help": "Separate them with commas. 5: chapter 5. 5-6: from 5 to 6. 11-: 11 and every later one. -10: every one up to 10, included. v2:5: chapter 5 of volume 2."
+  },
+  "go_to": {
+    "title": "Go to…",
+    "button": "Search everything (Ctrl+K or /)",
+    "placeholder": "a manga, a page…",
+    "library": "In the library",
+    "pages": "Pages",
+    "more": "Search elsewhere",
+    "providers": "Search the providers for “{q}”",
+    "settings": "Find “{q}” in the settings",
+    "nothing": "No manga or page like that."
   }
 }

@@ -23,7 +23,7 @@ func SearchMetadata(ctx context.Context, c *libmangal.Client, manga mangadata.Ma
 	if err != nil {
 		return nil, err
 	}
-	if len(list) > 0 {
+	if list = client.WithMetadata(c, list); len(list) > 0 {
 		return client.FirstBound(ctx, c, list, manga.String())
 	}
 	return c.SearchMetadataContext(ctx, manga)
@@ -50,8 +50,12 @@ func setBound(bindings storage.Bindings, provider, mangaID string, manga mangada
 	if err := bindings.Set(storage.Binding{Provider: provider, MangaID: mangaID, Source: code, ID: id}); err != nil {
 		return err
 	}
-	log.Info("bound %s %q to %s %s (%s)", provider, mangaID, client.SourceName(code), id, meta)
-	if manga != nil {
+	title := "not checked"
+	if meta != nil {
+		title = meta.String()
+	}
+	log.Info("bound %s %q to %s %s (%s)", provider, mangaID, client.SourceName(code), id, title)
+	if manga != nil && meta != nil {
 		if d, found, err := bindings.Default(provider, mangaID); err == nil && found && d.Source == code {
 			manga.SetMetadata(meta)
 		}

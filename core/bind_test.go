@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/luevano/libmangal"
@@ -18,7 +19,7 @@ import (
 func TestBind(t *testing.T) {
 	c, _ := testCore(t)
 	env := c.env
-	env.BindMetadata = func(_ context.Context, _ metadata.IDCode, id string) (metadata.Metadata, error) {
+	env.CheckLink = func(_ context.Context, _ metadata.IDCode, id string) (metadata.Metadata, error) {
 		if id == "404" {
 			return nil, errors.New("not found")
 		}
@@ -63,7 +64,7 @@ func TestBind(t *testing.T) {
 func TestBindMarker(t *testing.T) {
 	c, root := testCore(t)
 	env := c.env
-	env.BindMetadata = func(_ context.Context, _ metadata.IDCode, id string) (metadata.Metadata, error) {
+	env.CheckLink = func(_ context.Context, _ metadata.IDCode, id string) (metadata.Metadata, error) {
 		return testMeta("A", id, ""), nil
 	}
 	c, _ = New(context.Background(), env)
@@ -154,7 +155,7 @@ func TestMergeMarker(t *testing.T) {
 func TestApproveBinding(t *testing.T) {
 	c, _ := testCore(t)
 	env := c.env
-	env.BindMetadata = func(_ context.Context, _ metadata.IDCode, id string) (metadata.Metadata, error) {
+	env.CheckLink = func(_ context.Context, _ metadata.IDCode, id string) (metadata.Metadata, error) {
 		return testMeta("A", id, ""), nil
 	}
 	c, _ = New(context.Background(), env)
@@ -206,5 +207,26 @@ func TestApproveBinding(t *testing.T) {
 	undoLast(t, c)
 	if b := get(); b.Origin != storage.OriginAutomatic || b.Score != 0.6 {
 		t.Errorf("pick not undone: %+v", b)
+	}
+}
+
+// a MyAnimeList id nobody can check (no API client) still binds a provider's manga, as it
+// links a library one
+func TestBindUnchecked(t *testing.T) {
+	ctx := context.Background()
+	c, _ := testCore(t)
+	env := c.env
+	env.CheckLink = func(context.Context, metadata.IDCode, string) (metadata.Metadata, error) { return nil, nil }
+	c, _ = New(ctx, env)
+	req := BindReq{Provider: "p", MangaID: "m", Code: metadata.IDCodeMyAnimeList, ID: "583"}
+	p, err := c.Changes.Plan(ctx, req)
+	if err != nil || len(p.Lines) == 0 || !strings.Contains(p.Lines[0], "not checked") {
+		t.Fatalf("plan %+v, %v", p, err)
+	}
+	if _, err := c.Changes.Apply(ctx, req, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := boundID(c.env.Storage.Bindings(), "p", "m", metadata.IDCodeMyAnimeList); err != nil || id != "583" {
+		t.Errorf("bound to %q, %v", id, err)
 	}
 }

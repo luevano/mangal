@@ -59,7 +59,8 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if r.Provider == "" || r.MangaID == "" {
 		return nil, invalid("a binding needs the provider and the manga id")
 	}
-	meta, err := c.env.BindMetadata(ctx, r.Code, r.ID)
+	// as a library manga's link: MyAnimeList without an API client isn't checked (nil)
+	meta, err := c.env.CheckLink(ctx, r.Code, r.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +91,7 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 				return err
 			}
 		}
-		if d, found, err := bindings.Default(r.Provider, r.MangaID); err == nil && found && d.Source == r.Code && r.Manga != nil {
+		if d, found, err := bindings.Default(r.Provider, r.MangaID); err == nil && found && d.Source == r.Code && r.Manga != nil && meta != nil {
 			r.Manga.SetMetadata(meta)
 		}
 		return c.replanAdded(ctx, r.Provider, r.MangaID)
@@ -100,7 +101,11 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	var lines planTexts
-	lines.msgs(nestTx("plan.line.bind.head", "summary", i18n.Msg(sum), "meta", fmt.Sprintf("%s", meta)))
+	if meta != nil {
+		lines.msgs(nestTx("plan.line.bind.head", "summary", i18n.Msg(sum), "meta", fmt.Sprintf("%s", meta)))
+	} else {
+		lines.msgs(nestTx("plan.line.bind.unchecked", "summary", i18n.Msg(sum), "site", name))
+	}
 	d := BindDetail{Provider: r.Provider, MangaID: r.MangaID, Source: r.Code, ID: r.ID, Previous: previous, Primary: makePrimary, Marker: c.markerOf(marked)}
 	if meta != nil {
 		d.Title = meta.Title()

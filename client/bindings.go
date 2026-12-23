@@ -279,6 +279,7 @@ func applyBinding(ctx context.Context, bindings storage.Bindings, provider strin
 		return false, err
 	}
 	keepReportedIDs(provider, manga, list)
+	list = WithMetadata(c, list)
 	if len(list) == 0 {
 		return false, nil
 	}
@@ -353,6 +354,18 @@ func setFailed(b storage.Binding, failedNow bool) {
 	} else {
 		delete(failed.at, failedKey(b))
 	}
+}
+
+// WithMetadata leaves out a MyAnimeList id nobody can fetch (no API client): it's bound as a
+// link only (LinkMetadata), a manga with nothing else gets its metadata as one without bindings.
+func WithMetadata(c metadataProvider, bindings []storage.Binding) []storage.Binding {
+	return slices.DeleteFunc(slices.Clone(bindings), func(b storage.Binding) bool {
+		if b.Source != metadata.IDCodeMyAnimeList {
+			return false
+		}
+		_, err := c.GetMetadataProvider(metadata.IDSourceMyAnimeList)
+		return err != nil
+	})
 }
 
 // firstBound is the metadata of the first of the bindings (by priority) that can be
