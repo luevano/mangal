@@ -418,7 +418,7 @@ func (c *Core) planLayout(m storage.Manga, r LayoutReq) (LayoutManga, error) {
 	}
 	known := 0
 	for _, e := range mv.list.Volumes {
-		if len(e.Chapters)+len(e.Missing) != 0 {
+		if len(e.Chapters)+len(e.Missing)+len(e.Extras) != 0 {
 			known++
 		}
 	}

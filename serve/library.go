@@ -430,6 +430,9 @@ func (a *API) ListLibraryChapters(ctx context.Context, request apiv1.ListLibrary
 		if library.InVolumeFile(state.Download.Path) {
 			ch.InFile = new(true)
 		}
+		if library.IsPacked(state.Download.Path) {
+			ch.Packed = new(true)
+		}
 		out = append(out, ch)
 	}
 	return out, nil

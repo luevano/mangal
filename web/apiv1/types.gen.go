@@ -938,6 +938,9 @@ type ChapterFileInfo struct {
 	Width *int `json:"width,omitempty"`
 }
 
+// ChapterLanguages defines model for ChapterLanguages.
+type ChapterLanguages = libmangal.ChapterLanguages
+
 // ChapterPage defines model for ChapterPage.
 type ChapterPage struct {
 	Height *int    `json:"height,omitempty"`
@@ -1947,6 +1950,9 @@ type LibraryChapter struct {
 	// Next the chapter to continue reading with (the first above the highest read)
 	Next *bool `json:"next,omitempty"`
 
+	// Packed only its volume's file has it, no file of its own was kept
+	Packed *bool `json:"packed,omitempty"`
+
 	// Reading where you left a chapter you started in the web reader and didn't finish
 	Reading *Reading `json:"reading,omitempty"`
 
@@ -2769,6 +2775,9 @@ type ProviderChapter struct {
 
 	// ExternalUrl the other site's page an external chapter is read on
 	ExternalUrl *string `json:"external_url,omitempty"`
+
+	// LibraryVolume the volume it goes in by the library manga's volumes, 0 for none known; absent for a manga not in the library
+	LibraryVolume *float32 `json:"library_volume,omitempty"`
 
 	// Next the chapter to continue reading with (the first above the highest read)
 	Next   *bool   `json:"next,omitempty"`
@@ -4183,6 +4192,12 @@ type FetchChapterVersionsParams struct {
 type UseChapterVersionParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
+// ListChapterLanguagesParams defines parameters for ListChapterLanguages.
+type ListChapterLanguagesParams struct {
+	// Number the chapters' numbers, 100 at most
+	Number []float32 `form:"number" json:"number"`
 }
 
 // ListChapterSourcesJSONBody defines parameters for ListChapterSources.

@@ -43,6 +43,9 @@ type Volumes interface {
 	// ChapterSources are the providers the manga's missing chapters can come from, and which
 	// each has: by the chapter lists mangal keeps, or with check asking the sites not listed
 	// yet (one list each).
+	// Languages are the languages the site the volumes were looked up on has chapters in
+	// (one request).
+	Languages(ctx context.Context, manga int64, numbers []float32) ([]libmangal.ChapterLanguages, error)
 	ChapterSources(ctx context.Context, manga int64, chapters []VolumeChapterRef, check bool) (ChapterSources, error)
 	// Set sets a volume's title and main cover.
 	Set(ctx context.Context, manga int64, v storage.VolumeInfo) (VolumeList, error)
@@ -152,8 +155,12 @@ type VolumeList struct {
 	// Sources are the manga's own providers' mangas, asked without a From.
 	Sources []VolumeFrom `json:"sources"`
 	// Checked is when the volumes were last looked up.
-	Checked time.Time     `json:"checked,omitzero"`
-	Volumes []VolumeEntry `json:"volumes"`
+	Checked time.Time `json:"checked,omitzero"`
+	// Site is the provider that lookup used, Language the one chapters count in on it
+	// (providers.filter.language).
+	Site     string        `json:"site,omitempty"`
+	Language string        `json:"language,omitempty"`
+	Volumes  []VolumeEntry `json:"volumes"`
 	// Loose are the downloaded chapters in no volume.
 	Loose []VolumeChapter `json:"loose"`
 }
@@ -168,8 +175,8 @@ type VolumeEntry struct {
 	// Chapters are those downloaded, Missing those a lookup knows and the library lacks.
 	Chapters []VolumeChapter    `json:"chapters"`
 	Missing  []VolumeChapterRef `json:"missing,omitempty"`
-	// Extras are the numbers between chapters (7.5) its site only has in other languages, not
-	// downloaded: they don't keep it from being complete.
+	// Extras are the chapters its site only has in other languages, not downloaded: they
+	// aren't missing, nor keep it from being complete.
 	Extras []VolumeChapterRef `json:"extras,omitempty"`
 	// Complete is when none is missing and a later volume exists.
 	Complete bool  `json:"complete"`
@@ -365,6 +372,10 @@ func (c *Core) mangaVolumes(m storage.Manga) (mangaVolumes, error) {
 		return out, err
 	}
 
+	l.Language = config.Providers.Filter.Language.Get()
+	for _, t := range tags {
+		l.Site = cmp.Or(l.Site, t.Site)
+	}
 	byNumber := map[float32]*VolumeEntry{}
 	entry := func(n float32) *VolumeEntry {
 		if byNumber[n] == nil {
@@ -395,7 +406,7 @@ func (c *Core) mangaVolumes(m storage.Manga) (mangaVolumes, error) {
 	for _, t := range tags {
 		if ref := (VolumeChapterRef{t.Number, t.Apart}); t.Volume != 0 && !have[ref] {
 			e := entry(t.Volume)
-			if t.OtherLanguage && t.Number != float32(int(t.Number)) {
+			if t.OtherLanguage {
 				e.Extras = append(e.Extras, ref)
 			} else {
 				e.Missing = append(e.Missing, ref)
@@ -412,10 +423,7 @@ func (c *Core) mangaVolumes(m storage.Manga) (mangaVolumes, error) {
 		}
 	}
 	for _, i := range infos {
-		e := byNumber[i.Number]
-		if e == nil {
-			continue
-		}
+		e := entry(i.Number)
 		e.Title = i.Title
 		if slices.ContainsFunc(out.covers, func(cv storage.Cover) bool { return cv.ID == i.Cover }) {
 			e.Cover = i.Cover
@@ -442,7 +450,7 @@ func (c *Core) mangaVolumes(m storage.Manga) (mangaVolumes, error) {
 	}
 	last := float32(0)
 	for n, e := range byNumber {
-		if len(e.Chapters)+len(e.Missing) != 0 {
+		if len(e.Chapters)+len(e.Missing)+len(e.Extras) != 0 {
 			last = max(last, n)
 		}
 	}
@@ -830,6 +838,18 @@ func (v localVolumes) FetchCovers(ctx context.Context, manga int64, wanted []flo
 			errs = append(errs, err)
 			continue
 		}
+		// known from now on, even with their covers deleted
+		var known []float32
+		for _, mc := range all {
+			if n := coverVolume(mc.Volume); n > 0 && n == float32(int(n)) && !slices.Contains(known, n) {
+				known = append(known, n)
+			}
+		}
+		if len(known) != 0 && !listed {
+			if err := c.env.Storage.Library().KnownVolumes(manga, known); err != nil {
+				return CoverFetch{}, err
+			}
+		}
 		covers := pickCovers(all, locale, need)
 		// a volume that has a cover only wants one in the picked language, never another
 		maps.DeleteFunc(covers, func(n float32, mc libmangal.MangaCover) bool { return had[n] && mc.Locale != locale })
@@ -997,6 +1017,7 @@ func (c *Core) lookupVolumes(ctx context.Context, m storage.Manga, from VolumeFr
 				continue
 			}
 			found, misplaced := volumes.AssignAll(volumeList)
+			c.elsewhere(ctx, m, t.Provider, found)
 			// a list without volumes replaces nothing
 			if len(found) == 0 {
 				continue
@@ -1023,6 +1044,63 @@ func (c *Core) lookupVolumes(ctx context.Context, m storage.Manga, from VolumeFr
 	}
 	// none of them has volumes: not asked again at every download
 	return from, 0, c.env.Storage.Library().LookedUpVolumes(m.ID, "", nil, nil, time.Now())
+}
+
+// elsewhere clears OtherLanguage of the chapters the manga's own provider lists: they're to be
+// got there, so they count. Without its list whole numbers count, a volume without one could
+// have a hole.
+func (c *Core) elsewhere(ctx context.Context, m storage.Manga, site string, found []storage.ChapterVolume) {
+	whole := func(n float32) bool { return n == float32(int(n)) }
+	// asked for whole numbers only: a list isn't worth a 7.5
+	ask := slices.ContainsFunc(found, func(v storage.ChapterVolume) bool { return v.OtherLanguage && whole(v.Number) })
+	listed, unknown := map[float32]bool{}, false
+	for _, src := range m.Sources {
+		if src.Provider == site || !src.Gone.IsZero() || config.ProviderDisabled(src.Provider) {
+			continue
+		}
+		list, _, err := c.sourceList(ctx, src.Provider, src.MangaID, ask)
+		if err != nil {
+			log.Warn("chapters of %q on %s: %s", m.Title, src.Provider, err)
+			unknown = true
+		}
+		for _, ch := range list {
+			listed[ch.Info().Number] = true
+		}
+	}
+	for i, v := range found {
+		if listed[v.Number] || unknown && whole(v.Number) {
+			found[i].OtherLanguage = false
+		}
+	}
+}
+
+func (v localVolumes) Languages(ctx context.Context, manga int64, numbers []float32) ([]libmangal.ChapterLanguages, error) {
+	c := v.core
+	if len(numbers) == 0 || len(numbers) > 100 {
+		return nil, invalid("give 1 to 100 chapters")
+	}
+	m, err := c.manga(manga)
+	if err != nil {
+		return nil, err
+	}
+	mv, err := c.mangaVolumes(m)
+	if err != nil {
+		return nil, err
+	}
+	from := mv.list.From
+	if from.Provider != mv.list.Site {
+		i := slices.IndexFunc(mv.list.Sources, func(s VolumeFrom) bool { return s.Provider == mv.list.Site })
+		if i < 0 {
+			return nil, &NotFoundError{What: fmt.Sprintf("%q has no manga on the site its volumes are from", m.Title)}
+		}
+		from = mv.list.Sources[i]
+	}
+	cl, release, err := c.Providers.Hold(ctx, from.Provider)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return cl.ChapterLanguagesContext(ctx, from.ID, numbers)
 }
 
 // siteVolumes is the site's volume list (lists), or the one its chapter list gives: the

@@ -1119,6 +1119,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/volumes/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The languages the site a manga's volumes were looked up on has chapters in
+         * @description One request to the site. Chapters it doesn't have are left out.
+         */
+        get: operations["listChapterLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/volumes/info": {
         parameters: {
             query?: never;
@@ -3751,6 +3771,12 @@ export interface components {
             /** @description shown when the user changes it (a risk to the account) */
             warning?: string;
         };
+        ChapterLanguages: {
+            /** Format: float */
+            number: number;
+            /** @description codes as the site has them ("en", "pt-br"), sorted */
+            languages: string[];
+        };
         ProviderMangaCover: {
             url: string;
             /** @description a smaller version of the image, absent when the site has none */
@@ -4204,6 +4230,8 @@ export interface components {
             apart?: number;
             /** @description its volume's file has it */
             in_file?: boolean;
+            /** @description only its volume's file has it, no file of its own was kept */
+            packed?: boolean;
             reading?: components["schemas"]["Reading"];
         };
         /** @description where you left a chapter you started in the web reader and didn't finish */
@@ -5071,6 +5099,10 @@ export interface components {
              * @description when the volumes were last looked up
              */
             checked?: string;
+            /** @description the provider the volumes were last looked up on */
+            site?: string;
+            /** @description the language chapters count in on it (providers.filter.language) */
+            language?: string;
             volumes: components["schemas"]["VolumeEntry"][];
             /** @description the downloaded chapters in no volume */
             loose: components["schemas"]["VolumeChapter"][];
@@ -5086,6 +5118,10 @@ export interface components {
             sources: components["schemas"]["VolumeFrom"][];
             /** Format: date-time */
             checked?: string;
+            /** @description the provider the volumes were last looked up on */
+            site?: string;
+            /** @description the language chapters count in on it (providers.filter.language) */
+            language?: string;
             volumes: components["schemas"]["VolumeEntry"][];
             loose: components["schemas"]["VolumeChapter"][];
             used?: components["schemas"]["VolumeFrom"];
@@ -6526,6 +6562,11 @@ export interface components {
         ProviderChapter: {
             /** Format: float */
             volume: number;
+            /**
+             * Format: float
+             * @description the volume it goes in by the library manga's volumes, 0 for none known; absent for a manga not in the library
+             */
+            library_volume?: number;
             /** Format: float */
             number: number;
             title: string;
@@ -8787,6 +8828,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterSources"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listChapterLanguages: {
+        parameters: {
+            query: {
+                /** @description the chapters' numbers, 100 at most */
+                number: number[];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the languages by chapter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterLanguages"][];
                 };
             };
             default: components["responses"]["Error"];

@@ -55,6 +55,8 @@ async function setup(own?: object) {
       return Response.json({
         plan: { kind: 'layout', hash: 'h', summary: 's', lines: [], nothing: true }
       })
+    if (url.pathname.endsWith('/volumes/languages'))
+      return Response.json([{ number: 7.5, languages: ['es-la', 'fr'] }])
     if (url.pathname.endsWith('/covers')) return Response.json({ manga: 7, covers: [] })
     if (url.pathname.includes('/library/mangas/7/')) return Response.json({ ...list, ...own })
     return Response.json([])
@@ -89,8 +91,11 @@ describe('VolumesPanel', () => {
     expect(w.find('[data-test=apply-layout]').exists()).toBe(false)
   })
 
-  it('marks the extras in other languages and what the file has, and offers another provider', async () => {
-    const { w } = await setup({
+  it('says which languages the extras are in, and offers another provider', async () => {
+    const { w, calls } = await setup({
+      site: 'mango-mangadex',
+      language: 'en',
+      checked: '2026-12-23T10:00:00Z',
       volumes: [
         {
           number: 1,
@@ -106,12 +111,19 @@ describe('VolumesPanel', () => {
     expect(row.text()).toMatch(/complete.*7\.5 only in other languages/)
     expect(row.find('[data-test=get-missing]').exists()).toBe(false)
     await row.get('[data-test=open-volume]').trigger('click')
-    const [one, extra] = row.findAll('[data-test=volume-chapter]')
-    expect(one!.find('[data-test=in-file]').exists()).toBe(true)
+    const extra = row.findAll('[data-test=volume-chapter]')[1]
     expect(extra!.text()).toContain('only in other languages')
     await extra!.get('[data-test=choose-source]').trigger('click')
     await extra!.get('[data-test=get-from-other]').trigger('click')
     expect(w.emitted('other')).toEqual([[[{ number: 7.5 }]]])
+    expect(w.get('[data-test=volumes-language]').text()).toContain('English')
+    // asked once, when opened
+    const asked = () => calls.filter((c) => c.url.includes('/volumes/languages'))
+    expect(asked()).toHaveLength(0)
+    await row.get('[data-test=volume-extras]').trigger('click')
+    await flushPromises()
+    expect(asked()).toHaveLength(1)
+    expect(row.get('[data-test=extra-languages]').text()).toBe('7.5Latin American Spanish, French')
   })
 
   it('opens a volume to its chapters, and gets the missing in place', async () => {

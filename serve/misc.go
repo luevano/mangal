@@ -402,11 +402,30 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 		if err != nil {
 			return nil, err
 		}
+		// the library's volumes, for a manga in it
+		lib := svc.Env().Storage.Library()
+		lm, inLibrary, err := lib.MangaBySource(c.Info().ID, m.Info().ID)
+		if err != nil {
+			return nil, err
+		}
+		var tags storage.VolumeTags
+		if inLibrary {
+			downloads, err := lib.Downloads(lm.ID)
+			if err != nil {
+				return nil, err
+			}
+			if tags, err = lib.VolumeTags(lm.ID, downloads); err != nil {
+				return nil, err
+			}
+		}
 		out := apiv1.ListProviderChapters200JSONResponse{Body: []apiv1.ProviderChapter{}, Headers: headers}
 		for i, state := range core.ProviderChapterStates(chapters, files) {
 			info := chapters[i].Info()
 			pc := apiv1.ProviderChapter{Volume: selector.PositionOf(chapters[i]).Volume, Number: info.Number, Title: info.Title, Reads: state.Reads.Count}
 			pc.Reading = reading(pc.Volume, pc.Number, state.Reads)
+			if inLibrary {
+				pc.LibraryVolume = new(tags.In(pc.Number, pc.Volume))
+			}
 			if info.URL != "" {
 				pc.Url = &info.URL
 			}

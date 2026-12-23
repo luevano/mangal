@@ -126,3 +126,21 @@ export const publicationLabels: Record<string, string> = Object.fromEntries(
 // covers, the best first: the most pixels, then the biggest file
 export const byQuality = (a: LibraryCover, b: LibraryCover) =>
   (b.width ?? 0) * (b.height ?? 0) - (a.width ?? 0) * (a.height ?? 0) || b.size - a.size
+
+// languageName is a site's language code in words; MangaDex's own codes (es-la, ja-ro) mean
+// something else in the standard
+const siteLanguages: Record<string, string> = {
+  'es-la': 'es-419',
+  'ja-ro': 'ja-Latn',
+  'ko-ro': 'ko-Latn',
+  'zh-ro': 'zh-Latn'
+}
+export function languageName(code: string): string {
+  try {
+    return (
+      new Intl.DisplayNames(['en'], { type: 'language' }).of(siteLanguages[code] ?? code) ?? code
+    )
+  } catch {
+    return code
+  }
+}

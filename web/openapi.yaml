@@ -1547,6 +1547,35 @@ paths:
                 $ref: '#/components/schemas/ChapterSources'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/volumes/languages:
+    get:
+      summary: The languages the site a manga's volumes were looked up on has chapters in
+      description: One request to the site. Chapters it doesn't have are left out.
+      operationId: listChapterLanguages
+      tags: [v1, library]
+      x-mangal-scope: read
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - name: number
+          in: query
+          required: true
+          description: the chapters' numbers, 100 at most
+          schema:
+            type: array
+            items:
+              type: number
+              format: float
+      responses:
+        '200':
+          description: the languages by chapter
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChapterLanguages'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/volumes/info:
     put:
       summary: Set a volume's title and main cover
@@ -5302,6 +5331,21 @@ components:
         warning:
           type: string
           description: shown when the user changes it (a risk to the account)
+    ChapterLanguages:
+      type: object
+      x-go-type: libmangal.ChapterLanguages
+      x-go-type-import:
+        path: github.com/luevano/libmangal
+      required: [number, languages]
+      properties:
+        number:
+          type: number
+          format: float
+        languages:
+          type: array
+          description: codes as the site has them ("en", "pt-br"), sorted
+          items:
+            type: string
     ProviderMangaCover:
       type: object
       x-go-type: libmangal.MangaCover
@@ -6083,6 +6127,9 @@ components:
         in_file:
           type: boolean
           description: its volume's file has it
+        packed:
+          type: boolean
+          description: only its volume's file has it, no file of its own was kept
         reading:
           $ref: '#/components/schemas/Reading'
     Reading:
@@ -7728,6 +7775,12 @@ components:
           type: string
           format: date-time
           description: when the volumes were last looked up
+        site:
+          type: string
+          description: the provider the volumes were last looked up on
+        language:
+          type: string
+          description: the language chapters count in on it (providers.filter.language)
         volumes:
           type: array
           items:
@@ -7762,6 +7815,12 @@ components:
         checked:
           type: string
           format: date-time
+        site:
+          type: string
+          description: the provider the volumes were last looked up on
+        language:
+          type: string
+          description: the language chapters count in on it (providers.filter.language)
         volumes:
           type: array
           items:
@@ -10397,6 +10456,10 @@ components:
         volume:
           type: number
           format: float
+        library_volume:
+          type: number
+          format: float
+          description: the volume it goes in by the library manga's volumes, 0 for none known; absent for a manga not in the library
         number:
           type: number
           format: float

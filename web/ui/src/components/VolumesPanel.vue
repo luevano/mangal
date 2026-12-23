@@ -10,13 +10,16 @@ import DropMenu from '@/components/DropMenu.vue'
 import FormModal from '@/components/FormModal.vue'
 import LayoutDialog from '@/components/LayoutDialog.vue'
 import LoadState from '@/components/LoadState.vue'
+import ProviderName from '@/components/ProviderName.vue'
+import SettingLink from '@/components/SettingLink.vue'
 import TimeText from '@/components/TimeText.vue'
 import VolumeBuilder from '@/components/VolumeBuilder.vue'
 import VolumePreview from '@/components/VolumePreview.vue'
 import VolumeRow from '@/components/VolumeRow.vue'
 import VolumeLookupDialog from '@/components/VolumeLookupDialog.vue'
+import type { ColumnDef } from '@/composables/useColumns'
 import type { DownloadChapters } from '@/composables/chapterDownload'
-import { byQuality, num } from '@/composables/format'
+import { byQuality, languageName, num } from '@/composables/format'
 import { numberRanges } from '@/composables/leftOut'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
@@ -39,7 +42,13 @@ const props = defineProps<{
   canOther?: boolean
   // goes up when the chapters' volumes changed outside
   fresh?: number
+  // the chapters' columns in a volume
+  cols?: ColumnDef[]
+  // the volume to open, on this chapter
+  show?: { volume: number; path: string }
 }>()
+// a downloaded chapter's row
+defineSlots<{ chapter?(p: { path: string }): unknown }>()
 // lookup: opened on the lookup; tagged: the chapters' volumes changed; set: put these in
 // another volume (their volume now)
 const emit = defineEmits<{
@@ -59,6 +68,7 @@ const list = useLoad(
 )
 const layout = computed(() => list.data.value?.layout ?? list.data.value?.default)
 const canManage = computed(() => st.allows('POST /v1/library/mangas/{id}/volumes/tag'))
+const canLanguage = computed(() => st.allows('PUT /v1/config/{key}'))
 const canLayout = computed(() => st.allows('POST /v1/library/layout'))
 const laidOut = computed(() => !!layout.value && layout.value.kind !== 'none')
 const loaded = (l: VolumeList) => (list.data.value = l)
@@ -225,8 +235,21 @@ const shown = computed(() =>
       </DropMenu>
       <span v-if="action.busy.value" class="spinner-border spinner-border-sm text-secondary" />
       <span v-else-if="list.data.value?.checked" class="small text-secondary"
-        >{{ t('volumes.lookup.checked') }}&#32;<TimeText :at="list.data.value.checked"
-      /></span>
+        >{{ t('volumes.lookup.checked') }}&#32;<TimeText :at="list.data.value.checked" />&#32;<span
+          v-if="list.data.value.site && list.data.value.language"
+          :title="t('volumes.languages.tip')"
+          data-test="volumes-language"
+          ><i18n-t keypath="volumes.languages.counts" scope="global"
+            ><template #site><ProviderName :id="list.data.value.site" /></template
+            ><template #language
+              ><SettingLink v-if="canLanguage" setting="providers.filter.language">{{
+                languageName(list.data.value.language)
+              }}</SettingLink
+              ><b v-else>{{ languageName(list.data.value.language) }}</b></template
+            ></i18n-t
+          ></span
+        ></span
+      >
       <div v-if="layout" class="d-flex align-items-center gap-2 ms-auto">
         <button
           v-if="canManage"
@@ -267,6 +290,9 @@ const shown = computed(() =>
         :can-file="canLayout"
         :download="download"
         :can-other="canOther"
+        :cols="cols"
+        :site="list.data.value.site"
+        :show="show?.volume === v.number ? show.path : undefined"
         @other="(c) => emit('other', c)"
         :can-dismiss="canDismiss"
         @dismiss="dismiss"
@@ -276,7 +302,8 @@ const shown = computed(() =>
         @file="building = v.number"
         @apart="takeApart(v)"
         @set="(c) => emit('set', c, v.number)"
-      />
+        ><template v-if="$slots.chapter" #chapter="p"><slot name="chapter" v-bind="p" /></template
+      ></VolumeRow>
       <li
         v-if="list.data.value.loose.length"
         class="list-group-item px-2 py-1 text-secondary d-flex align-items-center gap-2"

@@ -1958,8 +1958,7 @@
     "filter": "Filter",
     "by": "Filter by {fields}",
     "clear": "Clear every filter",
-    "hidden": "{n} chapter hidden by the column filters. | {n} chapters hidden by the column filters.",
-    "show_all": "Show all"
+    "show_all": "The column filters hide {n} row. Show it | The column filters hide {n} rows. Show them all"
   },
   "goto": {
     "its_page": "{name}: go to its page",
@@ -6119,11 +6118,23 @@
     "covers_every": "Every volume",
     "covers_other": "{n} of them is in another language, as the site has none in {language}. | {n} of them are in another language, as the site has none in {language}.",
     "extras": "{chapters} only in other languages",
-    "extras_tip": "An extra between chapters that its site doesn't have in your language. The volume counts as complete without it. Another provider may have it.",
+    "extras_tip": "Chapters its site doesn't have in your language: they aren't missing, and the volume is complete without them. See which languages have them",
     "extra_row": "only in other languages",
     "in_file": "in file",
-    "in_file_tip": "Part of its volume's file. It can still be read here on its own.",
-    "in_file_of": "Part of Vol. {n}'s file. It can still be read here on its own."
+    "in_file_tips": {
+      "kept": "In the file of Vol. {n}, with its own file kept: that one opens here.",
+      "packed": "Only in the file of Vol. {n}: it opens there, at its pages."
+    },
+    "show_in": {
+      "volumes": "Show it in the Volumes tab",
+      "chapters": "Show it in the Chapters tab"
+    },
+    "languages": {
+      "title": "Languages on {site}",
+      "none": "{site} doesn't have them anymore",
+      "counts": "on {site}, in {language}",
+      "tip": "The language of the chapters that count. After changing it, look the volumes up again."
+    }
   },
   "readers": {
     "title": "Readers",

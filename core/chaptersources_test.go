@@ -100,3 +100,51 @@ func TestChapterSourcesAndMisplaced(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, misplaced())
 }
+
+// Chapters only in other languages aren't missing, unless the manga's own provider lists them;
+// the volumes a site has stay known without their covers.
+func TestVolumesOtherLanguages(t *testing.T) {
+	ctx := context.Background()
+	st, err := cache.Storage()
+	require.NoError(t, err)
+	c, _ := testCore(t)
+	c.env.Storage.Cache = st.Cache
+	c.env.Loaders = func() ([]libmangal.ProviderLoader, error) {
+		return []libmangal.ProviderLoader{vLoader{libmangal.ProviderInfo{ID: "mango-home", Name: "Home", Version: "1.0.0"}}}, nil
+	}
+	manga := &fillManga{mangadata.MangaInfo{ID: "h", Title: "Languages"}}
+	var core *Core
+	c.env.ProviderChapters = func(ctx context.Context, provider, _, _, _ string) (*libmangal.Client, mangadata.Manga, []mangadata.Chapter, func(), error) {
+		cl, release, err := core.Providers.Hold(ctx, provider)
+		return cl, manga, vList(manga, "Chapter %[1]g", "1:1", "1:2"), release, err
+	}
+	core, err = New(ctx, c.env)
+	require.NoError(t, err)
+	m := addManga(t, core, "Languages", "mango-home", "h", "Languages", 1)
+	m, err = core.manga(m.ID)
+	require.NoError(t, err)
+
+	found := []storage.ChapterVolume{{Number: 1, Volume: 1}, {Number: 2, Volume: 1, OtherLanguage: true},
+		{Number: 2.5, Volume: 1, OtherLanguage: true}, {Number: 3, Volume: 1, OtherLanguage: true}, {Number: 4, Volume: 2}}
+	core.elsewhere(ctx, m, "mango-site", found)
+	lib := core.env.Storage.Library()
+	require.NoError(t, lib.LookedUpVolumes(m.ID, "mango-site", found, nil, time.Now()))
+	require.NoError(t, lib.KnownVolumes(m.ID, []float32{1, 2, 3}))
+	list, err := core.Volumes.List(ctx, m.ID)
+	require.NoError(t, err)
+	require.Len(t, list.Volumes, 3)
+	require.Equal(t, []VolumeChapterRef{{Number: 2}}, list.Volumes[0].Missing)
+	require.Equal(t, []VolumeChapterRef{{Number: 2.5}, {Number: 3}}, list.Volumes[0].Extras)
+	require.Equal(t, "mango-site", list.Site)
+
+	// another site's volumes take their place
+	require.NoError(t, lib.KnownVolumes(m.ID, []float32{1}))
+	list, err = core.Volumes.List(ctx, m.ID)
+	require.NoError(t, err)
+	require.Len(t, list.Volumes, 2)
+
+	tags := storage.NewVolumeTags([]storage.ChapterVolume{{Number: 7, Volume: 1}, {Number: 8, Volume: 2}}, nil)
+	require.EqualValues(t, 2, tags.In(8, 1), "as looked up, not as its site has it")
+	require.Zero(t, tags.In(17, 1), "a site with every chapter in volume 1")
+	require.EqualValues(t, 3, tags.In(17, 3))
+}

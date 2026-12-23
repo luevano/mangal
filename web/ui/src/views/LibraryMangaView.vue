@@ -12,13 +12,12 @@ import SourceBadge from '@/components/SourceBadge.vue'
 import FolderBadge from '@/components/FolderBadge.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
-import TimeText from '@/components/TimeText.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
-import { chapterFileURL, coverURL } from '@/api/urls'
+import { coverURL } from '@/api/urls'
 import type {
   LibraryChapter,
   LibrarySource,
@@ -53,7 +52,8 @@ import { leftOut } from '@/composables/leftOut'
 import { useDownloadProcessing } from '@/composables/downloadProcessing'
 import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import HiddenRows from '@/components/HiddenRows.vue'
-import InFileBadge from '@/components/InFileBadge.vue'
+import ChapterRow from '@/components/ChapterRow.vue'
+import { showRow } from '@/composables/showRow'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import { useLoad } from '@/composables/useLoad'
@@ -72,34 +72,27 @@ import { useToasts } from '@/stores/toasts'
 import { useProviders } from '@/stores/providers'
 import ProviderName from '@/components/ProviderName.vue'
 import CoversPanel from '@/components/CoversPanel.vue'
-import VersionBadges from '@/components/VersionBadges.vue'
 import VersionRow from '@/components/VersionRow.vue'
-import VersionToggle from '@/components/VersionToggle.vue'
-import FileFormat from '@/components/FileFormat.vue'
 import RowTools from '@/components/RowTools.vue'
 import ColumnCells from '@/components/ColumnCells.vue'
 import ColumnsMenu from '@/components/ColumnsMenu.vue'
 import { useColumns } from '@/composables/useColumns'
-import { hasVolumes, libraryChapterColumns, volumeOrder } from '@/composables/chapterColumns'
+import {
+  chapterCells,
+  hasVolumes,
+  libraryChapterColumns,
+  volumeOrder
+} from '@/composables/chapterColumns'
 import ChapterInfoDialog from '@/components/ChapterInfoDialog.vue'
 import UnavailableBadge from '@/components/UnavailableBadge.vue'
 import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
 import RepackDialog from '@/components/RepackDialog.vue'
 import CompareDialog, { type CompareSide } from '@/components/CompareDialog.vue'
-import InfoTip from '@/components/InfoTip.vue'
 import ProcessingDialog from '@/components/ProcessingDialog.vue'
 import SetVolumeDialog from '@/components/SetVolumeDialog.vue'
-import SizeWithVersions from '@/components/SizeWithVersions.vue'
 import VolumesPanel from '@/components/VolumesPanel.vue'
 import ZipButton from '@/components/ZipButton.vue'
-import {
-  baseOf,
-  byDownload,
-  comparable,
-  originOf,
-  pdfHelp,
-  versionLabel
-} from '@/composables/versions'
+import { baseOf, byDownload, comparable, versionLabel } from '@/composables/versions'
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
 import {
@@ -139,10 +132,7 @@ const versions = useLoad(
 )
 const versionMap = computed(() => byDownload(versions.data.value?.versions))
 const versionsOf = (c: LibraryChapter) => versionMap.value.get(c.download.path) ?? []
-const activeOf = (c: LibraryChapter) => versionsOf(c).find((v) => v.active)
 const alternatives = (c: LibraryChapter) => versionsOf(c).filter((v) => !v.active)
-const withVersionsSize = (c: LibraryChapter) =>
-  alternatives(c).reduce((n, v) => n + v.size, c.download.size ?? 0)
 // the chapters whose other versions show, collapsed by default; in the URL: "all" or their numbers
 const openVersions = useQueryRef('versions')
 const chapterKey = (c: LibraryChapter) => chapter(c.download.volume, c.download.chapter)
@@ -229,12 +219,6 @@ function openRepack(list: LibraryChapter[], version?: ChapterVersion, left = '')
 }
 // the info dialog's chapter, and its version (a version row's)
 const infoOf = ref<{ c: LibraryChapter; version?: number }>()
-// the chapter's provider: where its file in use came from (its record's when the original of
-// a repack wasn't kept)
-const providerOf = (c: LibraryChapter) => {
-  const a = activeOf(c)
-  return (a && originOf(a, versionsOf(c)).provider) || c.download.provider
-}
 // the manga's processing of new chapters (MANGA-52)
 const processingOpen = ref(false)
 // two versions side by side: a repack's badge, or the banner once a repack job is done
@@ -271,11 +255,6 @@ const repacked = computed(() => {
   })
 })
 // a repack in use that can't be compared with the original: one of them is a PDF
-function pdfActive(c: LibraryChapter): boolean {
-  const a = activeOf(c)
-  const b = baseOf(versionsOf(c))
-  return a?.kind === 'repack' && !!b && b.id !== a.id && !comparable(a, b)
-}
 const providers = useProviders()
 const providerName = providers.name
 
@@ -591,7 +570,8 @@ const rows = computed<Row[]>(() =>
   missingRows.value.length ? [...sorted.value, ...missingRows.value].sort(byNumber) : sorted.value
 )
 // the volume it's shown in: as set or looked up, a found one's as listed
-const volumeOf = (c: Row) => (c.missing ? c.download.volume : (c.volume ?? 0))
+const volumeOf = (c: Row) =>
+  c.missing ? (c.missing.library_volume ?? c.download.volume) : (c.volume ?? 0)
 const position = (c: Row) => ({ volume: volumeOf(c), number: c.download.chapter })
 const order = computed(() => volumeOrder(rows.value.map(position)))
 const volumed = computed(() => hasVolumes(rows.value.map(position)))
@@ -631,19 +611,49 @@ const columns = useColumns(
   'chapters',
   libraryChapterColumns(() => volumed.value)
 )
-const phoneVolume = (v: number) => (columns.hidden('volume') ? undefined : v)
-// a chapter row's cells beyond the column's own class
-const chapterCells = {
-  volume: 'small',
-  provider: 'small',
-  format: 'small',
-  size: 'small text-nowrap',
-  downloaded: 'small',
-  pages: 'small',
-  versions: 'small',
-  last_read: 'small'
+// a chapter's row, in this table and in its volume's (its columns there: these without the
+// volume and the versions, which only open here)
+const volumeCols = computed(() =>
+  columns.shown.value.filter((c) => c.id !== 'volume' && c.id !== 'versions')
+)
+// the volumes give paths from the library's folder
+const atPath = (path: string) =>
+  sorted.value.filter((c) => `/${c.download.path}`.endsWith(`/${path}`))
+const rowOf = (c: LibraryChapter) => ({
+  c,
+  manga: id.value,
+  versions: versionsOf(c),
+  noVolume: columns.hidden('volume') || tab.value === 'volumes',
+  canMark: canMark.value,
+  canFetch: canFetch.value,
+  busy: action.busy.value
+})
+const rowEvents = (c: LibraryChapter) => ({
+  read: () => read(c),
+  info: () => (infoOf.value = { c }),
+  mark: markChapters,
+  use: () => useVersion(c),
+  repack: () => openRepack([c]),
+  fetch: () => openFetch([c]),
+  delete: () => deleteChapter(c)
+})
+// a chapter shown in the other tab: its volume opened, or its row on its page of the table
+const shownIn = ref<{ volume: number; path: string }>()
+watch(tab, (now) => now === 'volumes' || (shownIn.value = undefined))
+function toVolume(c: LibraryChapter) {
+  shownIn.value = { volume: volumeOf(c), path: c.download.path }
+  tab.value = 'volumes'
 }
-const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+function toChapter(c: LibraryChapter) {
+  const at = () => table.rows.value.findIndex((r) => r.download.path === c.download.path)
+  if (at() < 0) for (const col of Object.keys(table.cols)) table.setHidden(col, [])
+  tab.value = 'chapters'
+  void nextTick(() => {
+    pager.offset.value = Math.floor(Math.max(0, at()) / pager.size) * pager.size
+    showRow(c.download.path)
+  })
+}
+const phoneVolume = (v: number) => (columns.hidden('volume') ? undefined : v)
 // continue: the first chapter above the highest read (the server's); every downloaded one
 // read, the found one on the provider (read online); none when all are read
 const next = computed<Row | undefined>(
@@ -1214,6 +1224,9 @@ const watchOf = (s: LibrarySource) =>
           >{{ t('library.tab.volumes') }}</a
         >
       </li>
+      <li v-if="tab === 'chapters'" class="hidden-notice ms-auto pb-1 px-1">
+        <HiddenRows :table="table" :total="rows.length" />
+      </li>
       <li v-if="tab === 'chapters'" class="nav-item ms-auto pb-1 tool-row" data-test="tab-actions">
         <template v-if="canFind">
           <button
@@ -1363,7 +1376,21 @@ const watchOf = (s: LibrarySource) =>
       @other="openMissing"
       @set="(chapters, now) => (setVolumeOf = { chapters, now })"
       @tagged="chapters.load()"
-    />
+      :cols="volumeCols"
+      :show="shownIn"
+    >
+      <template #chapter="{ path }">
+        <template v-for="c in atPath(path)" :key="c.download.path">
+          <ChapterRow
+            v-bind="rowOf(c)"
+            in-volume
+            :cols="volumeCols"
+            v-on="rowEvents(c)"
+            @show="toChapter(c)"
+          />
+        </template>
+      </template>
+    </VolumesPanel>
     <section v-else class="fade-in">
       <LoadState v-if="finding" :error="found.error.value" />
       <LoadState
@@ -1428,7 +1455,6 @@ const watchOf = (s: LibrarySource) =>
           @click="repackJob = undefined"
         />
       </div>
-      <HiddenRows :table="table" :total="rows.length" />
       <div class="phone-x-scroll">
         <table v-if="rows.length" class="table table-sm table-hover" data-test="chapters-table">
           <thead class="pinned-head pin-wide">
@@ -1582,190 +1608,16 @@ const watchOf = (s: LibrarySource) =>
                 </template>
               </RowTools>
             </tr>
-            <tr
+            <ChapterRow
               v-else
-              :class="{
-                'table-active': selected.has(c.download.path),
-                'text-secondary': isGone(c)
-              }"
-              :data-test="isGone(c) ? 'gone-row' : undefined"
-            >
-              <td v-if="canSelect">
-                <SelectBox data-test="select-chapter" :sel="sel" :row="c" />
-              </td>
-              <ColumnCells
-                :cols="columns.shown.value"
-                :cell-class="{
-                  ...chapterCells,
-                  number: { 'tree-root': isOpen(c) && alternatives(c).length }
-                }"
-              >
-                <template #number
-                  ><ChapterNumber :number="c.download.chapter" :volume="phoneVolume(volumeOf(c))"
-                /></template>
-                <template #title>
-                  <span v-if="isGone(c)">{{ c.download.chapter_title }}</span>
-                  <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{
-                    c.download.chapter_title
-                  }}</a>
-                  <span
-                    v-if="isGone(c)"
-                    class="badge text-bg-warning ms-1"
-                    :title="t('library.versions.file_gone_tip')"
-                    data-test="file-gone"
-                    >{{ t('library.versions.file_gone') }}</span
-                  >
-                  <InFileBadge
-                    v-if="c.in_file && columns.hidden('volume')"
-                    icon
-                    :volume="volumeOf(c)"
-                  />
-                  <VersionToggle
-                    v-if="alternatives(c).length"
-                    :count="alternatives(c).length"
-                    :open="isOpen(c)"
-                    :controls="
-                      alternatives(c)
-                        .map((v) => `version-${v.id}`)
-                        .join(' ')
-                    "
-                    @toggle="toggleVersions(c)"
-                  />
-                  <VersionBadges
-                    v-if="activeOf(c) && (alternatives(c).length || activeOf(c)!.kind === 'repack')"
-                    class="ms-1"
-                    :version="activeOf(c)!"
-                    :alone="!alternatives(c).length"
-                  />
-                  <InfoTip v-if="pdfActive(c)" :text="pdfHelp" data-test="active-version-pdf" />
-                </template>
-                <template #volume
-                  >{{ volumeOf(c) ? num(volumeOf(c)) : ''
-                  }}<InFileBadge v-if="c.in_file" icon :volume="volumeOf(c)"
-                /></template>
-                <template #provider
-                  ><ProviderName :id="providerOf(c)" data-test="chapter-provider"
-                /></template>
-                <template #format
-                  ><FileFormat :format="c.download.format" :page-format="c.download.page_format"
-                /></template>
-                <template #size
-                  ><span data-test="chapter-size"
-                    ><SizeWithVersions
-                      :size="c.download.size"
-                      :all="withVersionsSize(c)"
-                      :others="alternatives(c).length" /></span
-                ></template>
-                <template #downloaded><TimeText :at="c.download.downloaded" /></template>
-                <template #read
-                  ><ReadMark :reads="c.reads" :last="c.last_read" :reading="c.reading"
-                /></template>
-                <template #pages>{{ c.download.pages || '' }}</template>
-                <template #versions>{{ alternatives(c).length || '' }}</template>
-                <template #last_read><TimeText v-if="c.last_read" :at="c.last_read" /></template>
-                <template #file
-                  ><FileChip :path="c.download.path" :title="c.download.path">{{
-                    baseName(c.download.path)
-                  }}</FileChip></template
-                >
-              </ColumnCells>
-              <RowTools>
-                <template #info
-                  ><button
-                    v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')"
-                    class="btn btn-sm btn-link py-0"
-                    :title="t('library.chapters.info')"
-                    data-test="chapter-info-button"
-                    @click="infoOf = { c }"
-                  >
-                    <i class="bi bi-info-circle" /></button
-                ></template>
-                <template #read>
-                  <button
-                    class="btn btn-sm btn-link py-0"
-                    :title="t('library.chapters.read')"
-                    data-test="read-chapter"
-                    :disabled="isGone(c)"
-                    @click="read(c)"
-                  >
-                    <i class="bi bi-book" />
-                  </button>
-                  <template v-if="canMark">
-                    <button
-                      class="btn btn-sm btn-link py-0"
-                      :title="
-                        c.reads
-                          ? t('library.chapters.mark_unread')
-                          : t('library.chapters.mark_read')
-                      "
-                      data-test="mark-chapter"
-                      :disabled="action.busy.value"
-                      @click="
-                        markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)
-                      "
-                    >
-                      <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
-                    </button>
-                    <button
-                      class="btn btn-sm btn-link py-0"
-                      :title="t('library.chapters.mark_up_to', { n: num(c.download.chapter) })"
-                      data-test="mark-up-to"
-                      :disabled="action.busy.value"
-                      @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"
-                    >
-                      <i class="bi bi-check2-all" />
-                    </button>
-                  </template>
-                </template>
-                <template v-if="isGone(c)" #file>
-                  <button
-                    v-if="st.allows('POST /v1/library/delete')"
-                    class="opens btn btn-sm btn-outline-secondary py-0"
-                    data-test="use-version"
-                    @click="useVersion(c)"
-                  >
-                    {{ t('library.versions.use_version') }}
-                  </button>
-                </template>
-                <template v-else #file>
-                  <button
-                    v-if="st.allows('POST /v1/library/mangas/{id}/repack')"
-                    class="opens btn btn-sm btn-link py-0"
-                    :title="t('library.chapters.repack_row')"
-                    data-test="repack-chapter"
-                    @click="openRepack([c])"
-                  >
-                    <i class="bi bi-scissors" />
-                  </button>
-                  <a
-                    class="btn btn-sm btn-link py-0"
-                    :title="t('library.chapters.save')"
-                    data-test="save-chapter"
-                    :href="chapterFileURL(manga.id, c.download.path)"
-                    ><i class="bi bi-file-earmark-arrow-down"
-                  /></a>
-                  <button
-                    v-if="canFetch"
-                    class="opens btn btn-sm btn-link py-0"
-                    :title="t('library.chapters.fetch_row')"
-                    data-test="fetch-version-chapter"
-                    @click="openFetch([c])"
-                  >
-                    <i class="bi bi-layers" />
-                  </button>
-                </template>
-                <template #delete
-                  ><button
-                    v-if="st.allows('POST /v1/library/delete')"
-                    class="btn btn-sm btn-link text-danger py-0"
-                    :title="t('library.chapters.delete')"
-                    data-test="delete-chapter"
-                    @click="deleteChapter(c)"
-                  >
-                    <i class="bi bi-trash" /></button
-                ></template>
-              </RowTools>
-            </tr>
+              v-bind="rowOf(c)"
+              :sel="canSelect ? sel : undefined"
+              :cols="columns.shown.value"
+              :open="isOpen(c)"
+              v-on="rowEvents(c)"
+              @toggle="toggleVersions(c)"
+              @show="toVolume(c)"
+            />
             <VersionRow
               v-for="(v, i) in c.missing ? [] : alternatives(c)"
               v-show="isOpen(c)"
@@ -2005,3 +1857,20 @@ const watchOf = (s: LibrarySource) =>
     </UnfoldBox>
   </FormModal>
 </template>
+
+<style scoped>
+/* its room is kept while there's no notice: a filter never wraps the row, which would push the
+   table down. On phones it goes over the row's end */
+.hidden-notice {
+  min-width: 5.5rem;
+  text-align: right;
+}
+@media (max-width: 575.98px) {
+  .hidden-notice {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 0;
+  }
+}
+</style>

@@ -1145,6 +1145,13 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/library/mangas/{id}/volumes/info (the `SetLibraryVolume` operationId).
 	SetLibraryVolume(ctx context.Context, id IDParam, body SetLibraryVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListChapterLanguages The languages the site a manga's volumes were looked up on has chapters in
+	//
+	// One request to the site. Chapters it doesn't have are left out.
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/volumes/languages (the `ListChapterLanguages` operationId).
+	ListChapterLanguages(ctx context.Context, id IDParam, params *ListChapterLanguagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// LookupLibraryVolumesWithBody Ask a site which volume each chapter is in
 	//
 	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
@@ -4698,6 +4705,23 @@ func (c *Client) SetLibraryVolumeWithBody(ctx context.Context, id IDParam, conte
 // Corresponds with PUT /v1/library/mangas/{id}/volumes/info (the `SetLibraryVolume` operationId).
 func (c *Client) SetLibraryVolume(ctx context.Context, id IDParam, body SetLibraryVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetLibraryVolumeRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListChapterLanguages The languages the site a manga's volumes were looked up on has chapters in
+//
+// One request to the site. Chapters it doesn't have are left out.
+//
+// Corresponds with GET /v1/library/mangas/{id}/volumes/languages (the `ListChapterLanguages` operationId).
+func (c *Client) ListChapterLanguages(ctx context.Context, id IDParam, params *ListChapterLanguagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChapterLanguagesRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -12427,6 +12451,67 @@ func NewSetLibraryVolumeRequestWithBody(server string, id IDParam, contentType s
 	return req, nil
 }
 
+// NewListChapterLanguagesRequest constructs an http.Request for the ListChapterLanguages method
+func NewListChapterLanguagesRequest(server string, id IDParam, params *ListChapterLanguagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/volumes/languages", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Number != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "number", params.Number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewLookupLibraryVolumesRequest calls the generic LookupLibraryVolumes builder with application/json body
 func NewLookupLibraryVolumesRequest(server string, id IDParam, body LookupLibraryVolumesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -18814,6 +18899,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/library/mangas/{id}/volumes/info (the `SetLibraryVolume` operationId).
 	SetLibraryVolumeWithResponse(ctx context.Context, id IDParam, body SetLibraryVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryVolumeResponse, error)
 
+	// ListChapterLanguagesWithResponse The languages the site a manga's volumes were looked up on has chapters in
+	//
+	// One request to the site. Chapters it doesn't have are left out.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/volumes/languages (the `ListChapterLanguages` operationId).
+	ListChapterLanguagesWithResponse(ctx context.Context, id IDParam, params *ListChapterLanguagesParams, reqEditors ...RequestEditorFn) (*ListChapterLanguagesResponse, error)
+
 	// LookupLibraryVolumesWithBodyWithResponse Ask a site which volume each chapter is in
 	//
 	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
@@ -24619,6 +24713,54 @@ func (r SetLibraryVolumeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetLibraryVolumeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListChapterLanguagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ChapterLanguages
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListChapterLanguagesResponse) GetJSON200() *[]ChapterLanguages {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListChapterLanguagesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListChapterLanguagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListChapterLanguagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListChapterLanguagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListChapterLanguagesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31619,6 +31761,21 @@ func (c *ClientWithResponses) SetLibraryVolumeWithResponse(ctx context.Context, 
 	return ParseSetLibraryVolumeResponse(rsp)
 }
 
+// ListChapterLanguagesWithResponse The languages the site a manga's volumes were looked up on has chapters in
+//
+// One request to the site. Chapters it doesn't have are left out.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/mangas/{id}/volumes/languages (the `ListChapterLanguages` operationId).
+func (c *ClientWithResponses) ListChapterLanguagesWithResponse(ctx context.Context, id IDParam, params *ListChapterLanguagesParams, reqEditors ...RequestEditorFn) (*ListChapterLanguagesResponse, error) {
+	rsp, err := c.ListChapterLanguages(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListChapterLanguagesResponse(rsp)
+}
+
 // LookupLibraryVolumesWithBodyWithResponse Ask a site which volume each chapter is in
 //
 // One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
@@ -36947,6 +37104,39 @@ func ParseSetLibraryVolumeResponse(rsp *http.Response) (*SetLibraryVolumeRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest VolumeList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListChapterLanguagesResponse parses an HTTP response from a ListChapterLanguagesWithResponse call
+func ParseListChapterLanguagesResponse(rsp *http.Response) (*ListChapterLanguagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListChapterLanguagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ChapterLanguages
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
