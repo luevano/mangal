@@ -101,6 +101,7 @@ func healthDefaults(st storage.Storage, m watch.Manager) (health.Checker, error)
 		Backoff:        config.Watch.Backoff.Get(),
 		CoverageMin:    float64(config.Watch.CoverageMin.Get()) / 100,
 		CoverageExempt: config.Watch.CoverageExempt.Get(),
+		EndedTolerance: config.Health.EndedTolerance.Get(),
 	}, nil
 }
 

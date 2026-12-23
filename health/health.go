@@ -453,6 +453,8 @@ type Checker struct {
 	// for W15's unwatched mangas.
 	CoverageMin    float64
 	CoverageExempt []string
+	// EndedTolerance is health.ended_tolerance, for W14.
+	EndedTolerance int
 	// Statuses fills in the publication status of the mangas (in place) from the cached
 	// metadata, fetching from AniList with fetch (the network checks); nil leaves them as
 	// stored.
@@ -997,7 +999,7 @@ func (c Checker) load(ctx context.Context, needed map[part]bool, network bool, r
 	mark := c.Mark
 	mark.Loaders = c.Loaders
 	s := &snapshot{now: c.now(), root: c.Root, providerDirs: c.ProviderDirs, staleAfter: staleAfter, backoff: c.Backoff,
-		coverageMin: c.CoverageMin, coverageExempt: c.CoverageExempt,
+		coverageMin: c.CoverageMin, coverageExempt: c.CoverageExempt, endedTolerance: c.EndedTolerance,
 		loaders: c.Loaders, fsys: c.FS, mark: mark, chapterTotal: c.ChapterTotal, providerName: c.ProviderName, bindings: map[[2]string][]storage.Binding{}, network: network, running: running,
 		probes: map[string]Probe{}, probed: map[string]ProviderManga{}, chapters: map[int64]chapterResult{}, anilist: map[int64]metadata.Match{},
 		fromMAL: map[int64]string{}, backups: map[int64]library.Backup{}, mal: c.MyAnimeList,

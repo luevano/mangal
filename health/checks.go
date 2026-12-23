@@ -258,10 +258,6 @@ func checkStale(s *snapshot) []Finding {
 	return out
 }
 
-// holdTolerance is how many chapters short of AniList's count the library may be and
-// still count as complete: sites number a bit differently.
-const holdTolerance = 5
-
 // chapterCounts are the last downloaded chapter of the watch's library manga and AniList's
 // chapter count of it, each 0 when unknown.
 func (s *snapshot) chapterCounts(w watch.Watch) (last float32, total int) {
@@ -285,7 +281,7 @@ func (s *snapshot) chapterCounts(w watch.Watch) (last float32, total int) {
 // can be far behind it.
 func (s *snapshot) suggestedHold(w watch.Watch) string {
 	mark := watch.SuggestedHold(w.Status)
-	if last, total := s.chapterCounts(w); mark != "" && total != 0 && last != 0 && float32(total)-last > holdTolerance {
+	if last, total := s.chapterCounts(w); mark != "" && total != 0 && last != 0 && float32(total)-last > float32(s.endedTolerance) {
 		return ""
 	}
 	return mark
