@@ -146,9 +146,31 @@ describe('VolumesPanel', () => {
     expect(w.emitted('set')).toEqual([[[{ number: 3 }], 2]])
   })
 
+  it('says how each volume is on disk, and how many the setting is ahead of', async () => {
+    const { w } = await setup({
+      layout: { kind: 'files', cover_file: true, auto: true },
+      volumes: [
+        { ...list.volumes[0], on_disk: 'file', file: { file: 'M Vol. 1.cbz' } },
+        { ...list.volumes[0], number: 2, on_disk: 'ready' }
+      ]
+    })
+    expect(w.findAll('[data-test=volume-on-disk]').map((b) => b.text())).toEqual([
+      'one file',
+      'separate files, ready to update'
+    ])
+    expect(w.get('[data-test=apply-layout]').text()).toBe('Update files (1)')
+  })
+
   it("saves the manga's own layout, or plans and saves it", async () => {
-    const { w, calls } = await setup()
-    await w.get('[data-test=open-layout]').trigger('click')
+    const { w: panel, calls } = await setup()
+    await panel.get('[data-test=open-layout]').trigger('click')
+    expect(panel.emitted('layout')).toHaveLength(1)
+    const { default: LayoutDialog } = await import('../LayoutDialog.vue')
+    const w = mount(LayoutDialog, {
+      props: { open: true, mangas: [7], title: 'M', list: list as never },
+      attachTo: document.body
+    })
+    await flushPromises()
     await w.get('[data-test=layout-kind-files]').trigger('click')
     await w.get('[data-test=layout-format]').setValue('EPUB')
     // taken out of an EPUB they couldn't be

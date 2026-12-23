@@ -8,7 +8,6 @@ import type { VolumeChapterRef, VolumeEntry, VolumeList } from '@/api/schemas'
 import CoverImg from '@/components/CoverImg.vue'
 import DropMenu from '@/components/DropMenu.vue'
 import FormModal from '@/components/FormModal.vue'
-import LayoutDialog from '@/components/LayoutDialog.vue'
 import LoadState from '@/components/LoadState.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import SettingLink from '@/components/SettingLink.vue'
@@ -55,6 +54,9 @@ const emit = defineEmits<{
   tagged: []
   set: [chapters: VolumeChapterRef[], now?: number]
   other: [chapters: VolumeChapterRef[]]
+  // the volume files setting; a volume's covers in their tab
+  layout: []
+  covers: [volume: number]
 }>()
 const st = useStatus()
 const changes = useChanges()
@@ -153,7 +155,12 @@ const previewed = computed(() =>
   list.data.value?.volumes.find((v) => v.number === previewing.value)
 )
 
-const layoutOpen = ref(false)
+// the volumes that aren't as the layout says; one made by hand is left alone
+const behind = computed(
+  () =>
+    (list.data.value?.volumes ?? []).filter((v) => v.on_disk === 'ready' || (v.stale && !v.make))
+      .length
+)
 // a volume's file made by hand
 const building = ref<number>()
 const built = computed(() => list.data.value?.volumes.find((v) => v.number === building.value))
@@ -256,7 +263,7 @@ const shown = computed(() =>
           class="opens btn btn-sm btn-outline-secondary"
           :title="t('volumes.layout.tip')"
           data-test="open-layout"
-          @click="layoutOpen = true"
+          @click="emit('layout')"
         >
           <i class="bi bi-layout-text-sidebar me-1" />{{
             t('volumes.layout.button', { kind: t(`volumes.layout.kind.${layout.kind}`) })
@@ -264,12 +271,20 @@ const shown = computed(() =>
         </button>
         <button
           v-if="canLayout && laidOut"
-          class="opens btn btn-sm btn-outline-primary"
-          :title="t(`volumes.layout.apply_tips.${layout.kind}`)"
+          class="opens btn btn-sm"
+          :class="behind ? 'btn-outline-primary' : 'btn-outline-secondary'"
+          :title="
+            [
+              behind && t('volumes.layout.apply_n_tip', { n: behind }, behind),
+              t(`volumes.layout.apply_tips.${layout.kind}`)
+            ]
+              .filter(Boolean)
+              .join(' ')
+          "
           data-test="apply-layout"
           @click="apply()"
         >
-          {{ t('volumes.layout.apply') }}
+          {{ behind ? t('volumes.layout.apply_n', { n: behind }) : t('volumes.layout.apply') }}
         </button>
       </div>
     </div>
@@ -360,14 +375,6 @@ const shown = computed(() =>
       :layout="layout"
       @close="building = undefined"
     />
-    <LayoutDialog
-      :open="layoutOpen"
-      :mangas="[manga]"
-      :title="title"
-      :list="list.data.value"
-      @close="layoutOpen = false"
-      @saved="loaded"
-    />
     <VolumeLookupDialog
       :open="lookupOpen"
       :manga="manga"
@@ -393,7 +400,18 @@ const shown = computed(() =>
         class="form-control form-control-sm mb-3"
         data-test="volume-title"
       />
-      <div class="small mb-1">{{ t('volumes.main_cover') }}</div>
+      <div class="d-flex align-items-center gap-2 small mb-1">
+        {{ t('volumes.main_cover') }}
+        <button
+          v-if="editing?.covers?.length"
+          type="button"
+          class="btn btn-sm btn-outline-secondary py-0"
+          data-test="volume-all-covers"
+          @click="emit('covers', editing.number)"
+        >
+          <i class="bi bi-images me-1" />{{ t('volumes.all_covers') }}
+        </button>
+      </div>
       <div class="d-flex flex-wrap gap-2">
         <button
           v-for="c in pickable"

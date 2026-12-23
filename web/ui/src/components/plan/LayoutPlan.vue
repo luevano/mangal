@@ -28,9 +28,16 @@ const BADGE: Record<string, string> = {
 }
 const count = (action: string) =>
   props.detail.mangas.reduce((n, m) => n + m.volumes.filter((v) => v.action === action).length, 0)
-const moves = computed(() => props.detail.mangas.reduce((n, m) => n + m.moves.length, 0))
+const moves = computed(() =>
+  props.detail.mangas.reduce(
+    (n, m) => n + m.moves.filter((x) => x.how === 'move' || x.how === 'take_out').length,
+    0
+  )
+)
 const movesOf = (m: Manga, v: Volume) => m.moves.filter((x) => v.number === (x.volume ?? 0))
 const previewing = ref<{ manga: Manga; volume: Volume }>()
+// a chapter joined in a file isn't one that moves
+const joined = (v: Volume) => v.action === 'builds' || v.action === 'rebuilds'
 const loose = (m: Manga) => m.moves.filter((x) => !x.volume)
 </script>
 
@@ -65,6 +72,16 @@ const loose = (m: Manga) => m.moves.filter((x) => !x.volume)
         :title="t('volumes.volume', { n: num(v.number) }) + (v.title ? `: ${v.title}` : '')"
         data-test="layout-volume"
       >
+        <template v-if="joined(v) && v.file" #title
+          >{{ t('volumes.volume', { n: num(v.number) })
+          }}<template v-if="v.title">: {{ v.title }}</template>
+          <span class="d-block small text-secondary" data-test="layout-into">{{
+            t(`plan.layout.into.${movesOf(m, v).some((x) => x.how === 'pack') ? 'pack' : 'keep'}`, {
+              chapters: numberRanges(v.chapters),
+              file: v.file
+            })
+          }}</span></template
+        >
         <template #badges>
           <span class="badge text-bg-light border">{{
             t('volumes.chapters', { chapters: numberRanges(v.chapters) })

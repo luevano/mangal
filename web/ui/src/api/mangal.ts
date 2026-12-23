@@ -5305,6 +5305,11 @@ export interface components {
             file?: components["schemas"]["VolumeFile"];
             /** @description the file isn't what making it now would give */
             stale?: boolean;
+            /**
+             * @description how its chapters are on disk: in its file (their own files kept, or packed), in its folder, or in files of their own, the volume only known to mangal: its layout can be applied now (ready), once it's complete (waits), or it has none (separate). Absent with none downloaded
+             * @enum {string}
+             */
+            on_disk?: "file" | "packed" | "folder" | "ready" | "waits" | "separate";
             make?: components["schemas"]["VolumeMake"];
             book?: components["schemas"]["VolumeBook"];
             /** @description chapters a site also lists in it that don't fit, left out of it (not dismissed) */

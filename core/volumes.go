@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/template"
 )
 
 // Volumes are which volume the chapters of the library mangas are in, the volumes' covers
@@ -184,6 +186,8 @@ type VolumeEntry struct {
 	// File is the volume's file, Stale when it isn't what applying the layout would make.
 	File  *storage.VolumeFile `json:"file,omitempty"`
 	Stale bool                `json:"stale,omitempty"`
+	// OnDisk is how its chapters are on disk now (VolumeInFile, …), "" with none downloaded.
+	OnDisk string `json:"on_disk,omitempty"`
 	// Make is how a file made by hand is made, nil for one that follows the layout.
 	Make *VolumeMake `json:"make,omitempty"`
 	// Book is what its file has in it, or would.
@@ -191,6 +195,18 @@ type VolumeEntry struct {
 	// Misplaced are the chapters the site also lists in it that don't fit, left out of it.
 	Misplaced []MisplacedChapter `json:"misplaced,omitempty"`
 }
+
+// VolumeEntry.OnDisk: in its file, the chapters' own kept or not; in its folder; or in files of
+// their own, the volume only known here: its layout can be applied now (ready), once it's
+// complete (waits), or it has none (separate).
+const (
+	VolumeInFile   = "file"
+	VolumePacked   = "packed"
+	VolumeInFolder = "folder"
+	VolumeReady    = "ready"
+	VolumeWaiting  = "waits"
+	VolumeSeparate = "separate"
+)
 
 // MisplacedChapter is a chapter a site lists in a volume it doesn't fit, not dismissed.
 type MisplacedChapter struct {
@@ -500,8 +516,48 @@ func (v localVolumes) List(_ context.Context, manga int64) (VolumeList, error) {
 		if e.File != nil {
 			mv.list.Volumes[i].Stale = layout.Kind != config.LayoutFiles && e.Make == nil || e.File.Built != "" && b.key != e.File.Built
 		}
+		mv.list.Volumes[i].OnDisk = v.core.volumeOnDisk(mv, e)
 	}
 	return mv.list, nil
+}
+
+// known is how many volumes have chapters, here or on the site: a manga with one stays flat.
+func (mv mangaVolumes) known() int {
+	n := 0
+	for _, e := range mv.list.Volumes {
+		if len(e.Chapters)+len(e.Missing)+len(e.Extras) != 0 {
+			n++
+		}
+	}
+	return n
+}
+
+func (c *Core) volumeOnDisk(mv mangaVolumes, e VolumeEntry) string {
+	if e.File != nil {
+		if e.File.Packed {
+			return VolumePacked
+		}
+		return VolumeInFile
+	}
+	folder := filepath.Join(mv.m.Path(), template.Volume(c.volumeInput(mv.m, e.Number)))
+	inFolder := !slices.ContainsFunc(e.Chapters, func(ch VolumeChapter) bool { return filepath.Dir(ch.dl.Path) != folder })
+	switch mv.layout.Kind {
+	case config.LayoutFiles:
+		if e.Complete {
+			return VolumeReady
+		}
+		if !inFolder {
+			return VolumeWaiting
+		}
+	case config.LayoutFolders:
+		if !inFolder && mv.known() > 1 {
+			return VolumeReady
+		}
+	}
+	if inFolder {
+		return VolumeInFolder
+	}
+	return VolumeSeparate
 }
 
 func (v localVolumes) Tag(ctx context.Context, manga int64, chapters []VolumeChapterRef, volume *float32) (VolumeList, error) {

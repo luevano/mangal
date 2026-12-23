@@ -264,6 +264,7 @@ describe('LibraryMangaView badges', () => {
       'settings-bindings',
       'settings-watch',
       'settings-folder',
+      'settings-volumes',
       'settings-processing',
       'settings-remove'
     ])
@@ -352,7 +353,7 @@ describe('LibraryMangaView provider chapters', () => {
     providerList.splice(0, providerList.length, ...site)
     expect(cells('volume')).toEqual(['1', '2', '2', '', ''])
     // its bookmark shows it in the volumes tab
-    const badge = w.get('[data-test=in-file]')
+    const badge = w.findAll('[data-test=in-file]').pop()!
     expect(badge.attributes('title')).toContain('Only in the file of Vol. 2')
     await badge.trigger('click')
     await flushPromises()

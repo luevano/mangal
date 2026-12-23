@@ -117,6 +117,23 @@ func TestLayout(t *testing.T) {
 	cover, err := c.Covers.Add(ctx, m.ID, encodePNG(t, testArt(40)), CoverUpload{Volume: 1})
 	require.NoError(t, err)
 
+	onDisk := func(want ...string) {
+		t.Helper()
+		list, err := c.Volumes.List(ctx, m.ID)
+		require.NoError(t, err)
+		var got []string
+		for _, e := range list.Volumes {
+			got = append(got, e.OnDisk)
+		}
+		require.Equal(t, want, got)
+	}
+	onDisk(VolumeSeparate, VolumeSeparate)
+	_, err = c.Volumes.SetLayout(ctx, m.ID, keep)
+	require.NoError(t, err)
+	onDisk(VolumeReady, VolumeWaiting)
+	_, err = c.Volumes.SetLayout(ctx, m.ID, nil)
+	require.NoError(t, err)
+
 	plan := apply(LayoutReq{Layout: folders})
 	for _, mv := range plan.Detail.(LayoutDetail).Mangas[0].Moves {
 		require.Equal(t, map[float32]float32{1: 1, 2: 1, 3: 2, 4: 2}[mv.Chapter], mv.Volume)
@@ -124,12 +141,15 @@ func TestLayout(t *testing.T) {
 	files := tree(t, dir)
 	require.Len(t, slices.DeleteFunc(slices.Clone(files), func(p string) bool { return !strings.Contains(p, "/") }), 4, "%v", files)
 
+	onDisk(VolumeInFolder, VolumeInFolder)
+
 	// volume 2 is the last known: only 1 gets its file
 	apply(LayoutReq{Layout: keep})
 	files = tree(t, dir)
 	require.Contains(t, files, "M Vol. 1.cbz")
 	require.Contains(t, files, "M Vol. 1.png")
 	require.NotContains(t, files, "M Vol. 2.cbz")
+	onDisk(VolumeInFile, VolumeSeparate)
 	list, err := c.Volumes.List(ctx, m.ID)
 	require.NoError(t, err)
 	require.Equal(t, cover.ID, list.Volumes[0].Cover)
