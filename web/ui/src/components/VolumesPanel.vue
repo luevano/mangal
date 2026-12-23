@@ -6,14 +6,12 @@ import { change } from '@/api/changes'
 import { coverFileURL } from '@/api/urls'
 import type { VolumeEntry, VolumeList } from '@/api/schemas'
 import CoverImg from '@/components/CoverImg.vue'
-import DropMenu from '@/components/DropMenu.vue'
 import FileChip from '@/components/FileChip.vue'
 import FormModal from '@/components/FormModal.vue'
 import LayoutDialog from '@/components/LayoutDialog.vue'
 import LoadState from '@/components/LoadState.vue'
-import ProviderMangaField from '@/components/ProviderMangaField.vue'
-import ProviderName from '@/components/ProviderName.vue'
 import TimeText from '@/components/TimeText.vue'
+import VolumeLookupDialog from '@/components/VolumeLookupDialog.vue'
 import { num, size } from '@/composables/format'
 import { numberRanges } from '@/composables/leftOut'
 import { useAction } from '@/composables/useAction'
@@ -21,7 +19,6 @@ import { useLoad } from '@/composables/useLoad'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
 import { usePlan } from '@/stores/plan'
-import { useProviders } from '@/stores/providers'
 import { useStatus } from '@/stores/status'
 
 const { t } = useI18n()
@@ -29,15 +26,14 @@ const { t } = useI18n()
 // a library manga's volumes (MANGA-149): each with its chapters, covers and file, what a lookup
 // knows is missing, and how the files are laid out by them. Chapters are put in volumes from
 // the chapters tab (ticked) or by a lookup
-const props = defineProps<{ manga: number; title: string }>()
-// tagged: the chapters' volumes changed
+const props = defineProps<{ manga: number; title: string; lookup?: boolean }>()
+// lookup: opened on the lookup; tagged: the chapters' volumes changed
 const emit = defineEmits<{ tagged: [] }>()
 const st = useStatus()
 const changes = useChanges()
 const jobs = useJobs()
 const action = useAction()
 const plan = usePlan()
-const providers = useProviders()
 const path = computed(() => ({ params: { path: { id: props.manga } } }))
 const list = useLoad(
   () => ok(client.GET('/v1/library/mangas/{id}/volumes', path.value)),
@@ -49,29 +45,10 @@ const canLayout = computed(() => st.allows('POST /v1/library/layout'))
 const laidOut = computed(() => !!layout.value && layout.value.kind !== 'none')
 const loaded = (l: VolumeList) => (list.data.value = l)
 
-const lookupOpen = ref(false)
-const from = ref({ provider: '', manga_id: '' })
-async function lookup(other: boolean) {
-  const r = await action.run(
-    () =>
-      ok(
-        client.POST('/v1/library/mangas/{id}/volumes/lookup', {
-          ...path.value,
-          body: other ? { provider: from.value.provider, id: from.value.manga_id } : {}
-        })
-      ),
-    (r) =>
-      r.found
-        ? t(
-            'volumes.lookup.found',
-            { n: r.found, provider: providers.name(r.used?.provider ?? '') },
-            r.found
-          )
-        : t('volumes.lookup.none')
-  )
-  if (!r) return
+const lookupOpen = ref(props.lookup ?? false)
+function used(l: VolumeList) {
   lookupOpen.value = false
-  loaded(r)
+  loaded(l)
   emit('tagged')
 }
 async function fetchCovers() {
@@ -148,20 +125,15 @@ const numbers = (v: VolumeEntry) => numberRanges(v.chapters.map((c) => c.number)
 <template>
   <div data-test="volumes">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-      <DropMenu v-if="canManage" data-test="lookup-menu">
-        <template #toggle><i class="bi bi-search me-1" />{{ t('volumes.lookup.button') }}</template>
-        <button
-          class="dropdown-item"
-          :disabled="action.busy.value"
-          data-test="lookup-own"
-          @click="lookup(false)"
-        >
-          {{ t('volumes.lookup.own') }}
-        </button>
-        <button class="opens dropdown-item" data-test="lookup-other" @click="lookupOpen = true">
-          {{ t('volumes.lookup.elsewhere') }}
-        </button>
-      </DropMenu>
+      <button
+        v-if="canManage"
+        class="opens btn btn-sm btn-outline-primary"
+        :title="t('volumes.lookup.tip')"
+        data-test="lookup-volumes"
+        @click="lookupOpen = true"
+      >
+        <i class="bi bi-search me-1" />{{ t('volumes.lookup.button') }}
+      </button>
       <button
         v-if="canManage"
         class="btn btn-sm btn-outline-secondary"
@@ -174,7 +146,7 @@ const numbers = (v: VolumeEntry) => numberRanges(v.chapters.map((c) => c.number)
       </button>
       <span v-if="action.busy.value" class="spinner-border spinner-border-sm text-secondary" />
       <span v-else-if="list.data.value?.checked" class="small text-secondary"
-        >{{ t('volumes.lookup.checked') }} <TimeText :at="list.data.value.checked"
+        >{{ t('volumes.lookup.checked') }}&#32;<TimeText :at="list.data.value.checked"
       /></span>
       <div v-if="layout" class="d-flex align-items-center gap-2 ms-auto">
         <button
@@ -307,26 +279,14 @@ const numbers = (v: VolumeEntry) => numberRanges(v.chapters.map((c) => c.number)
       @close="layoutOpen = false"
       @saved="loaded"
     />
-    <FormModal
-      :title="t('volumes.lookup.title', { title })"
+    <VolumeLookupDialog
       :open="lookupOpen"
-      :submit-text="t('plan.verb.look_up')"
-      :disabled="!from.manga_id"
-      :busy="action.busy.value"
-      size="medium"
-      tall
-      data-test="lookup-dialog"
+      :manga="manga"
+      :title="title"
+      :list="list.data.value"
       @close="lookupOpen = false"
-      @submit="lookup(true)"
-    >
-      <p class="small text-secondary">
-        {{ t('volumes.lookup.help')
-        }}<template v-if="list.data.value?.from?.provider">
-          {{ t('volumes.lookup.now') }} <ProviderName :id="list.data.value.from.provider"
-        /></template>
-      </p>
-      <ProviderMangaField v-model="from" :title="title" />
-    </FormModal>
+      @used="used"
+    />
     <FormModal
       :title="t('volumes.edit_title', { n: num(editing?.number ?? 0), title })"
       :open="!!editing"

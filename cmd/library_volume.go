@@ -17,6 +17,9 @@ import (
 )
 
 var (
+	libraryVolumeTagArgs struct {
+		Plan bool
+	}
 	libraryVolumeLookupArgs struct {
 		From core.VolumeFrom
 	}
@@ -34,6 +37,8 @@ var (
 func init() {
 	libraryCmd.AddCommand(libraryVolumeCmd)
 	libraryVolumeCmd.AddCommand(libraryVolumeLsCmd, libraryVolumeTagCmd, libraryVolumeLookupCmd, libraryVolumeSetCmd, libraryVolumeCoverCmd, libraryVolumeCoversCmd, libraryVolumeLayoutCmd)
+
+	libraryVolumeTagCmd.Flags().BoolVar(&libraryVolumeTagArgs.Plan, "plan", false, "Only list what would change")
 
 	f := libraryVolumeLookupCmd.Flags()
 	f.StringVar(&libraryVolumeLookupArgs.From.Provider, "from", "", "Look them up on this provider's manga (--manga-id) instead of the library manga's own, and remember it")
@@ -188,12 +193,45 @@ numbers restart each volume, volume:chapter names one (2:1). Files stay where th
 		if err != nil {
 			return err
 		}
+		plan, err := svc.Volumes.PlanTag(cmd.Context(), id, refs, volume)
+		if err != nil {
+			return err
+		}
+		printTagPlan(cmd, plan)
+		if libraryVolumeTagArgs.Plan {
+			return nil
+		}
 		if list, err = svc.Volumes.Tag(cmd.Context(), id, refs, volume); err != nil {
 			return err
 		}
 		printVolumes(cmd, list)
 		return nil
 	},
+}
+
+func printTagPlan(cmd *cobra.Command, plan core.VolumeTagPlan) {
+	name := func(v float32) string {
+		if v == 0 {
+			return i18n.T("cli.volume.none", nil)
+		}
+		return stringutil.FormatFloat32(v)
+	}
+	for _, c := range plan.Changes {
+		cmd.Println(i18n.T("cli.volume.change", map[string]string{"chapter": stringutil.FormatFloat32(c.Number), "from": name(c.From), "to": name(c.To)}))
+	}
+	note := func(key string, refs []core.VolumeChapterRef) {
+		if len(refs) == 0 {
+			return
+		}
+		numbers := make([]float32, len(refs))
+		for i, r := range refs {
+			numbers[i] = r.Number
+		}
+		cmd.PrintErrln(i18n.T(key, map[string]string{"chapters": library.Ranges(numbers)}))
+	}
+	note("cli.volume.unknown", plan.Unknown)
+	note("cli.volume.together", plan.Together)
+	note("cli.volume.not_downloaded", plan.Missing)
 }
 
 // chapterRefs are the manga's chapters the numbers and ranges name.

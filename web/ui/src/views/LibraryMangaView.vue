@@ -373,13 +373,19 @@ async function downloadSelected() {
   }
 }
 // one: only that chapter (the all read pill's Download chapter N), its plan the same
-function downloadMissing(one?: ProviderChapter) {
+// numbers: only those
+function downloadMissing(one?: ProviderChapter, numbers?: number[]) {
   const s = live.value
   if (!s || !manga.value) return
   finding.value = true
   plan.open(
     downloadMissingSpec({
-      list: one ? () => Promise.resolve([one]) : (refresh) => found.get(refresh).then(listed),
+      list: one
+        ? () => Promise.resolve([one])
+        : async (refresh) => {
+            const all = listed(await found.get(refresh))
+            return numbers ? all.filter((c) => numbers.includes(c.number)) : all
+          },
       listed: one
         ? undefined
         : () =>
@@ -718,6 +724,13 @@ const toDownload = computed(() =>
 // a gone file has nothing to repack
 // the ticked chapters' volume by hand
 const setVolumeOpen = ref(false)
+// the volumes tab opens on the lookup, asked from Set volume
+const lookupFirst = ref(false)
+watch(tab, (now) => now === 'volumes' || (lookupFirst.value = false))
+function downloadNumbers(numbers: number[]) {
+  setVolumeOpen.value = false
+  downloadMissing(undefined, numbers)
+}
 const toVolume = computed(() =>
   selectedChapters.value.map((c) => ({ number: c.download.chapter, apart: c.apart }))
 )
@@ -1303,6 +1316,7 @@ const watchOf = (s: LibrarySource) =>
       class="fade-in"
       :manga="manga.id"
       :title="manga.title"
+      :lookup="lookupFirst"
       @tagged="chapters.load()"
     />
     <section v-else class="fade-in">
@@ -1809,8 +1823,11 @@ const watchOf = (s: LibrarySource) =>
     :manga="id"
     :chapters="toVolume"
     :now="selectedChapters[0]?.volume"
+    :can-download="canDownload && !!live"
     @close="setVolumeOpen = false"
     @saved="volumeSet"
+    @download="downloadNumbers"
+    @lookup="((setVolumeOpen = false), (lookupFirst = true), (tab = 'volumes'))"
   />
   <MangaSettingsDialog
     v-if="manga"

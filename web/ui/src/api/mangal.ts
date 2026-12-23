@@ -917,6 +917,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/volumes/tag/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What setting the volume of chapters would change
+         * @description Also the chapters the last lookup has in the same volume that would stay out of it, and those of it not downloaded. Changes nothing.
+         */
+        post: operations["planLibraryVolumeTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/volumes/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a site says of the volumes, to compare before using it
+         * @description Its volume list (else its chapter list) and its volume covers. Changes nothing.
+         */
+        post: operations["previewVolumeSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/volumes/lookup": {
         parameters: {
             query?: never;
@@ -4820,6 +4860,8 @@ export interface components {
             layout?: components["schemas"]["Layout"];
             default: components["schemas"]["Layout"];
             from?: components["schemas"]["VolumeFrom"];
+            /** @description the manga's own providers' mangas, asked when no other is picked */
+            sources: components["schemas"]["VolumeFrom"][];
             /**
              * Format: date-time
              * @description when the volumes were last looked up
@@ -4836,6 +4878,8 @@ export interface components {
             layout?: components["schemas"]["Layout"];
             default: components["schemas"]["Layout"];
             from?: components["schemas"]["VolumeFrom"];
+            /** @description the manga's own providers' mangas, asked when no other is picked */
+            sources: components["schemas"]["VolumeFrom"][];
             /** Format: date-time */
             checked?: string;
             volumes: components["schemas"]["VolumeEntry"][];
@@ -4843,6 +4887,62 @@ export interface components {
             used?: components["schemas"]["VolumeFrom"];
             /** @description how many chapters got a volume */
             found: number;
+            /** @description how many volume covers it added */
+            covers: number;
+            covers_error?: string;
+        };
+        VolumeTagPlan: {
+            changes: components["schemas"]["VolumeTagChange"][];
+            /** @description how many chapters have that volume already */
+            same: number;
+            /** @description the chapters nothing says a volume of (automatic) */
+            unknown: components["schemas"]["VolumeChapterRef"][];
+            /** @description the chapters the last lookup has in the same volume that would stay out of it */
+            together: components["schemas"]["VolumeChapterRef"][];
+            /** @description the chapters of the volume that are not downloaded */
+            missing: components["schemas"]["VolumeChapterRef"][];
+            /** @description the volumes whose file would be out of date */
+            files: number[];
+            /**
+             * Format: date-time
+             * @description when the volumes were last looked up; without it nobody knows what else belongs together
+             */
+            checked?: string;
+        };
+        VolumeTagChange: {
+            /** Format: float */
+            number: number;
+            /** Format: float */
+            apart?: number;
+            title?: string;
+            /**
+             * Format: float
+             * @description 0 for none
+             */
+            from: number;
+            /** Format: float */
+            to: number;
+            /** @description who says it, manual or a provider; absent for the download's own */
+            source?: string;
+        };
+        VolumeSource: {
+            from: components["schemas"]["VolumeFrom"];
+            volumes: components["schemas"]["SourceVolume"][];
+            /** @description how many chapters it gives a volume */
+            chapters: number;
+            /** @description how many of the downloaded chapters get one */
+            matched: number;
+            downloaded: number;
+            /** @description how many volumes it has a cover of */
+            covers: number;
+        };
+        SourceVolume: {
+            /** Format: float */
+            number: number;
+            chapters: number[];
+            downloaded: number;
+            /** @description the image's url */
+            cover?: string;
         };
         VolumeEntry: {
             /** Format: float */
@@ -8010,6 +8110,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VolumeList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    planLibraryVolumeTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VolumeTagRequest"];
+            };
+        };
+        responses: {
+            /** @description the plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolumeTagPlan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewVolumeSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VolumeFrom"];
+            };
+        };
+        responses: {
+            /** @description its volumes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolumeSource"];
                 };
             };
             default: components["responses"]["Error"];

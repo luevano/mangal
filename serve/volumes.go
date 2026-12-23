@@ -37,6 +37,33 @@ func (a *API) TagLibraryVolumes(ctx context.Context, request apiv1.TagLibraryVol
 	return apiv1.TagLibraryVolumes200JSONResponse(list), nil
 }
 
+// PlanLibraryVolumeTag implements apiv1.StrictServerInterface.
+func (a *API) PlanLibraryVolumeTag(ctx context.Context, request apiv1.PlanLibraryVolumeTagRequestObject) (apiv1.PlanLibraryVolumeTagResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b := deref(request.Body)
+	plan, err := c.Volumes.PlanTag(ctx, request.Id, b.Chapters, b.Volume)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.PlanLibraryVolumeTag200JSONResponse(plan), nil
+}
+
+// PreviewVolumeSource implements apiv1.StrictServerInterface.
+func (a *API) PreviewVolumeSource(ctx context.Context, request apiv1.PreviewVolumeSourceRequestObject) (apiv1.PreviewVolumeSourceResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.Volumes.Source(ctx, request.Id, deref(request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.PreviewVolumeSource200JSONResponse(res), nil
+}
+
 // LookupLibraryVolumes implements apiv1.StrictServerInterface.
 func (a *API) LookupLibraryVolumes(ctx context.Context, request apiv1.LookupLibraryVolumesRequestObject) (apiv1.LookupLibraryVolumesResponseObject, error) {
 	c, err := a.services(ctx)

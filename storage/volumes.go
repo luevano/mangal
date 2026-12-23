@@ -47,6 +47,12 @@ ALTER TABLE covers ADD COLUMN volume_manual INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE library_mangas ADD COLUMN layout TEXT NOT NULL DEFAULT '';
 ALTER TABLE library_mangas ADD COLUMN volumes_checked INTEGER NOT NULL DEFAULT 0`
 
+// volumeSites: what the last lookup said of each chapter, beside the volume set by hand, which
+// "automatic" goes back to.
+const volumeSites = `ALTER TABLE chapter_volumes ADD COLUMN site_volume REAL NOT NULL DEFAULT 0;
+ALTER TABLE chapter_volumes ADD COLUMN site TEXT NOT NULL DEFAULT '';
+UPDATE chapter_volumes SET site_volume = volume, site = source WHERE source != 'manual'`
+
 // VolumeManual is the ChapterVolume.Source of one set by hand: a lookup never changes it.
 const VolumeManual = "manual"
 
@@ -59,6 +65,10 @@ type ChapterVolume struct {
 	Volume float32 `json:"volume"`
 	// Source is VolumeManual or the provider that said so.
 	Source string `json:"source"`
+	// Site is the provider last looked up on, "" for none, and SiteVolume what it said: the
+	// same as Volume, unless that was set by hand.
+	Site       string  `json:"-"`
+	SiteVolume float32 `json:"-"`
 }
 
 // VolumeInfo is what's set of a volume of a library manga.
@@ -90,8 +100,8 @@ type VolumeFile struct {
 func (l Library) ChapterVolumes(manga int64) ([]ChapterVolume, error) {
 	list, err := queryAll(l.DB, func(rows *sql.Rows) (ChapterVolume, error) {
 		var v ChapterVolume
-		return v, rows.Scan(&v.Number, &v.Apart, &v.Volume, &v.Source)
-	}, `SELECT number, apart, volume, source FROM chapter_volumes WHERE manga = ? ORDER BY number, apart`, manga)
+		return v, rows.Scan(&v.Number, &v.Apart, &v.Volume, &v.Source, &v.Site, &v.SiteVolume)
+	}, `SELECT number, apart, volume, source, site, site_volume FROM chapter_volumes WHERE manga = ? ORDER BY number, apart`, manga)
 	if err != nil {
 		return nil, fmt.Errorf("chapter volumes of library manga %d: %w", manga, err)
 	}
@@ -102,7 +112,8 @@ func (l Library) ChapterVolumes(manga int64) ([]ChapterVolume, error) {
 func (l Library) SetChapterVolumes(manga int64, set []ChapterVolume) error {
 	return l.volumesTx(manga, func(tx *sql.Tx) error {
 		for _, v := range set {
-			if _, err := tx.Exec(`INSERT OR REPLACE INTO chapter_volumes (manga, number, apart, volume, source) VALUES (?, ?, ?, ?, ?)`,
+			if _, err := tx.Exec(`INSERT INTO chapter_volumes (manga, number, apart, volume, source) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT DO UPDATE SET volume = excluded.volume, source = excluded.source`,
 				manga, v.Number, v.Apart, v.Volume, VolumeManual); err != nil {
 				return err
 			}
@@ -111,12 +122,15 @@ func (l Library) SetChapterVolumes(manga int64, set []ChapterVolume) error {
 	})
 }
 
-// ClearChapterVolumes forgets the volumes of the chapters: a lookup may set them again.
+// ClearChapterVolumes forgets the volumes set by hand of the chapters: what the last lookup
+// said counts again.
 func (l Library) ClearChapterVolumes(manga int64, chapters []ChapterVolume) error {
 	return l.volumesTx(manga, func(tx *sql.Tx) error {
 		for _, v := range chapters {
-			if _, err := tx.Exec(`DELETE FROM chapter_volumes WHERE manga = ? AND number = ? AND apart = ?`, manga, v.Number, v.Apart); err != nil {
-				return err
+			for _, q := range []string{`UPDATE chapter_volumes SET volume = site_volume, source = site`, `DELETE FROM chapter_volumes`} {
+				if _, err := tx.Exec(q+` WHERE manga = ? AND number = ? AND apart = ? AND (site != '') = ?`, manga, v.Number, v.Apart, q[0] == 'U'); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -129,12 +143,16 @@ func (l Library) LookedUpVolumes(manga int64, source string, found []ChapterVolu
 	return l.volumesTx(manga, func(tx *sql.Tx) error {
 		// nothing found doesn't drop what an earlier lookup knew
 		if len(found) != 0 {
-			if _, err := tx.Exec(`DELETE FROM chapter_volumes WHERE manga = ? AND source != ?`, manga, VolumeManual); err != nil {
-				return err
+			for _, q := range []string{`DELETE FROM chapter_volumes WHERE manga = ? AND source != ?`,
+				`UPDATE chapter_volumes SET site_volume = 0, site = '' WHERE manga = ? AND source = ?`} {
+				if _, err := tx.Exec(q, manga, VolumeManual); err != nil {
+					return err
+				}
 			}
 		}
 		for _, v := range found {
-			if _, err := tx.Exec(`INSERT OR IGNORE INTO chapter_volumes (manga, number, apart, volume, source) VALUES (?, ?, ?, ?, ?)`,
+			if _, err := tx.Exec(`INSERT INTO chapter_volumes (manga, number, apart, volume, source, site, site_volume) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?4)
+ON CONFLICT DO UPDATE SET site = excluded.site, site_volume = excluded.site_volume`,
 				manga, v.Number, v.Apart, v.Volume, source); err != nil {
 				return err
 			}

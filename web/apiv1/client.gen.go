@@ -1145,6 +1145,24 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/volumes/lookup (the `LookupLibraryVolumes` operationId).
 	LookupLibraryVolumes(ctx context.Context, id IDParam, body LookupLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PreviewVolumeSourceWithBody What a site says of the volumes, to compare before using it
+	//
+	// Its volume list (else its chapter list) and its volume covers. Changes nothing.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/source (the `PreviewVolumeSource` operationId).
+	PreviewVolumeSourceWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewVolumeSource What a site says of the volumes, to compare before using it
+	//
+	// Its volume list (else its chapter list) and its volume covers. Changes nothing.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/source (the `PreviewVolumeSource` operationId).
+	PreviewVolumeSource(ctx context.Context, id IDParam, body PreviewVolumeSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// TagLibraryVolumesWithBody Set which volume chapters are in, by hand
 	//
 	// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
@@ -1162,6 +1180,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/volumes/tag (the `TagLibraryVolumes` operationId).
 	TagLibraryVolumes(ctx context.Context, id IDParam, body TagLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PlanLibraryVolumeTagWithBody What setting the volume of chapters would change
+	//
+	// Also the chapters the last lookup has in the same volume that would stay out of it, and those of it not downloaded. Changes nothing.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/tag/plan (the `PlanLibraryVolumeTag` operationId).
+	PlanLibraryVolumeTagWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PlanLibraryVolumeTag What setting the volume of chapters would change
+	//
+	// Also the chapters the last lookup has in the same volume that would stay out of it, and those of it not downloaded. Changes nothing.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/tag/plan (the `PlanLibraryVolumeTag` operationId).
+	PlanLibraryVolumeTag(ctx context.Context, id IDParam, body PlanLibraryVolumeTagJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetLibraryMangaZip Every downloaded chapter of a library manga in one zip
 	//
@@ -4549,6 +4585,44 @@ func (c *Client) LookupLibraryVolumes(ctx context.Context, id IDParam, body Look
 	return c.Client.Do(req)
 }
 
+// PreviewVolumeSourceWithBody What a site says of the volumes, to compare before using it
+//
+// Its volume list (else its chapter list) and its volume covers. Changes nothing.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/source (the `PreviewVolumeSource` operationId).
+func (c *Client) PreviewVolumeSourceWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewVolumeSourceRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewVolumeSource What a site says of the volumes, to compare before using it
+//
+// Its volume list (else its chapter list) and its volume covers. Changes nothing.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/source (the `PreviewVolumeSource` operationId).
+func (c *Client) PreviewVolumeSource(ctx context.Context, id IDParam, body PreviewVolumeSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewVolumeSourceRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // TagLibraryVolumesWithBody Set which volume chapters are in, by hand
 //
 // Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
@@ -4577,6 +4651,44 @@ func (c *Client) TagLibraryVolumesWithBody(ctx context.Context, id IDParam, cont
 // Corresponds with POST /v1/library/mangas/{id}/volumes/tag (the `TagLibraryVolumes` operationId).
 func (c *Client) TagLibraryVolumes(ctx context.Context, id IDParam, body TagLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTagLibraryVolumesRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PlanLibraryVolumeTagWithBody What setting the volume of chapters would change
+//
+// Also the chapters the last lookup has in the same volume that would stay out of it, and those of it not downloaded. Changes nothing.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/tag/plan (the `PlanLibraryVolumeTag` operationId).
+func (c *Client) PlanLibraryVolumeTagWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPlanLibraryVolumeTagRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PlanLibraryVolumeTag What setting the volume of chapters would change
+//
+// Also the chapters the last lookup has in the same volume that would stay out of it, and those of it not downloaded. Changes nothing.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/tag/plan (the `PlanLibraryVolumeTag` operationId).
+func (c *Client) PlanLibraryVolumeTag(ctx context.Context, id IDParam, body PlanLibraryVolumeTagJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPlanLibraryVolumeTagRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11892,6 +12004,53 @@ func NewLookupLibraryVolumesRequestWithBody(server string, id IDParam, contentTy
 	return req, nil
 }
 
+// NewPreviewVolumeSourceRequest calls the generic PreviewVolumeSource builder with application/json body
+func NewPreviewVolumeSourceRequest(server string, id IDParam, body PreviewVolumeSourceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewVolumeSourceRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPreviewVolumeSourceRequestWithBody constructs an http.Request for the PreviewVolumeSource method, with any body, and a specified content type
+func NewPreviewVolumeSourceRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/volumes/source", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewTagLibraryVolumesRequest calls the generic TagLibraryVolumes builder with application/json body
 func NewTagLibraryVolumesRequest(server string, id IDParam, body TagLibraryVolumesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -11920,6 +12079,53 @@ func NewTagLibraryVolumesRequestWithBody(server string, id IDParam, contentType 
 	}
 
 	operationPath := fmt.Sprintf("/v1/library/mangas/%s/volumes/tag", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPlanLibraryVolumeTagRequest calls the generic PlanLibraryVolumeTag builder with application/json body
+func NewPlanLibraryVolumeTagRequest(server string, id IDParam, body PlanLibraryVolumeTagJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPlanLibraryVolumeTagRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPlanLibraryVolumeTagRequestWithBody constructs an http.Request for the PlanLibraryVolumeTag method, with any body, and a specified content type
+func NewPlanLibraryVolumeTagRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/volumes/tag/plan", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -17795,6 +18001,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/volumes/lookup (the `LookupLibraryVolumes` operationId).
 	LookupLibraryVolumesWithResponse(ctx context.Context, id IDParam, body LookupLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupLibraryVolumesResponse, error)
 
+	// PreviewVolumeSourceWithBodyWithResponse What a site says of the volumes, to compare before using it
+	//
+	// Its volume list (else its chapter list) and its volume covers. Changes nothing.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/source (the `PreviewVolumeSource` operationId).
+	PreviewVolumeSourceWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewVolumeSourceResponse, error)
+
+	// PreviewVolumeSourceWithResponse What a site says of the volumes, to compare before using it
+	//
+	// Its volume list (else its chapter list) and its volume covers. Changes nothing.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/source (the `PreviewVolumeSource` operationId).
+	PreviewVolumeSourceWithResponse(ctx context.Context, id IDParam, body PreviewVolumeSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewVolumeSourceResponse, error)
+
 	// TagLibraryVolumesWithBodyWithResponse Set which volume chapters are in, by hand
 	//
 	// Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
@@ -17812,6 +18036,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/volumes/tag (the `TagLibraryVolumes` operationId).
 	TagLibraryVolumesWithResponse(ctx context.Context, id IDParam, body TagLibraryVolumesJSONRequestBody, reqEditors ...RequestEditorFn) (*TagLibraryVolumesResponse, error)
+
+	// PlanLibraryVolumeTagWithBodyWithResponse What setting the volume of chapters would change
+	//
+	// Also the chapters the last lookup has in the same volume that would stay out of it, and those of it not downloaded. Changes nothing.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/tag/plan (the `PlanLibraryVolumeTag` operationId).
+	PlanLibraryVolumeTagWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PlanLibraryVolumeTagResponse, error)
+
+	// PlanLibraryVolumeTagWithResponse What setting the volume of chapters would change
+	//
+	// Also the chapters the last lookup has in the same volume that would stay out of it, and those of it not downloaded. Changes nothing.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/volumes/tag/plan (the `PlanLibraryVolumeTag` operationId).
+	PlanLibraryVolumeTagWithResponse(ctx context.Context, id IDParam, body PlanLibraryVolumeTagJSONRequestBody, reqEditors ...RequestEditorFn) (*PlanLibraryVolumeTagResponse, error)
 
 	// GetLibraryMangaZipWithResponse Every downloaded chapter of a library manga in one zip
 	//
@@ -23441,6 +23683,54 @@ func (r LookupLibraryVolumesResponse) ContentType() string {
 	return ""
 }
 
+type PreviewVolumeSourceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VolumeSource
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewVolumeSourceResponse) GetJSON200() *VolumeSource {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewVolumeSourceResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewVolumeSourceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewVolumeSourceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewVolumeSourceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewVolumeSourceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type TagLibraryVolumesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -23483,6 +23773,54 @@ func (r TagLibraryVolumesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r TagLibraryVolumesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PlanLibraryVolumeTagResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VolumeTagPlan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PlanLibraryVolumeTagResponse) GetJSON200() *VolumeTagPlan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PlanLibraryVolumeTagResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PlanLibraryVolumeTagResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PlanLibraryVolumeTagResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PlanLibraryVolumeTagResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PlanLibraryVolumeTagResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29914,6 +30252,36 @@ func (c *ClientWithResponses) LookupLibraryVolumesWithResponse(ctx context.Conte
 	return ParseLookupLibraryVolumesResponse(rsp)
 }
 
+// PreviewVolumeSourceWithBodyWithResponse What a site says of the volumes, to compare before using it
+//
+// Its volume list (else its chapter list) and its volume covers. Changes nothing.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/source (the `PreviewVolumeSource` operationId).
+func (c *ClientWithResponses) PreviewVolumeSourceWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewVolumeSourceResponse, error) {
+	rsp, err := c.PreviewVolumeSourceWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewVolumeSourceResponse(rsp)
+}
+
+// PreviewVolumeSourceWithResponse What a site says of the volumes, to compare before using it
+//
+// Its volume list (else its chapter list) and its volume covers. Changes nothing.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/source (the `PreviewVolumeSource` operationId).
+func (c *ClientWithResponses) PreviewVolumeSourceWithResponse(ctx context.Context, id IDParam, body PreviewVolumeSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewVolumeSourceResponse, error) {
+	rsp, err := c.PreviewVolumeSource(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewVolumeSourceResponse(rsp)
+}
+
 // TagLibraryVolumesWithBodyWithResponse Set which volume chapters are in, by hand
 //
 // Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
@@ -29942,6 +30310,36 @@ func (c *ClientWithResponses) TagLibraryVolumesWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseTagLibraryVolumesResponse(rsp)
+}
+
+// PlanLibraryVolumeTagWithBodyWithResponse What setting the volume of chapters would change
+//
+// Also the chapters the last lookup has in the same volume that would stay out of it, and those of it not downloaded. Changes nothing.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/tag/plan (the `PlanLibraryVolumeTag` operationId).
+func (c *ClientWithResponses) PlanLibraryVolumeTagWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PlanLibraryVolumeTagResponse, error) {
+	rsp, err := c.PlanLibraryVolumeTagWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePlanLibraryVolumeTagResponse(rsp)
+}
+
+// PlanLibraryVolumeTagWithResponse What setting the volume of chapters would change
+//
+// Also the chapters the last lookup has in the same volume that would stay out of it, and those of it not downloaded. Changes nothing.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/volumes/tag/plan (the `PlanLibraryVolumeTag` operationId).
+func (c *ClientWithResponses) PlanLibraryVolumeTagWithResponse(ctx context.Context, id IDParam, body PlanLibraryVolumeTagJSONRequestBody, reqEditors ...RequestEditorFn) (*PlanLibraryVolumeTagResponse, error) {
+	rsp, err := c.PlanLibraryVolumeTag(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePlanLibraryVolumeTagResponse(rsp)
 }
 
 // GetLibraryMangaZipWithResponse Every downloaded chapter of a library manga in one zip
@@ -34980,6 +35378,39 @@ func ParseLookupLibraryVolumesResponse(rsp *http.Response) (*LookupLibraryVolume
 	return response, nil
 }
 
+// ParsePreviewVolumeSourceResponse parses an HTTP response from a PreviewVolumeSourceWithResponse call
+func ParsePreviewVolumeSourceResponse(rsp *http.Response) (*PreviewVolumeSourceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewVolumeSourceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VolumeSource
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseTagLibraryVolumesResponse parses an HTTP response from a TagLibraryVolumesWithResponse call
 func ParseTagLibraryVolumesResponse(rsp *http.Response) (*TagLibraryVolumesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -34996,6 +35427,39 @@ func ParseTagLibraryVolumesResponse(rsp *http.Response) (*TagLibraryVolumesRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest VolumeList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePlanLibraryVolumeTagResponse parses an HTTP response from a PlanLibraryVolumeTagWithResponse call
+func ParsePlanLibraryVolumeTagResponse(rsp *http.Response) (*PlanLibraryVolumeTagResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PlanLibraryVolumeTagResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VolumeTagPlan
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

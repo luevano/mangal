@@ -3040,6 +3040,9 @@ type SourceURLsRequest struct {
 	All *bool `json:"all,omitempty"`
 }
 
+// SourceVolume defines model for SourceVolume.
+type SourceVolume = core.SourceVolume
+
 // SourcesRequest defines model for SourcesRequest.
 type SourcesRequest struct {
 	// Choice the MangaDex id of the pick's candidate to link (one manga)
@@ -3585,6 +3588,15 @@ type VolumeList = core.VolumeList
 
 // VolumeLookup a lookup, with the volumes as they are after it
 type VolumeLookup = core.VolumeLookup
+
+// VolumeSource defines model for VolumeSource.
+type VolumeSource = core.VolumeSource
+
+// VolumeTagChange defines model for VolumeTagChange.
+type VolumeTagChange = core.VolumeTagChange
+
+// VolumeTagPlan defines model for VolumeTagPlan.
+type VolumeTagPlan = core.VolumeTagPlan
 
 // VolumeTagRequest defines model for VolumeTagRequest.
 type VolumeTagRequest struct {
@@ -4495,8 +4507,14 @@ type SetLibraryVolumeJSONRequestBody = VolumeInfo
 // LookupLibraryVolumesJSONRequestBody defines body for LookupLibraryVolumes for application/json ContentType.
 type LookupLibraryVolumesJSONRequestBody = VolumeFrom
 
+// PreviewVolumeSourceJSONRequestBody defines body for PreviewVolumeSource for application/json ContentType.
+type PreviewVolumeSourceJSONRequestBody = VolumeFrom
+
 // TagLibraryVolumesJSONRequestBody defines body for TagLibraryVolumes for application/json ContentType.
 type TagLibraryVolumesJSONRequestBody = VolumeTagRequest
+
+// PlanLibraryVolumeTagJSONRequestBody defines body for PlanLibraryVolumeTag for application/json ContentType.
+type PlanLibraryVolumeTagJSONRequestBody = VolumeTagRequest
 
 // MarkLibraryMangasJSONRequestBody defines body for MarkLibraryMangas for application/json ContentType.
 type MarkLibraryMangasJSONRequestBody = MarkRequest

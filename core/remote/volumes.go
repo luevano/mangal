@@ -31,6 +31,22 @@ func (r remoteVolumes) Tag(ctx context.Context, manga int64, chapters []core.Vol
 	return answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
 }
 
+func (r remoteVolumes) PlanTag(ctx context.Context, manga int64, chapters []core.VolumeChapterRef, volume *float32) (core.VolumeTagPlan, error) {
+	resp, err := r.c.API.PlanLibraryVolumeTagWithResponse(ctx, manga, apiv1.VolumeTagRequest{Chapters: chapters, Volume: volume})
+	if err != nil {
+		return core.VolumeTagPlan{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+}
+
+func (r remoteVolumes) Source(ctx context.Context, manga int64, from core.VolumeFrom) (core.VolumeSource, error) {
+	resp, err := r.c.API.PreviewVolumeSourceWithResponse(ctx, manga, from)
+	if err != nil {
+		return core.VolumeSource{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+}
+
 func (r remoteVolumes) Lookup(ctx context.Context, manga int64, from core.VolumeFrom) (core.VolumeLookup, error) {
 	resp, err := r.c.API.LookupLibraryVolumesWithResponse(ctx, manga, from)
 	if err != nil {
