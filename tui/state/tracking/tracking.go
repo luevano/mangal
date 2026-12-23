@@ -169,7 +169,12 @@ func newState(key storage.TrackKey, title string, tracks []core.Track) *state {
 		s.on, s.id, s.status, s.score = append(s.on, on), append(s.id, id), append(s.status, status), append(s.score, score)
 		s.started, s.finished, s.read = append(s.started, started), append(s.finished, finished), append(s.read, chapters)
 		s.ownIDs = append(s.ownIDs, t.OwnID)
-		fields = append(fields, on, id, status, score, started, finished, chapters)
+		fields = append(fields, on, id, status, score)
+		// out of the form they keep their value: nothing to change
+		if !t.NoDates {
+			fields = append(fields, started, finished)
+		}
+		fields = append(fields, chapters)
 		var private *huhform.Field
 		if t.HasPrivate {
 			private = huhform.Toggle("  "+i18n.T("tui.tracking.field.private", nil), v.private, i18n.T("tui.tracking.field.private_hint", nil))

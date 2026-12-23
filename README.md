@@ -122,7 +122,7 @@ For example:
 mangal config set download.path $HOME/downloads_test
 ```
 
-Secrets aren't config: the Anilist, Kitsu and MyAnimeList logins, their API clients (the MyAnimeList one with `mangal myanimelist client`, the Anilist one is kept from the last login), the MangaPlus secret and the Discord webhook (`mangal notify webhook`) are saved in mangal's data (or the OS keyring with `auth.keyring`), as are the `mangal serve` users and API tokens. The `notification.discord.webhook_url` and `providers.mango-mangaplus.secret_file` keys are only used when none is saved; a `metadata.myanimelist.client_id` left in an old config is moved to mangal's data once.
+Secrets aren't config: the Anilist, Kitsu, MyAnimeList and MangaUpdates logins, their API clients (the MyAnimeList one with `mangal myanimelist client`, the Anilist one is kept from the last login), the MangaPlus secret and the Discord webhook (`mangal notify webhook`) are saved in mangal's data (or the OS keyring with `auth.keyring`), as are the `mangal serve` users and API tokens. The `notification.discord.webhook_url` and `providers.mango-mangaplus.secret_file` keys are only used when none is saved; a `metadata.myanimelist.client_id` left in an old config is moved to mangal's data once.
 
 ### Providers
 
@@ -281,9 +281,9 @@ Only reads (the library, its folders and their `.libmangal.json`); it makes no r
 mangal accounts
 ```
 
-Shows every account mangal can use, logged in or not: Anilist, Kitsu, MyAnimeList and the provider accounts (e.g. the MangaPlus subscription), `K` on the TUI home. The Anilist, Kitsu and MyAnimeList logins are this machine's [user](#users)'s: each user has their own (on the web UI: Accounts, "Your trackers"). From there you can log into Anilist, Kitsu or MyAnimeList, set the MangaPlus secret or the Discord webhook. mangal tells you when the Anilist login expires. Without a browser on the same machine, `mangal anilist login` and `mangal myanimelist login` print the URL to open and take the redirected URL pasted back. `mangal anilist login --pin` (or `metadata.anilist.redirect = "pin"`) needs no callback server at all: AniList shows the code to paste, for an Anilist API client registered with the redirect URL `https://anilist.co/api/v2/oauth/pin`.
+Shows every account mangal can use, logged in or not: Anilist, Kitsu, MyAnimeList, MangaUpdates and the provider accounts (e.g. the MangaPlus subscription), `K` on the TUI home. The Anilist, Kitsu, MyAnimeList and MangaUpdates logins are this machine's [user](#users)'s: each user has their own (on the web UI: Accounts, "Your trackers"). From there you can log into Anilist, Kitsu, MyAnimeList or MangaUpdates, set the MangaPlus secret or the Discord webhook. mangal tells you when the Anilist login expires. Without a browser on the same machine, `mangal anilist login` and `mangal myanimelist login` print the URL to open and take the redirected URL pasted back. `mangal anilist login --pin` (or `metadata.anilist.redirect = "pin"`) needs no callback server at all: AniList shows the code to paste, for an Anilist API client registered with the redirect URL `https://anilist.co/api/v2/oauth/pin`.
 
-Metadata comes from [Anilist](https://anilist.co), then [Kitsu](https://kitsu.app) when Anilist finds nothing (`metadata.kitsu.enabled`), then MyAnimeList when configured (below), then [MangaUpdates](https://www.mangaupdates.com) (`metadata.mangaupdates.enabled`; a search takes about 6 seconds), or the provider, and can be written as `ComicInfo.xml` (in CBZ files), `series.json`, cover and banner, see the `download.metadata.*` config (AniList tags less relevant than `metadata.anilist.tag_rank_min`, 60 by default, are left out). Reading progress syncs only for the mangas you track: per manga and per tracker (`mangal library track`, TUI `alt+k`, the web's Tracking section), after logging in with `mangal anilist` (`mangal kitsu` and `read.history.kitsu = true` for Kitsu). MyAnimeList needs an API client id of your own: register an app at https://myanimelist.net/apiconfig (App Type "other", redirect URL `http://localhost:6969/oauth/mal/callback`), save its client id with `mangal myanimelist client` (or from `mangal myanimelist`, which asks for it), log in with `mangal myanimelist` and set `read.history.myanimelist = true`. Chapters read from the TUI are kept in a local history (`mangal history`, `read.history.local`). `read.history.anilist_on_download = true` sets the AniList progress when chapters are downloaded too; `--incognito` (e.g. `mangal --incognito`) is a run that records and syncs nothing.
+Metadata comes from [Anilist](https://anilist.co), then [Kitsu](https://kitsu.app) when Anilist finds nothing (`metadata.kitsu.enabled`), then MyAnimeList when configured (below), then [MangaUpdates](https://www.mangaupdates.com) (`metadata.mangaupdates.enabled`; a search takes about 6 seconds), or the provider, and can be written as `ComicInfo.xml` (in CBZ files), `series.json`, cover and banner, see the `download.metadata.*` config (AniList tags less relevant than `metadata.anilist.tag_rank_min`, 60 by default, are left out). Reading progress syncs only for the mangas you track: per manga and per tracker (`mangal library track`, TUI `alt+k`, the web's Tracking section), after logging in with `mangal anilist` (`mangal kitsu` and `read.history.kitsu = true` for Kitsu). MangaUpdates logs in with your user name and password (`mangal mangaupdates`, only the session token is saved; `read.history.mangaupdates`). It has no start or finish dates and no private entries, rereading maps to the reading list (a completed series stays completed), a manga in one of your custom lists stays there with its chapter updated, and the score is your rating of the series. MyAnimeList needs an API client id of your own: register an app at https://myanimelist.net/apiconfig (App Type "other", redirect URL `http://localhost:6969/oauth/mal/callback`), save its client id with `mangal myanimelist client` (or from `mangal myanimelist`, which asks for it), log in with `mangal myanimelist` and set `read.history.myanimelist = true`. Chapters read from the TUI are kept in a local history (`mangal history`, `read.history.local`). `read.history.anilist_on_download = true` sets the AniList progress when chapters are downloaded too; `--incognito` (e.g. `mangal --incognito`) is a run that records and syncs nothing.
 
 A provider's manga can be bound to its Anilist, Kitsu, MyAnimeList and MangaUpdates ids (`A` on a manga in the TUI, or `mangal bind`; watches and the library share them). Downloads use the metadata of the first bound source in the order Anilist, Kitsu, MyAnimeList, MangaUpdates, the others are backups used when it can't be fetched; every bound id gets the reading progress.
 
@@ -296,7 +296,7 @@ mangal bind ls
 ### Users
 
 Everything a person records belongs to a mangal user: their read history, reading positions,
-read marks, search history and their own Anilist, Kitsu and MyAnimeList logins (their reads sync
+read marks, search history and their own Anilist, Kitsu, MyAnimeList and MangaUpdates logins (their reads sync
 there). The library, watches, jobs, settings and the provider accounts are shared.
 
 There's always a user. The first start makes `mangal`, an admin without a password: mangal on
@@ -327,8 +327,8 @@ Which user mangal on this machine is: `auth.user` in mangal.toml (empty: the fir
 `mangal user use`, `alt+u` on a user in the TUI's accounts screen (`K`), or "Server's user" on
 the web UI's Users page. The same places rename (`alt+r`, Rename) and set roles and passwords.
 Each user logs into their own trackers: the TUI/CLI as this machine's user (`mangal anilist`,
-`mangal kitsu`, `mangal myanimelist`), anyone on the web UI's Accounts page (Anilist: open the
-link, paste the code; MyAnimeList: paste the address it ends on; Kitsu: name and password). The
+`mangal kitsu`, `mangal myanimelist`, `mangal mangaupdates`), anyone on the web UI's Accounts page (Anilist: open the
+link, paste the code; MyAnimeList: paste the address it ends on; Kitsu and MangaUpdates: name and password). The
 Anilist and MyAnimeList logins need the API client saved by a first login from mangal on the
 server.
 
@@ -496,7 +496,7 @@ What it has:
   sources.
 - **Reader**: downloaded and online chapters, paged (left to right, right to left) or webtoon,
   double pages, zoom, keys and tap zones, the position kept per chapter; each user has their own
-  read history and positions, synced to their own AniList, Kitsu and MyAnimeList.
+  read history and positions, synced to their own AniList, Kitsu, MyAnimeList and MangaUpdates.
 - **Watches**: add, check, pause, edit, re-link, hold, live log, check runs.
 - **Jobs** and **Downloads**: the maintenance kinds (run, pause, settings) and the download queue.
 - **Health**: the findings with their fixes, dismiss, network checks.

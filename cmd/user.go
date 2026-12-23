@@ -182,7 +182,7 @@ var userUseCmd = &cobra.Command{
 	Use:   "use <name>",
 	Short: "Be this user on this machine (the TUI, the CLI: auth.user)",
 	Long: `Make the user mangal on this machine (the TUI, the CLI, scripts; auth.user in mangal.toml):
-their read history, search history and AniList/Kitsu/MyAnimeList accounts from now on. No
+their read history, search history and AniList/Kitsu/MyAnimeList/MangaUpdates accounts from now on. No
 password needed, whoever runs mangal here owns its files anyway.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {

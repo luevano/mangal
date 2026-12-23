@@ -34,6 +34,8 @@ var loginCommands = map[metadata.IDCode]string{
 	metadata.IDCodeAnilist:     "mangal anilist login",
 	metadata.IDCodeKitsu:       "mangal kitsu",
 	metadata.IDCodeMyAnimeList: "mangal myanimelist login",
+
+	metadata.IDCodeMangaUpdates: "mangal mangaupdates",
 }
 
 // stepCommand is the command that does a finding's step, "" for a kind the CLI has none of.

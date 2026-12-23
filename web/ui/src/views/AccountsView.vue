@@ -73,7 +73,9 @@ const server = useLoad(() =>
   st.allows('GET /v1/accounts') ? ok(client.GET('/v1/accounts')) : Promise.resolve([])
 )
 
-type Source = 'anilist' | 'kitsu' | 'myanimelist'
+type Source = 'anilist' | 'kitsu' | 'myanimelist' | 'mangaupdates'
+// the trackers that log in with a name and password
+const byPassword = computed(() => loggingIn.value === 'kitsu' || loggingIn.value === 'mangaupdates')
 // the login in progress: its tracker, the authorize url once started, what's typed
 const loggingIn = ref<Source>()
 const url = ref('')
@@ -144,10 +146,9 @@ async function finish() {
   // the paste's answer says how the login went
   stopWaiting()
   const source = loggingIn.value!
-  const body =
-    source === 'kitsu'
-      ? { name: name.value.trim(), password: password.value }
-      : { paste: paste.value.trim() }
+  const body = byPassword.value
+    ? { name: name.value.trim(), password: password.value }
+    : { paste: paste.value.trim() }
   const r = await run(
     () => ok(client.POST('/v1/me/accounts/{source}/login', { params: { path: { source } }, body })),
     (r: { account?: string }) => t('accounts.logged_in', { account: r.account ?? '' })
@@ -528,16 +529,16 @@ const TUI_KEYS = new Set<string | undefined>(
     :title="t('accounts.login.title', { name: tracker?.name ?? '' })"
     :open="!!loggingIn"
     :submit-text="t('accounts.login.submit')"
-    :disabled="busy || (loggingIn === 'kitsu' ? !name.trim() || !password : !paste.trim())"
+    :disabled="busy || (byPassword ? !name.trim() || !password : !paste.trim())"
     data-test="tracker-login"
     @close="cancel"
     @submit="finish"
   >
-    <template v-if="loggingIn === 'kitsu'">
+    <template v-if="byPassword">
       <input
         v-model="name"
         class="form-control form-control-sm mb-2"
-        :placeholder="t('accounts.login.kitsu_name')"
+        :placeholder="t(`accounts.login.${loggingIn}_name`)"
         autocomplete="username"
       />
       <input

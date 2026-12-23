@@ -29,9 +29,10 @@ func init() {
 var accountsCmd = &cobra.Command{
 	Use:   "accounts",
 	Short: "Show the accounts mangal can use",
-	Long: `Show every account mangal can use, logged in or not: the Anilist, Kitsu and MyAnimeList
+	Long: `Show every account mangal can use, logged in or not: the Anilist, Kitsu, MyAnimeList
+and MangaUpdates
 logins and the providers' accounts (e.g. the MangaPlus subscription), cached for 12 hours.
-In a terminal they can be refreshed, Anilist, Kitsu or MyAnimeList logged into, or the
+In a terminal they can be refreshed, Anilist, Kitsu, MyAnimeList or MangaUpdates logged into, or the
 MangaPlus secret set.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {

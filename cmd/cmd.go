@@ -75,7 +75,7 @@ func init() {
 	f.StringVar(&rootArgs.Config, "config", config.Path, "Config file path")
 	f.BoolVar(&rootArgs.Debug, "debug", false, "Log debug messages (every request and page downloaded)")
 	f.BoolVarP(&rootArgs.Verbose, "verbose", "v", false, "Print what long commands are doing as lines on stderr (a terminal shows one changing line without it)")
-	f.BoolVar(&rootArgs.Incognito, "incognito", false, "For this run, no read history and no progress synced (Anilist, Kitsu, MyAnimeList)")
+	f.BoolVar(&rootArgs.Incognito, "incognito", false, "For this run, no read history and no progress synced (Anilist, Kitsu, MyAnimeList, MangaUpdates)")
 
 	rootCmd.AddGroup(&cobra.Group{
 		ID:    groupMode,
