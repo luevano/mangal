@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/luevano/mangal/v5/client/readers"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
@@ -406,4 +407,66 @@ func (a Auth) SetRemoteLogins(address string, logins map[string]RemoteLogin) err
 		return fmt.Errorf("save the logins of %s: %w", address, err)
 	}
 	return nil
+}
+
+// authOwnerReaders keeps each user's connections to their readers, by the user's name.
+const authOwnerReaders = "readers"
+
+// ReaderLogin is a user's connection to a reader (Komga, Kavita).
+type ReaderLogin struct {
+	readers.Conn
+	Account    string `json:"account"`
+	NamesOnly  bool   `json:"names_only,omitempty"`
+	NoTrackers bool   `json:"no_trackers,omitempty"`
+}
+
+// Readers are the user's readers by kind.
+func (a Auth) Readers(user string) (map[string]ReaderLogin, error) {
+	if a.err != nil {
+		return nil, a.err
+	}
+	conns := map[string]ReaderLogin{}
+	if _, err := a.st.AuthStore(authOwnerReaders, keyring).Get(strings.ToLower(user), &conns); err != nil {
+		return nil, fmt.Errorf("read the readers of %s: %w", user, err)
+	}
+	return conns, nil
+}
+
+func (a Auth) setReaders(user string, conns map[string]ReaderLogin) error {
+	kv, err := a.st.AuthStore(authOwnerReaders, keyring), error(nil)
+	if len(conns) == 0 {
+		err = kv.Delete(strings.ToLower(user))
+	} else {
+		err = kv.Set(strings.ToLower(user), conns)
+	}
+	if err != nil {
+		return fmt.Errorf("save the readers of %s: %w", user, err)
+	}
+	return nil
+}
+
+// SetReader saves the user's reader of the kind, nil removes it.
+func (a Auth) SetReader(user, kind string, conn *ReaderLogin) error {
+	conns, err := a.Readers(user)
+	if err != nil {
+		return err
+	}
+	if delete(conns, kind); conn != nil {
+		conns[kind] = *conn
+	}
+	return a.setReaders(user, conns)
+}
+
+// MoveReaders gives the user's readers to another name, "" forgets them.
+func (a Auth) MoveReaders(user, to string) error {
+	conns, err := a.Readers(user)
+	if err != nil || len(conns) == 0 || strings.EqualFold(user, to) {
+		return err
+	}
+	if to != "" {
+		if err := a.setReaders(to, conns); err != nil {
+			return err
+		}
+	}
+	return a.setReaders(user, nil)
 }

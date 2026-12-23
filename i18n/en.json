@@ -3407,7 +3407,8 @@
         "scan_infos": "{n} chapters' info read",
         "scan_checks": "{n} folders' ids to check",
         "scan_check_failed": "the check failed: {error}"
-      }
+      },
+      "readers": "{n} chapter marked read ({readers} connected) | {n} chapters marked read ({readers} connected)"
     },
     "run_kind": {
       "scheduled": "scheduled",
@@ -4227,6 +4228,21 @@
       "unknown": "note: nothing says which volume chapters {chapters} are in, look them up",
       "together": "note: the last lookup has chapters {chapters} in the same volume, they stay out of it",
       "not_downloaded": "note: chapters {chapters} of it aren't downloaded"
+    },
+    "reader": {
+      "none": "{name} ({reader}): not connected",
+      "connected": "{name} ({reader}): {url}, as {account}",
+      "last": "  last sync {at}: {marked} marked read, {unmatched} files not in the library",
+      "failed": "  last sync {at}: {error}",
+      "names_only": "  note: this account isn't an admin there, so only the files' names are known and some may not be matched",
+      "key": "API key",
+      "would": "{title}: chapters {chapters}",
+      "marked": "marked {n} chapter read | marked {n} chapters read",
+      "plan": "would mark {n} chapter read | would mark {n} chapters read",
+      "unmatched": "{n} file read there isn't in the library: | {n} files read there aren't in the library:",
+      "synced": "sent to {trackers}",
+      "trackers_failed": "trackers: {error}",
+      "removed": "{name} disconnected"
     }
   },
   "tui": {
@@ -5919,5 +5935,51 @@
       "verb": "Lay out"
     },
     "empty": "{n} volume with nothing downloaded | {n} volumes with nothing downloaded"
+  },
+  "readers": {
+    "title": "Readers",
+    "intro": "Connect the server you read your library on: what you read there is marked read here and on your trackers. The other way around nothing is written, and nothing is ever marked unread.",
+    "job": "mangal serve asks them on its own: see the Reader progress job.",
+    "not_connected": "not connected",
+    "connect": "Connect",
+    "connect_title": "Connect {name}",
+    "edit": "Edit",
+    "disconnect": "Disconnect",
+    "disconnect_title": "Disconnect {name}?",
+    "disconnect_body": "The address and API key are forgotten; what was marked read stays.",
+    "disconnected": "{name} disconnected",
+    "connected": "{name} connected as {account}: see what it would mark",
+    "address": "Address",
+    "address_help": "As this server reaches it, not your browser: http://192.168.1.10:25600.",
+    "key": "API key",
+    "key_kept": "unchanged",
+    "key_help": {
+      "komga": "Komga: My account > API keys. Use an admin's: Komga only tells other users the files' names, so some couldn't be told apart.",
+      "kavita": "Kavita: Settings > Account > API key / auth keys."
+    },
+    "trackers": "Count it on my trackers too",
+    "names_only": "Not an admin there: only the files' names are known, some may not be found.",
+    "last": "last sync",
+    "last_result": "{marked} marked read",
+    "unmatched_n": "{n} file not in the library | {n} files not in the library",
+    "never": "never synced",
+    "sync": "Sync now",
+    "sync_title": "What {name} says you read",
+    "scope": {
+      "new": "Since the last sync",
+      "all": "Everything",
+      "all_help": "Also marks again what you marked unread here"
+    },
+    "would": "Would mark {n} chapter read | Would mark {n} chapters read",
+    "nothing": "Nothing new to mark ({n} file read there) | Nothing new to mark ({n} files read there)",
+    "mark": "Mark read",
+    "marked": "{n} chapter marked read | {n} chapters marked read",
+    "unmatched_help": "Matched by folder and file name. Files read there that mangal doesn't have, or that were moved since:",
+    "caveats": {
+      "title": "Good to know",
+      "item_volume": "A new volume file is a new book there: it starts unread, even if you read its chapters one by one. What you read before stays read here.",
+      "item_moved": "Komga keeps the progress of a moved or renamed file only when the library has file hashing on and it's rescanned; Kavita keeps it as long as the series and chapter numbers stay.",
+      "item_kinds": "In a PDF or EPUB volume, the chapters are marked once the whole volume is read; a CBZ says where each one ends."
+    }
   }
 }

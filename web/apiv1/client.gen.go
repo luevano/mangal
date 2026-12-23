@@ -1563,6 +1563,54 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 	LogoutMyAccount(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyReaders The readers (Komga, Kavita) and your connections to them
+	//
+	// Corresponds with GET /v1/me/readers (the `ListMyReaders` operationId).
+	ListMyReaders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DisconnectMyReader Forget your connection to a reader
+	//
+	// What it marked read stays.
+	//
+	// Corresponds with DELETE /v1/me/readers/{reader} (the `DisconnectMyReader` operationId).
+	DisconnectMyReader(ctx context.Context, reader string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConnectMyReaderWithBody Connect your account of a reader
+	//
+	// Asked with the key before anything is kept. The address is reached by the server, private ones too, hence the permission.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/readers/{reader} (the `ConnectMyReader` operationId).
+	ConnectMyReaderWithBody(ctx context.Context, reader string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConnectMyReader Connect your account of a reader
+	//
+	// Asked with the key before anything is kept. The address is reached by the server, private ones too, hence the permission.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/readers/{reader} (the `ConnectMyReader` operationId).
+	ConnectMyReader(ctx context.Context, reader string, body ConnectMyReaderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncMyReaderWithBody Mark read what you read on a reader
+	//
+	// What was read there since the last sync (all, ever). A volume file marks the chapters whose pages were read. Nothing is ever marked unread.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/readers/{reader}/sync (the `SyncMyReader` operationId).
+	SyncMyReaderWithBody(ctx context.Context, reader string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncMyReader Mark read what you read on a reader
+	//
+	// What was read there since the last sync (all, ever). A volume file marks the chapters whose pages were read. Nothing is ever marked unread.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/readers/{reader}/sync (the `SyncMyReader` operationId).
+	SyncMyReader(ctx context.Context, reader string, body SyncMyReaderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RemoveMySearches Remove one of your searches, or all of them
 	//
 	// Corresponds with DELETE /v1/me/searches/{kind} (the `RemoveMySearches` operationId).
@@ -5543,6 +5591,114 @@ func (c *Client) LoginMyAccount(ctx context.Context, source LoginMyAccountParams
 // Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 func (c *Client) LogoutMyAccount(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLogoutMyAccountRequest(c.Server, source)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyReaders The readers (Komga, Kavita) and your connections to them
+//
+// Corresponds with GET /v1/me/readers (the `ListMyReaders` operationId).
+func (c *Client) ListMyReaders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyReadersRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DisconnectMyReader Forget your connection to a reader
+//
+// What it marked read stays.
+//
+// Corresponds with DELETE /v1/me/readers/{reader} (the `DisconnectMyReader` operationId).
+func (c *Client) DisconnectMyReader(ctx context.Context, reader string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisconnectMyReaderRequest(c.Server, reader)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConnectMyReaderWithBody Connect your account of a reader
+//
+// Asked with the key before anything is kept. The address is reached by the server, private ones too, hence the permission.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/readers/{reader} (the `ConnectMyReader` operationId).
+func (c *Client) ConnectMyReaderWithBody(ctx context.Context, reader string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConnectMyReaderRequestWithBody(c.Server, reader, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConnectMyReader Connect your account of a reader
+//
+// Asked with the key before anything is kept. The address is reached by the server, private ones too, hence the permission.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/readers/{reader} (the `ConnectMyReader` operationId).
+func (c *Client) ConnectMyReader(ctx context.Context, reader string, body ConnectMyReaderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConnectMyReaderRequest(c.Server, reader, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SyncMyReaderWithBody Mark read what you read on a reader
+//
+// What was read there since the last sync (all, ever). A volume file marks the chapters whose pages were read. Nothing is ever marked unread.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/readers/{reader}/sync (the `SyncMyReader` operationId).
+func (c *Client) SyncMyReaderWithBody(ctx context.Context, reader string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSyncMyReaderRequestWithBody(c.Server, reader, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SyncMyReader Mark read what you read on a reader
+//
+// What was read there since the last sync (all, ever). A volume file marks the chapters whose pages were read. Nothing is ever marked unread.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/readers/{reader}/sync (the `SyncMyReader` operationId).
+func (c *Client) SyncMyReader(ctx context.Context, reader string, body SyncMyReaderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSyncMyReaderRequest(c.Server, reader, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13808,6 +13964,161 @@ func NewLogoutMyAccountRequest(server string, source LogoutMyAccountParamsSource
 	return req, nil
 }
 
+// NewListMyReadersRequest constructs an http.Request for the ListMyReaders method
+func NewListMyReadersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/readers")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDisconnectMyReaderRequest constructs an http.Request for the DisconnectMyReader method
+func NewDisconnectMyReaderRequest(server string, reader string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "reader", reader, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/readers/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewConnectMyReaderRequest calls the generic ConnectMyReader builder with application/json body
+func NewConnectMyReaderRequest(server string, reader string, body ConnectMyReaderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewConnectMyReaderRequestWithBody(server, reader, "application/json", bodyReader)
+}
+
+// NewConnectMyReaderRequestWithBody constructs an http.Request for the ConnectMyReader method, with any body, and a specified content type
+func NewConnectMyReaderRequestWithBody(server string, reader string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "reader", reader, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/readers/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSyncMyReaderRequest calls the generic SyncMyReader builder with application/json body
+func NewSyncMyReaderRequest(server string, reader string, body SyncMyReaderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSyncMyReaderRequestWithBody(server, reader, "application/json", bodyReader)
+}
+
+// NewSyncMyReaderRequestWithBody constructs an http.Request for the SyncMyReader method, with any body, and a specified content type
+func NewSyncMyReaderRequestWithBody(server string, reader string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "reader", reader, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/readers/%s/sync", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRemoveMySearchesRequest constructs an http.Request for the RemoveMySearches method
 func NewRemoveMySearchesRequest(server string, kind string, params *RemoveMySearchesParams) (*http.Request, error) {
 	var err error
@@ -18448,6 +18759,58 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 	LogoutMyAccountWithResponse(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*LogoutMyAccountResponse, error)
+
+	// ListMyReadersWithResponse The readers (Komga, Kavita) and your connections to them
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/readers (the `ListMyReaders` operationId).
+	ListMyReadersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyReadersResponse, error)
+
+	// DisconnectMyReaderWithResponse Forget your connection to a reader
+	//
+	// What it marked read stays.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/readers/{reader} (the `DisconnectMyReader` operationId).
+	DisconnectMyReaderWithResponse(ctx context.Context, reader string, reqEditors ...RequestEditorFn) (*DisconnectMyReaderResponse, error)
+
+	// ConnectMyReaderWithBodyWithResponse Connect your account of a reader
+	//
+	// Asked with the key before anything is kept. The address is reached by the server, private ones too, hence the permission.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/readers/{reader} (the `ConnectMyReader` operationId).
+	ConnectMyReaderWithBodyWithResponse(ctx context.Context, reader string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConnectMyReaderResponse, error)
+
+	// ConnectMyReaderWithResponse Connect your account of a reader
+	//
+	// Asked with the key before anything is kept. The address is reached by the server, private ones too, hence the permission.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/readers/{reader} (the `ConnectMyReader` operationId).
+	ConnectMyReaderWithResponse(ctx context.Context, reader string, body ConnectMyReaderJSONRequestBody, reqEditors ...RequestEditorFn) (*ConnectMyReaderResponse, error)
+
+	// SyncMyReaderWithBodyWithResponse Mark read what you read on a reader
+	//
+	// What was read there since the last sync (all, ever). A volume file marks the chapters whose pages were read. Nothing is ever marked unread.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/readers/{reader}/sync (the `SyncMyReader` operationId).
+	SyncMyReaderWithBodyWithResponse(ctx context.Context, reader string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SyncMyReaderResponse, error)
+
+	// SyncMyReaderWithResponse Mark read what you read on a reader
+	//
+	// What was read there since the last sync (all, ever). A volume file marks the chapters whose pages were read. Nothing is ever marked unread.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/readers/{reader}/sync (the `SyncMyReader` operationId).
+	SyncMyReaderWithResponse(ctx context.Context, reader string, body SyncMyReaderJSONRequestBody, reqEditors ...RequestEditorFn) (*SyncMyReaderResponse, error)
 
 	// RemoveMySearchesWithResponse Remove one of your searches, or all of them
 	//
@@ -25335,6 +25698,191 @@ func (r LogoutMyAccountResponse) ContentType() string {
 	return ""
 }
 
+type ListMyReadersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ReaderConn
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyReadersResponse) GetJSON200() *[]ReaderConn {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListMyReadersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyReadersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyReadersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyReadersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyReadersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DisconnectMyReaderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DisconnectMyReaderResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DisconnectMyReaderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DisconnectMyReaderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DisconnectMyReaderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DisconnectMyReaderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ConnectMyReaderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ReaderConn
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ConnectMyReaderResponse) GetJSON200() *ReaderConn {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ConnectMyReaderResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ConnectMyReaderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ConnectMyReaderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ConnectMyReaderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ConnectMyReaderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SyncMyReaderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ReaderSync
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SyncMyReaderResponse) GetJSON200() *ReaderSync {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SyncMyReaderResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SyncMyReaderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SyncMyReaderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SyncMyReaderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SyncMyReaderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RemoveMySearchesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31030,6 +31578,94 @@ func (c *ClientWithResponses) LogoutMyAccountWithResponse(ctx context.Context, s
 	return ParseLogoutMyAccountResponse(rsp)
 }
 
+// ListMyReadersWithResponse The readers (Komga, Kavita) and your connections to them
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/readers (the `ListMyReaders` operationId).
+func (c *ClientWithResponses) ListMyReadersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyReadersResponse, error) {
+	rsp, err := c.ListMyReaders(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyReadersResponse(rsp)
+}
+
+// DisconnectMyReaderWithResponse Forget your connection to a reader
+//
+// What it marked read stays.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/readers/{reader} (the `DisconnectMyReader` operationId).
+func (c *ClientWithResponses) DisconnectMyReaderWithResponse(ctx context.Context, reader string, reqEditors ...RequestEditorFn) (*DisconnectMyReaderResponse, error) {
+	rsp, err := c.DisconnectMyReader(ctx, reader, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisconnectMyReaderResponse(rsp)
+}
+
+// ConnectMyReaderWithBodyWithResponse Connect your account of a reader
+//
+// Asked with the key before anything is kept. The address is reached by the server, private ones too, hence the permission.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/readers/{reader} (the `ConnectMyReader` operationId).
+func (c *ClientWithResponses) ConnectMyReaderWithBodyWithResponse(ctx context.Context, reader string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConnectMyReaderResponse, error) {
+	rsp, err := c.ConnectMyReaderWithBody(ctx, reader, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConnectMyReaderResponse(rsp)
+}
+
+// ConnectMyReaderWithResponse Connect your account of a reader
+//
+// Asked with the key before anything is kept. The address is reached by the server, private ones too, hence the permission.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/readers/{reader} (the `ConnectMyReader` operationId).
+func (c *ClientWithResponses) ConnectMyReaderWithResponse(ctx context.Context, reader string, body ConnectMyReaderJSONRequestBody, reqEditors ...RequestEditorFn) (*ConnectMyReaderResponse, error) {
+	rsp, err := c.ConnectMyReader(ctx, reader, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConnectMyReaderResponse(rsp)
+}
+
+// SyncMyReaderWithBodyWithResponse Mark read what you read on a reader
+//
+// What was read there since the last sync (all, ever). A volume file marks the chapters whose pages were read. Nothing is ever marked unread.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/readers/{reader}/sync (the `SyncMyReader` operationId).
+func (c *ClientWithResponses) SyncMyReaderWithBodyWithResponse(ctx context.Context, reader string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SyncMyReaderResponse, error) {
+	rsp, err := c.SyncMyReaderWithBody(ctx, reader, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncMyReaderResponse(rsp)
+}
+
+// SyncMyReaderWithResponse Mark read what you read on a reader
+//
+// What was read there since the last sync (all, ever). A volume file marks the chapters whose pages were read. Nothing is ever marked unread.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/readers/{reader}/sync (the `SyncMyReader` operationId).
+func (c *ClientWithResponses) SyncMyReaderWithResponse(ctx context.Context, reader string, body SyncMyReaderJSONRequestBody, reqEditors ...RequestEditorFn) (*SyncMyReaderResponse, error) {
+	rsp, err := c.SyncMyReader(ctx, reader, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncMyReaderResponse(rsp)
+}
+
 // RemoveMySearchesWithResponse Remove one of your searches, or all of them
 //
 // Returns a wrapper object for the known response body format(s).
@@ -36510,6 +37146,134 @@ func ParseLogoutMyAccountResponse(rsp *http.Response) (*LogoutMyAccountResponse,
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyReadersResponse parses an HTTP response from a ListMyReadersWithResponse call
+func ParseListMyReadersResponse(rsp *http.Response) (*ListMyReadersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyReadersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ReaderConn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDisconnectMyReaderResponse parses an HTTP response from a DisconnectMyReaderWithResponse call
+func ParseDisconnectMyReaderResponse(rsp *http.Response) (*DisconnectMyReaderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DisconnectMyReaderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseConnectMyReaderResponse parses an HTTP response from a ConnectMyReaderWithResponse call
+func ParseConnectMyReaderResponse(rsp *http.Response) (*ConnectMyReaderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ConnectMyReaderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ReaderConn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSyncMyReaderResponse parses an HTTP response from a SyncMyReaderWithResponse call
+func ParseSyncMyReaderResponse(rsp *http.Response) (*SyncMyReaderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SyncMyReaderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ReaderSync
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

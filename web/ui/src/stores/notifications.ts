@@ -28,7 +28,7 @@ export const notificationPage = Object.fromEntries(
 
 type Subject = NonNullable<Notification['subject']>
 // the job kinds with a page of their own (the rest go to Jobs)
-const kindPages = ['check', 'sources', 'urls', 'scan', 'health']
+const kindPages = ['check', 'sources', 'urls', 'readers', 'scan', 'health']
 // where a subject is: its page, a job on its kind's page, an operation or a health finding on
 // their list (picked)
 function subjectTo(s: Subject): { to: RouteLocationRaw; op?: Operation } {

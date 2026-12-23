@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReadersPanel from '@/components/ReadersPanel.vue'
 import SidePanes, { type Pane } from '@/components/SidePanes.vue'
 import UsersAndTokens from '@/components/UsersAndTokens.vue'
 import { useI18n } from 'vue-i18n'
@@ -37,6 +38,11 @@ const panes = computed(() =>
         id: 'trackers',
         icon: 'bi-person-check',
         title: t('accounts.trackers.title')
+      },
+      st.allows('GET /v1/me/readers') && {
+        id: 'readers',
+        icon: 'bi-book',
+        title: t('readers.title')
       },
       st.allows('GET /v1/accounts/clients') && {
         id: 'clients',
@@ -368,6 +374,7 @@ const TUI_KEYS = new Set<string | undefined>(
       </section>
     </template>
 
+    <template #readers><ReadersPanel /></template>
     <template #clients>
       <section class="card mb-4" data-test="section-clients">
         <p class="small text-secondary px-3 pt-2 mb-2">{{ t('accounts.clients.intro') }}</p>

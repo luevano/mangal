@@ -29,9 +29,10 @@ func init() {
 
 var jobsCmd = &cobra.Command{
 	Use:   "jobs [kind]",
-	Short: "The maintenance jobs: watch checks, source checks, source addresses, scan, health",
+	Short: "The maintenance jobs: watch checks, source checks, source addresses, reader progress, scan, health",
 	Long: `The maintenance jobs by kind: check (the watch checks), sources (the library sources
-still on their providers, health L11), urls (the source addresses), scan (the library scan)
+still on their providers, health L11), urls (the source addresses), readers (what
+was read on Komga or Kavita), scan (the library scan)
 and health (the network health checks). Each shows whether it's on or paused, its
 schedule, its last run and when "mangal serve" runs it next (it runs the schedules), and how
 many items a run of the missing ones would do. With a kind, its per-provider settings and

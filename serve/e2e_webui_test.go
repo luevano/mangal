@@ -458,7 +458,7 @@ func TestWebUI(t *testing.T) {
 		t.Error("dragging Format's edge didn't size it")
 	}
 	step().MustElement("[data-test=chapters-table] [data-test=columns]").MustClick()
-	step().MustElement("[data-test=column-volume] input").MustClick()
+	step().MustElement("[data-test=column-size] input").MustClick()
 	if dir := os.Getenv("MANGAL_E2E_SHOTS"); dir != "" {
 		page.MustEval(`() => document.documentElement.setAttribute('data-bs-theme', 'dark')`)
 		for _, w := range []int{1280, 390} {
@@ -474,15 +474,15 @@ func TestWebUI(t *testing.T) {
 	time.Sleep(time.Second)
 	page.MustReload()
 	step().MustElement("[data-test=chapters-table]")
-	if has, _, _ := page.Has("[data-test=chapters-table] [data-col=volume]"); has {
-		t.Error("Vol shown again after the reload")
+	if has, _, _ := page.Has("[data-test=chapters-table] [data-col=size]"); has {
+		t.Error("Size shown again after the reload")
 	}
 	if formatWidth() == "" {
 		t.Error("Format's width lost over the reload")
 	}
 	step().MustElement("[data-test=chapters-table] [data-test=columns]").MustClick()
 	step().MustElementR("[data-test=chapters-table] .columns-menu button", "Reset").MustClick()
-	step().MustElement("[data-test=chapters-table] [data-col=volume]")
+	step().MustElement("[data-test=chapters-table] [data-col=size]")
 	page.Keyboard.MustType(input.Escape)
 
 	// covers: an upload is kept, "Use this" makes it the cover file through the plan

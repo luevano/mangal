@@ -42,6 +42,7 @@ const KIND_ICONS: Record<string, string> = {
   check: 'bi-eye',
   sources: 'bi-patch-check',
   urls: 'bi-link-45deg',
+  readers: 'bi-book',
   scan: 'bi-folder2-open',
   health: 'bi-heart-pulse'
 }

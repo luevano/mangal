@@ -242,6 +242,7 @@ type Services struct {
 	Metadata      Metadata
 	Covers        Covers
 	Volumes       Volumes
+	Readers       Readers
 	Versions      Versions
 	// Watches are the watches: the running mangal serve's, else the local service.
 	Watches func(ctx context.Context) (watch.Manager, error)
@@ -285,6 +286,7 @@ func New(_ context.Context, env Env) (*Core, error) {
 	c.Metadata = localMetadata{}
 	c.Covers = localCovers{core: c}
 	c.Volumes = localVolumes{core: c}
+	c.Readers = localReaders{core: c}
 	c.Versions = localVersions{core: c}
 	c.Watches = env.Watches
 	return c, nil
