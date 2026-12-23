@@ -71,9 +71,9 @@ func init() {
 
 var libraryTrackCmd = &cobra.Command{
 	Use:   "track (<id> | --provider <provider> --manga-id <id>) [al|kt|mal]",
-	Short: "Track a manga's reading progress on AniList, Kitsu or MyAnimeList",
+	Short: "Track a manga's reading progress on AniList, Kitsu, MyAnimeList or MangaUpdates",
 	Long: `Your reads of a library manga (id from "mangal library ls") sync only to the trackers it's
-tracked on: AniList (al), Kitsu (kt) and MyAnimeList (mal), when your read.history.<tracker>
+tracked on: AniList (al), Kitsu (kt), MyAnimeList (mal) and MangaUpdates (mu), when your read.history.<tracker>
 is on. Nothing is sent for the others. With --provider and --manga-id it's that provider's
 manga: its library manga's tracking when the library has it, else its own (read in the web
 reader, or opened before it's downloaded), which moves to the library manga once it's
@@ -142,7 +142,7 @@ your next read, when you log in, or with --sync.`,
 		}
 		if len(args) == 0 {
 			if edits {
-				return fmt.Errorf("which tracker: al, kt or mal")
+				return fmt.Errorf("which tracker: al, kt, mal or mu")
 			}
 			if a.Sync {
 				r, err := c.Tracking.Sync(ctx, key)

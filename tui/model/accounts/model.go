@@ -1,4 +1,4 @@
-// Package accounts shows the accounts mangal can use: the Anilist, Kitsu and MyAnimeList
+// Package accounts shows the accounts mangal can use: the Anilist, Kitsu, MyAnimeList and MangaUpdates
 // logins, the providers' accounts (e.g. the MangaPlus subscription) and the Discord webhook;
 // then the users who log into mangal serve and its API tokens (users.go).
 package accounts
@@ -25,6 +25,7 @@ import (
 	"github.com/luevano/mangal/v5/tui/model/anilist"
 	"github.com/luevano/mangal/v5/tui/model/huhform"
 	"github.com/luevano/mangal/v5/tui/model/kitsu"
+	"github.com/luevano/mangal/v5/tui/model/mangaupdates"
 	"github.com/luevano/mangal/v5/tui/model/myanimelist"
 	"github.com/luevano/mangal/v5/tui/util"
 	"github.com/luevano/mangal/v5/util/cache"
@@ -243,6 +244,8 @@ func (s *state) login(ctx context.Context) tea.Cmd {
 		return func() tea.Msg { return kitsu.New() }
 	case entry.Metadata == metadata.IDSourceMyAnimeList:
 		return func() tea.Msg { return myanimelist.New() }
+	case entry.Metadata == metadata.IDSourceMangaUpdates:
+		return func() tea.Msg { return mangaupdates.New() }
 	case entry.Secret:
 		s.inputting, s.discord = true, false
 		return s.openSecret(i18n.T("tui.accounts.service_secret", map[string]string{"service": entry.Service}))

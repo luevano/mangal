@@ -509,7 +509,7 @@ var commandClass = map[string]string{
 	"config write": connThisMachine, "config edit": connThisMachine, "config clean": connThisMachine, "config export": connThisMachine, "config import": connThisMachine,
 	"path": connThisMachine, "cache clear": connThisMachine, "version": connThisMachine, "templates funcs": connThisMachine,
 	"templates exec": connThisMachine, "formats": connThisMachine, "script doc": connThisMachine, "providers new": connThisMachine,
-	"anilist": connThisMachine, "anilist login": connFollows, "kitsu": connThisMachine, "myanimelist": connThisMachine,
+	"anilist": connThisMachine, "anilist login": connFollows, "kitsu": connThisMachine, "myanimelist": connThisMachine, "mangaupdates": connThisMachine,
 	"myanimelist login": connFollows, "myanimelist client": connFollows, "anilist client": connFollows,
 	"inline json": connFollows, "inline download": connFollows, "script": connFollows,
 }

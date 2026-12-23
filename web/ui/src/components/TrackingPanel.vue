@@ -26,8 +26,14 @@ const props = defineProps<{ manga?: number; provider?: string; mangaId?: string;
 const emit = defineEmits<{ marked: []; link: [source: string] }>()
 const st = useStatus()
 const { t, te } = useI18n()
-const codes: Record<string, string> = { anilist: 'al', kitsu: 'kt', myanimelist: 'mal' }
+const codes: Record<string, string> = {
+  anilist: 'al',
+  kitsu: 'kt',
+  myanimelist: 'mal',
+  mangaupdates: 'mu'
+}
 const action = useAction()
+const dateFields = (tr: Tracking) => (tr.no_dates ? [] : (['started', 'finished'] as const))
 // remote asks the trackers what they have (a request each), on demand
 const remote = ref(false)
 
@@ -526,7 +532,7 @@ async function sendNow() {
                   </option>
                 </select>
               </div>
-              <div v-for="d in ['started', 'finished'] as const" :key="d" class="col-6">
+              <div v-for="d in dateFields(tr)" :key="d" class="col-6">
                 <label class="form-label mb-0" :for="`${d}-${tr.tracker}`">{{
                   d === 'started' ? t('tracking.started') : t('tracking.finished')
                 }}</label>

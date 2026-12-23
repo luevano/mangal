@@ -19,7 +19,7 @@ import (
 
 // A remote TUI logs its user into their trackers on the server, as the web UI: AniList and
 // MyAnimeList answer an address to open, what its page ends on is pasted (or the login ends
-// by itself through the server's callback, waited for); Kitsu takes a name and password. The other accounts are set on the server's machine.
+// by itself through the server's callback, waited for); Kitsu and MangaUpdates take a name and password. The other accounts are set on the server's machine.
 
 // trackerStartedMsg is a login started, waiting for its paste.
 type trackerStartedMsg struct{ source, url string }
@@ -125,7 +125,7 @@ func (s *state) trackerLogin(ctx context.Context, r *base.Remote, entry core.Acc
 	switch {
 	case source == "":
 		return base.Notify(i18n.T("tui.accounts.set_on_server", map[string]string{"service": entry.Service}))
-	case entry.Metadata == metadata.IDSourceKitsu:
+	case entry.Metadata == metadata.IDSourceKitsu, entry.Metadata == metadata.IDSourceMangaUpdates:
 		s.target = source
 		name := huhform.Text(i18n.T("tui.accounts.name", nil), "", "", required)
 		password := huhform.Secret(i18n.T("tui.accounts.password", nil), "", "", required)
