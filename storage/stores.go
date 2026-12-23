@@ -97,6 +97,12 @@ func (s Storage) HealthStore() KV {
 	return KV{DB: s.Cache, Table: TableOther, Owner: OwnerHealth}
 }
 
+// ChapterTotalsStore is AniList's chapter count by AniList id, it doesn't expire: the
+// metadata cache does, long before an ended manga is looked up again.
+func (s Storage) ChapterTotalsStore() KV {
+	return KV{DB: s.Cache, Table: TableOther, Owner: "chapter-totals"}
+}
+
 // Library is the library in the data database.
 func (s Storage) Library() Library {
 	return Library{DB: s.Data}

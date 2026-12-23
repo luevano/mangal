@@ -391,6 +391,8 @@ func checkGapsConfirmed(s *snapshot) []Finding {
 			if len(notThere) != 0 && len(notThere) <= 20 {
 				f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionEdit, Watch: r.watch, Key: EditSkip, Value: joinInts(notThere, ",")})
 				f.Fix.NoteCode = "health.note.skip_list_stops_gap"
+				// skipping loses them: another provider comes before it
+				f.Fix.Steps = slices.Insert(f.Fix.Steps, len(f.Fix.Steps)-1, Action{Kind: ActionRelink, Watch: r.watch})
 			}
 		case len(there) != 0:
 			f.Fix.Steps = []Action{{Kind: ActionWatch, Manga: m.ID, Provider: r.provider, MangaID: r.mangaID, Gaps: true}}

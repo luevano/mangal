@@ -22,6 +22,7 @@ import (
 	"github.com/luevano/mangal/v5/provider/manager"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/template"
+	"github.com/philippgille/gokv"
 )
 
 // LibraryLinker links library mangas to metadata sources, with the configured name
@@ -231,8 +232,13 @@ func kitsuSlugIDs(ctx context.Context, ids []metadata.ID) ([]metadata.ID, error)
 // LibraryStatuses fills in the publication status of library mangas from AniList: the
 // cached metadata, the rest fetched (batched) when asked.
 func LibraryStatuses(lib storage.Library) library.StatusFinder {
+	var totals gokv.Store
+	if st, err := Stores(); err == nil {
+		totals = st.ChapterTotalsStore()
+	}
 	return library.StatusFinder{
 		Library: lib,
+		Totals:  totals,
 		Cached: func(ids []int) (map[int]metadata.Metadata, error) {
 			ani, err := anilist.Anilist()
 			if err != nil {

@@ -496,6 +496,9 @@ type Checker struct {
 	ProviderName func(libmangal.ProviderInfo) string
 	MangaName    func(libmangal.NameInput) string
 	Metadata     func(ctx context.Context, ids [][]metadata.ID, fetch bool) ([]metadata.Metadata, error)
+	// ChapterTotal is AniList's chapter count of a manga, 0 when unknown (kept by
+	// Statuses); nil when none.
+	ChapterTotal func(anilistID int) int
 	// Now is time.Now when nil.
 	Now func() time.Time
 	// Ignores are the dismissed findings, nil when none.
@@ -804,7 +807,8 @@ func (next *Report) keepNetwork(last []Finding) {
 				continue
 			}
 		case "G2":
-			if _, ok := has("G1", f.Subject, false); !ok {
+			// not G1's chapters from before the watch: G2 doesn't ask about those
+			if !slices.ContainsFunc(next.Findings, func(n Finding) bool { return n.Check == "G1" && n.Subject == f.Subject && n.Part == "" }) {
 				continue
 			}
 		case "M1":
@@ -956,7 +960,7 @@ func (c Checker) load(ctx context.Context, needed map[part]bool, network bool, r
 	mark.Loaders = c.Loaders
 	s := &snapshot{now: c.now(), root: c.Root, providerDirs: c.ProviderDirs, staleAfter: staleAfter, backoff: c.Backoff,
 		coverageMin: c.CoverageMin, coverageExempt: c.CoverageExempt,
-		loaders: c.Loaders, fsys: c.FS, mark: mark, providerName: c.ProviderName, bindings: map[[2]string][]storage.Binding{}, network: network, running: running,
+		loaders: c.Loaders, fsys: c.FS, mark: mark, chapterTotal: c.ChapterTotal, providerName: c.ProviderName, bindings: map[[2]string][]storage.Binding{}, network: network, running: running,
 		probes: map[string]Probe{}, probed: map[string]ProviderManga{}, chapters: map[int64]chapterResult{}, anilist: map[int64]metadata.Match{},
 		fromMAL: map[int64]string{}, backups: map[int64]library.Backup{}, mal: c.MyAnimeList,
 		sources: map[int64]sourceResult{}, noByID: map[string]int{}}
