@@ -24,7 +24,7 @@ func (a *API) FillProviderManga(ctx context.Context, request apiv1.FillProviderM
 		return nil, err
 	}
 	plan, err := c.PlanFill(ctx, core.FillReq{
-		Provider: request.Provider, MangaID: deref(b.MangaId), Query: deref(b.Query), Chapters: deref(b.Chapters), FromTitles: deref(b.FromTitles), Cached: true, Fresh: deref(b.Fresh),
+		Provider: request.Provider, MangaID: deref(b.MangaId), Query: deref(b.Query), Chapters: deref(b.Chapters), FromTitles: deref(b.FromTitles), Cached: true, Fresh: deref(b.Fresh), ByVolume: deref(b.ByVolume),
 		From: core.RetitleFrom{Provider: b.From, MangaID: deref(b.FromMangaId), Query: deref(b.FromQuery), Selector: deref(b.Selector)},
 	})
 	if err != nil {
@@ -36,6 +36,9 @@ func (a *API) FillProviderManga(ctx context.Context, request apiv1.FillProviderM
 	resp := apiv1.FillPlan{
 		Provider: plan.Provider.ID, MangaId: plan.Manga.ID, MangaTitle: plan.Manga.Title, Folder: plan.Folder, LibraryPath: apiconv.LibraryPath(c.Env().Root(), plan.Folder), Lines: plan.Lines(), LineCodes: new(plan.Texts()),
 		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded), Format: plan.Format, Listed: apiconv.Listings(plan.Listed),
+	}
+	if len(plan.Extra) != 0 {
+		resp.Extra = new(apiconv.FillChapters(plan.Extra))
 	}
 	if plan.From.ID != "" {
 		resp.From, resp.FromMangaId, resp.FromMangaTitle = new(plan.From.ID), new(plan.FromManga.ID), new(plan.FromManga.Title)

@@ -8603,6 +8603,11 @@ components:
           description: the chapters (as the provider lists them), instead of a selector
           items:
             $ref: '#/components/schemas/ChapterRef'
+        by_volume:
+          type: boolean
+          description: >-
+            for chapter numbers that restart each volume: the chapters of a number the manga
+            has under two volumes are kept apart in the library, each its own chapter
         anilist_id:
           type: integer
           description: the AniList manga whose metadata the chapters get (`mangal inline --anilist-id`), kept as it is (no search, no binding); needs the manage permission (as binding)
@@ -8645,6 +8650,10 @@ components:
         url:
           type: string
           description: the chapter's address, which picks it when set
+        volume:
+          type: number
+          format: float
+          description: when set, the one of this volume
 
     FillRequest:
       type: object
@@ -8670,6 +8679,11 @@ components:
         chapters:
           type: string
           description: only these chapter numbers (12, 10-20, 30-)
+        by_volume:
+          type: boolean
+          description: >-
+            get the chapters of a number that restarts each volume as chapters of their own
+            (FillPlan.extra, those it adds)
         from_titles:
           type: array
           description: >-
@@ -8763,6 +8777,13 @@ components:
         found:
           type: array
           description: the chapters to get
+          items:
+            $ref: '#/components/schemas/FillChapter'
+        extra:
+          type: array
+          description: >-
+            the chapters by_volume adds (in found or not_found too when it's set): numbers the
+            manga has under two volumes; absent when there are none
           items:
             $ref: '#/components/schemas/FillChapter'
         not_found:
@@ -8907,6 +8928,11 @@ components:
         next:
           type: boolean
           description: the chapter to continue reading with (the first above the highest read)
+        volume_extra:
+          type: boolean
+          description: >-
+            a download with by_volume gets it besides the missing ones: the manga has its
+            number under two volumes and the library lacks this one
 
     UIPref:
       type: object

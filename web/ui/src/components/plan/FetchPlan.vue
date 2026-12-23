@@ -32,10 +32,21 @@ const props = defineProps<{ detail: FillPlan; versions?: boolean }>()
 // its volume when the number alone doesn't say which
 const twice = (c: Chapter) =>
   !!c.volume &&
-  [...props.detail.found, ...props.detail.not_found].some(
-    (o) => o.number === c.number && o.volume !== c.volume
-  )
+  // a restarted number's other volume may be in the library only
+  (!!props.detail.extra?.some((o) => o.number === c.number) ||
+    [...props.detail.found, ...props.detail.not_found].some(
+      (o) => o.number === c.number && o.volume !== c.volume
+    ))
 const from = () => props.detail.from ?? ''
+// numbers that restart each volume: what the switch adds
+const extras = computed(() =>
+  (props.detail.extra ?? [])
+    .map(
+      (c) =>
+        `${t('chapters.column.volume')} ${chapterNumber(c.volume ?? 0)} · ${chapterNumber(c.number)}`
+    )
+    .join(', ')
+)
 // a fill: the manga's own provider was asked which ones it's missing
 const ours = computed(
   () => !props.versions && props.detail.provider !== props.detail.from && !!props.detail.listed
@@ -143,6 +154,23 @@ const mark = (c: Chapter) => (props.versions ? '' : nameMark(own(c), c.from_titl
       </template>
     </PlanFact>
   </PlanFacts>
+  <div v-if="detail.extra?.length" class="small mb-2" data-test="by-volume">
+    <div class="form-check form-switch mb-0">
+      <input
+        id="fetch-by-volume"
+        class="form-check-input"
+        type="checkbox"
+        role="switch"
+        :checked="!!plan.spec?.choice?.by_volume"
+        :disabled="plan.step !== 'review'"
+        @change="plan.choose({ by_volume: !plan.spec?.choice?.by_volume })"
+      />
+      <label class="form-check-label" for="fetch-by-volume">{{ t('plan.fetch.by_volume') }}</label>
+    </div>
+    <div class="text-secondary">
+      {{ t('plan.fetch.by_volume_adds', { n: detail.extra.length, chapters: extras }) }}
+    </div>
+  </div>
   <MemoryLine v-if="detail.memory" :memory="detail.memory" />
   <HelpText
     v-if="versions && (detail.no_pages || detail.format === 'PDF')"

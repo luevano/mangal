@@ -16,6 +16,7 @@ import (
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
@@ -30,6 +31,9 @@ type FillReq struct {
 	// FromTitles are the numbers of the chapters named as From's manga does, the rest as the
 	// manga's own provider; nil: its own names, one that's only the number giving way to From's.
 	FromTitles []float32
+	// ByVolume gets the chapters of a number that restarts each volume as chapters of their
+	// own (FillPlan.Extra, those it adds).
+	ByVolume bool
 	// Cached takes the chapter lists mangal keeps (client.KeptChapters) before asking the
 	// sites again, except Fresh's (provider ids).
 	Cached bool
@@ -81,6 +85,9 @@ type FillPlan struct {
 	// Folder is where the chapters go (the manga's folder).
 	Folder                      string
 	Found, NotFound, Downloaded []FillChapter
+	// Extra are the chapters ByVolume adds (in Found or NotFound too when it's set): the
+	// manga's numbers under two volumes.
+	Extra []FillChapter
 	// Format is what the chapters are downloaded as (download.format).
 	Format string
 	// Listed are the chapter lists the plan comes from, one per site.
@@ -166,6 +173,47 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 		return slices.ContainsFunc(byNumber[ch.Info().Number], func(ch mangadata.Chapter) bool { return ch.Info().Unavailable == "" })
 	})
 	slices.SortStableFunc(unavailable, func(a, b mangadata.Chapter) int { return cmp.Compare(a.Info().Number, b.Info().Number) })
+	repeated := repeatedNumbers(chapters)
+	if len(unavailable) == 0 && len(repeated) == 0 {
+		return plan, nil
+	}
+
+	plan.options = DownloadOptions(false)
+	plan.Format = plan.options.Format.String()
+	plan.options.Directory, plan.options.CreateProviderDir = c.env.Root(), c.env.ProviderDirs()
+	if plan.fill, err = client.NewFill(ctx, hc, manga, chapters[0], libmangal.ProviderInfo{}, plan.options); err != nil {
+		return FillPlan{}, err
+	}
+	plan.Folder = plan.fill.Folder
+	downloads, err := c.folderDownloads(plan.fill)
+	if err != nil {
+		return FillPlan{}, err
+	}
+	// a volume's chapter is unavailable when none at its volume and number can be downloaded
+	can := map[selector.Position]bool{}
+	for _, ch := range chapters {
+		if ch.Info().Unavailable == "" {
+			can[selector.PositionOf(ch)] = true
+		}
+	}
+	extras := volumeExtras(chapters, downloads, func(ch mangadata.Chapter) bool { return !can[selector.PositionOf(ch)] }, unavailable)
+	titles := library.ChapterTitles(chapters)
+	// titlesOf are the chapters whose titles are ch's: its volume's when its number restarts
+	titlesOf := func(ch mangadata.Chapter) []mangadata.Chapter {
+		p := selector.PositionOf(ch)
+		return slices.DeleteFunc(slices.Clone(byNumber[p.Number]), func(o mangadata.Chapter) bool {
+			return req.ByVolume && repeated[p.Number] != nil && o.Volume().Info().Number != p.Volume
+		})
+	}
+	for _, ch := range extras {
+		n := ch.Info().Number
+		plan.Extra = append(plan.Extra, FillChapter{Number: n, Title: library.ChapterTitles(titlesOf(ch))[n], Volume: ch.Volume().Info().Number})
+	}
+	number := func(a, b mangadata.Chapter) int { return cmp.Compare(a.Info().Number, b.Info().Number) }
+	if req.ByVolume {
+		unavailable = append(unavailable, extras...)
+		slices.SortStableFunc(unavailable, number)
+	}
 	if len(unavailable) == 0 {
 		return plan, nil
 	}
@@ -174,23 +222,14 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 			return FillPlan{}, invalid("chapters: %s", err)
 		}
 	}
-
-	plan.options = DownloadOptions(false)
-	plan.Format = plan.options.Format.String()
-	plan.options.Directory, plan.options.CreateProviderDir = c.env.Root(), c.env.ProviderDirs()
-	if plan.fill, err = client.NewFill(ctx, hc, manga, unavailable[0], libmangal.ProviderInfo{}, plan.options); err != nil {
-		return FillPlan{}, err
+	downloaded := map[float32]bool{}
+	for _, d := range downloads {
+		downloaded[d.Chapter] = true
 	}
-	plan.Folder = plan.fill.Folder
-	downloaded, err := c.folderNumbers(plan.fill)
-	if err != nil {
-		return FillPlan{}, err
-	}
-	titles := library.ChapterTitles(chapters)
 	var todo []mangadata.Chapter
 	for _, ch := range unavailable {
 		n := ch.Info().Number
-		if downloaded[n] {
+		if downloaded[n] && !(req.ByVolume && slices.Contains(extras, ch)) {
 			plan.Downloaded = append(plan.Downloaded, FillChapter{Number: n, Title: titles[n]})
 			continue
 		}
@@ -221,13 +260,27 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 	for _, ch := range todo {
 		n := ch.Info().Number
 		src, ok := available[n]
+		byVolume := req.ByVolume && repeated[n] != nil && ch.Volume().Info().Number != 0
+		if byVolume {
+			// the number alone could be another volume's chapter
+			src = chapterAt(fromChapters, selector.PositionOf(ch), true)
+			ok = src != nil
+		}
+		titles, same := titles, titlesOf(ch)
+		if byVolume {
+			titles = library.ChapterTitles(same)
+		}
 		if !ok {
-			plan.NotFound = append(plan.NotFound, FillChapter{Number: n, Title: titles[n]})
+			missing := FillChapter{Number: n, Title: titles[n]}
+			if byVolume {
+				missing.Volume = ch.Volume().Info().Number
+			}
+			plan.NotFound = append(plan.NotFound, missing)
 			continue
 		}
 		info := src.Info()
 		// the manga's title, else src's when it says more than the number
-		title := library.ChapterTitles(append(slices.Clone(byNumber[n]), src))[n]
+		title := library.ChapterTitles(append(same, src))[n]
 		if req.FromTitles != nil {
 			title = cmp.Or(titles[n], info.Title)
 			if slices.Contains(req.FromTitles, n) {
@@ -235,13 +288,17 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 			}
 		}
 		plan.Found = append(plan.Found, FillChapter{Number: n, Title: title, OwnTitle: titles[n], FromTitle: info.Title, FromPlain: library.OnlyNumber(info.Title, n), URL: info.URL, Volume: ch.Volume().Info().Number})
-		plan.chapters = append(plan.chapters, plan.fill.Chapter(src, title, ch.Volume().Info()))
+		filled := plan.fill.Chapter(src, title, ch.Volume().Info())
+		if byVolume {
+			filled = client.ByVolume(filled)
+		}
+		plan.chapters = append(plan.chapters, filled)
 	}
 	return plan, nil
 }
 
-// folderNumbers are the chapter numbers downloaded in the fill's folder.
-func (c *Core) folderNumbers(fill client.Fill) (map[float32]bool, error) {
+// folderDownloads are the downloads of the fill's folder.
+func (c *Core) folderDownloads(fill client.Fill) ([]storage.Download, error) {
 	parent, dir := fill.Folder, ""
 	if fill.MangaDir {
 		parent, dir = filepath.Dir(fill.Folder), filepath.Base(fill.Folder)
@@ -251,15 +308,7 @@ func (c *Core) folderNumbers(fill client.Fill) (map[float32]bool, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
-	downloads, err := lib.Downloads(m.ID)
-	if err != nil {
-		return nil, err
-	}
-	numbers := map[float32]bool{}
-	for _, d := range downloads {
-		numbers[d.Chapter] = true
-	}
-	return numbers, nil
+	return lib.Downloads(m.ID)
 }
 
 // providerChapters finds the provider's manga (selector.Find) with its client, held until

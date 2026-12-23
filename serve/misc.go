@@ -413,6 +413,9 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 					pc.Size = &state.Download.Size
 				}
 			}
+			if state.VolumeExtra {
+				pc.VolumeExtra = new(true)
+			}
 			if state.Next {
 				pc.Next = new(true)
 			}

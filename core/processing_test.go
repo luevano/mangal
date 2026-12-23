@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/adrg/xdg"
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/internal/fakeupscaler"
@@ -17,7 +18,18 @@ import (
 
 func TestMain(m *testing.M) {
 	fakeupscaler.Main()
-	os.Exit(m.Run())
+	// nothing here may open the user's databases (client's go by these)
+	dir, err := os.MkdirTemp("", "mangal-core-test-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("MANGAL_CACHE_PATH", filepath.Join(dir, "cache"))
+	os.Setenv("MANGAL_AUTH_KEYRING", "false")
+	xdg.DataHome = filepath.Join(dir, "data")
+	xdg.StateHome = filepath.Join(dir, "state")
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
 }
 
 // an upscale repack: refused while the tool isn't set up or found, then run by the

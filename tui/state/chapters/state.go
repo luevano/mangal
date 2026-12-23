@@ -4,6 +4,7 @@ package chapters
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -549,7 +551,14 @@ func (s *state) setFiles(msg filesMsg) {
 	states := core.ProviderChapterStates(chapters, msg.files)
 	s.next, s.start = nil, false
 	for i, it := range msg.items {
-		it.setFiles(msg.downloads[it.chapter.Info().Number], msg.sizes[it.chapter.Info().Number], msg.temp[i], readFormat)
+		n := it.chapter.Info().Number
+		paths, size := msg.downloads[n], msg.sizes[n]
+		// a number that restarts each volume: this volume's files only
+		own := core.ChapterDownloads(msg.files.Downloads, selector.PositionOf(it.chapter).Volume, n)
+		if slices.ContainsFunc(msg.files.Downloads, func(d storage.Download) bool { return d.Chapter == n && !slices.Contains(own, d) }) {
+			paths, size = downloadPaths(own)[n], downloadSizes(own)[n]
+		}
+		it.setFiles(paths, size, msg.temp[i], readFormat)
 		it.read = states[i].Read
 		if states[i].Next {
 			s.next, s.start = it, states[i].Start

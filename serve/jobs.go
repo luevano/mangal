@@ -241,10 +241,10 @@ func (a *API) StartDownload(ctx context.Context, request apiv1.StartDownloadRequ
 	}
 	var refs []core.ChapterRef
 	for _, r := range deref(b.ChapterRefs) {
-		refs = append(refs, core.ChapterRef{Number: r.Number, Title: deref(r.Title), URL: deref(r.Url)})
+		refs = append(refs, core.ChapterRef{Number: r.Number, Title: deref(r.Title), URL: deref(r.Url), Volume: deref(r.Volume)})
 	}
 	j, err := svc.Download(ctx, core.DownloadReq{Provider: b.Provider, MangaID: deref(b.MangaId), Query: deref(b.Query),
-		Selector: deref(b.Selector), Chapters: deref(b.Chapters), ChapterRefs: refs, Origin: jobOrigin(ctx),
+		Selector: deref(b.Selector), Chapters: deref(b.Chapters), ChapterRefs: refs, ByVolume: deref(b.ByVolume), Origin: jobOrigin(ctx),
 		AnilistID: anilistID, PreferProviderMetadata: preferProvider, Filter: filter, SearchMetadata: b.SearchMetadata})
 	if err != nil {
 		if !errors.Is(err, core.ErrNotFound) && !errors.Is(err, core.ErrInvalid) {

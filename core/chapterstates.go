@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"math"
+	"slices"
 
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client/selector"
@@ -21,6 +22,9 @@ type ChapterState struct {
 	// Next is the chapter reading continues with (NextChapter), Start true when it's
 	// also where reading starts (nothing before it is read).
 	Next, Start bool
+	// VolumeExtra: a download by volume gets it besides the missing ones (DownloadReq.ByVolume),
+	// its number being another volume's chapter in the library or the list.
+	VolumeExtra bool
 }
 
 // LibraryChapters are the library manga's downloaded chapters (s's: this machine's or a
@@ -56,6 +60,9 @@ func ProviderChapterStates(chapters []mangadata.Chapter, files ChapterFiles) []C
 	for _, d := range files.Downloads {
 		byNumber[d.Chapter] = d
 	}
+	available := func(ch mangadata.Chapter) bool { return ch.Info().Unavailable == "" }
+	extras := volumeExtras(chapters, files.Downloads, available, firstOfNumbers(chapters, available))
+	kept := libraryChaptersOf(files.Downloads)
 	states := make([]ChapterState, len(chapters))
 	positions := make([]selector.Position, len(chapters))
 	for i, ch := range chapters {
@@ -63,6 +70,15 @@ func ProviderChapterStates(chapters []mangadata.Chapter, files ChapterFiles) []C
 		positions[i] = selector.PositionOf(ch)
 		states[i].Reads, states[i].Read = files.Read.Get(positions[i].Volume, info.Number)
 		states[i].Download, states[i].Downloaded = byNumber[info.Number]
+		states[i].VolumeExtra = slices.Contains(extras, ch)
+		// kept in several chapters: this volume's file, none when it's one the library lacks
+		if len(kept[info.Number]) > 1 {
+			if own := ChapterDownloads(files.Downloads, positions[i].Volume, info.Number); len(own) != 0 {
+				states[i].Download = own[len(own)-1]
+			} else if slices.ContainsFunc(extras, func(o mangadata.Chapter) bool { return selector.PositionOf(o) == positions[i] }) {
+				states[i].Download, states[i].Downloaded = storage.Download{}, false
+			}
+		}
 		if info.Unavailable != "" {
 			positions[i].Number = float32(math.NaN())
 		}

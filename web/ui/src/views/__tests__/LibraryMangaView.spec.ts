@@ -504,7 +504,8 @@ describe('LibraryMangaView provider chapters', () => {
     expect((posts[0]!.body as { chapter_refs: unknown[] }).chapter_refs.length).toBe(2)
     expect(applied.result).toMatchObject({ summary: 'Queued: Berserk: chapters 2-3 (2)' })
     // only the ones ticked in the plan
-    spec.pick!.numbers = [3]
+    const third = (planned.plan!.detail as { found: { volume?: number }[] }).found[1]!
+    spec.pick!.positions = [`v${third.volume ?? 0}:3`]
     await spec.run(true, {})
     expect((posts[1]!.body as { chapter_refs: unknown[] }).chapter_refs).toMatchObject([
       { number: 3 }
