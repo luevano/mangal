@@ -330,6 +330,20 @@ func (a *API) MatchProviderManga(ctx context.Context, request apiv1.MatchProvide
 	})
 }
 
+// ListProviderMangaCovers implements apiv1.StrictServerInterface.
+func (a *API) ListProviderMangaCovers(ctx context.Context, request apiv1.ListProviderMangaCoversRequestObject) (apiv1.ListProviderMangaCoversResponseObject, error) {
+	return withClient(ctx, a, request.Provider, func(c *libmangal.Client) (apiv1.ListProviderMangaCoversResponseObject, error) {
+		covers, err := c.MangaCoversContext(ctx, request.Params.MangaId)
+		if errors.Is(err, libmangal.ErrMangaCoversUnsupported) {
+			return nil, badRequest("%s", err)
+		}
+		if err != nil {
+			return nil, providerError(err)
+		}
+		return append(apiv1.ListProviderMangaCovers200JSONResponse{}, covers...), nil
+	})
+}
+
 // ListProviderChapters implements apiv1.StrictServerInterface.
 func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProviderChaptersRequestObject) (apiv1.ListProviderChaptersResponseObject, error) {
 	return withClient(ctx, a, request.Provider, func(c *libmangal.Client) (apiv1.ListProviderChaptersResponseObject, error) {

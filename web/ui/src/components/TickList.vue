@@ -8,10 +8,10 @@ import SiteIcon from '@/components/SiteIcon.vue'
 const { t } = useI18n()
 const id = useId()
 
-// provider: the value's provider id, its icon before the label
+// provider, source: the value's provider or metadata site, its icon before the label
 const props = withDefaults(
   defineProps<{
-    options: { value: string; label: string; count?: number; provider?: string }[]
+    options: { value: string; label: string; count?: number; provider?: string; source?: string }[]
     off: string[]
     allNone?: boolean
   }>(),
@@ -67,7 +67,12 @@ function tick(v: string, on: boolean) {
         @change="tick(o.value, ($event.target as HTMLInputElement).checked)"
       />
       <span class="form-check-label me-auto"
-        ><SiteIcon v-if="o.provider" :provider="o.provider" class="me-1" />{{ o.label }}</span
+        ><SiteIcon
+          v-if="o.provider || o.source"
+          :provider="o.provider"
+          :source="o.source"
+          class="me-1"
+        />{{ o.label }}</span
       >
       <span v-if="o.count !== undefined" :id="`${id}-${i}`" class="count text-secondary">{{
         o.count

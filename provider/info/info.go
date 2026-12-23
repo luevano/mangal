@@ -106,6 +106,8 @@ type traits struct {
 	AvoidUnattended bool `toml:"avoid_unattended,omitempty"`
 	Hidden          bool `toml:"hidden,omitempty"`
 	MetadataLinks   bool `toml:"metadata_links,omitempty"`
+	// lua providers can't list covers
+	Covers bool `toml:"-"`
 }
 
 type alias struct {

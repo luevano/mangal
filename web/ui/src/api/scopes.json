@@ -77,6 +77,7 @@
   "GET /v1/providers/{provider}/chapters": "browse",
   "GET /v1/providers/{provider}/icon": "read",
   "GET /v1/providers/{provider}/manga": "browse",
+  "GET /v1/providers/{provider}/manga/covers": "browse",
   "GET /v1/providers/{provider}/manga/match": "browse",
   "GET /v1/providers/{provider}/pages": "browse",
   "GET /v1/providers/{provider}/pages/{page}": "browse",

@@ -60,11 +60,11 @@ func (a *API) AddLibraryCoverFrom(ctx context.Context, request apiv1.AddLibraryC
 		return nil, err
 	}
 	b := deref(request.Body)
-	cv, err := c.Covers.AddFrom(ctx, request.Id, core.CoverFrom{Source: b.Source, ID: b.Id, Query: deref(b.Query)})
+	res, err := c.Covers.AddFrom(ctx, request.Id, core.CoverFrom{Source: b.Source, ID: b.Id, Query: deref(b.Query), Covers: deref(b.Covers)})
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.AddLibraryCoverFrom200JSONResponse(apiconv.Cover(cv)), nil
+	return apiv1.AddLibraryCoverFrom200JSONResponse(apiconv.CoverFetch(res)), nil
 }
 
 // GetLibraryCoverFile implements apiv1.StrictServerInterface.

@@ -51,9 +51,10 @@ type Covers interface {
 	// Add keeps an uploaded cover (custom), not made active. The same bytes again are the
 	// cover they already are.
 	Add(ctx context.Context, manga int64, data []byte) (storage.Cover, error)
-	// AddFrom keeps the cover of another manga (a metadata site's, a provider's), not made
-	// active. The manga isn't linked to it.
-	AddFrom(ctx context.Context, manga int64, from CoverFrom) (storage.Cover, error)
+	// AddFrom keeps the cover (or the picked covers) of another manga, a metadata site's or a
+	// provider's, not made active. The manga isn't linked to it. The covers that failed are
+	// the warnings, an error when all did.
+	AddFrom(ctx context.Context, manga int64, from CoverFrom) (CoverFetch, error)
 	// SetPrecedence sets the manga's own precedence (config.ParseCoverPrecedence, "" for
 	// download.manga.cover_precedence).
 	SetPrecedence(ctx context.Context, manga int64, precedence string) (CoverList, error)
@@ -67,6 +68,9 @@ type CoverFrom struct {
 	ID string `json:"id"`
 	// Query finds it on a provider that can't get a manga by its id.
 	Query string `json:"query,omitempty"`
+	// Covers are the urls of the ones to keep, of those the provider lists for the manga
+	// (libmangal.MangaCoversProvider); none for the manga's cover.
+	Covers []string `json:"covers,omitempty"`
 }
 
 // CoverList is a library manga's covers.
@@ -78,9 +82,9 @@ type CoverList struct {
 	Default    string `json:"default"`
 }
 
-// CoverFetch is what a Fetch did.
+// CoverFetch is what a Fetch or an AddFrom did.
 type CoverFetch struct {
-	// Added are the new covers.
+	// Added are the new covers (AddFrom: with those the manga already had).
 	Added []storage.Cover `json:"added,omitempty"`
 	// Active is the cover made active, 0 when it stayed.
 	Active   int64    `json:"active,omitempty"`
@@ -139,53 +143,104 @@ func (l localCovers) Add(ctx context.Context, manga int64, data []byte) (storage
 	return c.addCover(ctx, m, CoverCustom, data)
 }
 
-func (l localCovers) AddFrom(ctx context.Context, manga int64, from CoverFrom) (storage.Cover, error) {
+func (l localCovers) AddFrom(ctx context.Context, manga int64, from CoverFrom) (CoverFetch, error) {
 	c := l.core
+	var res CoverFetch
 	m, err := c.manga(manga)
 	if err != nil {
-		return storage.Cover{}, err
+		return res, err
 	}
 	if from.Source == "" || from.ID == "" {
-		return storage.Cover{}, invalid("the source and its manga's id are needed")
+		return res, invalid("the source and its manga's id are needed")
 	}
 	if err := c.mangaFolder(m); err != nil {
-		return storage.Cover{}, err
+		return res, err
 	}
-	source := from.Source
-	var data []byte
-	if site, serr := client.ParseMetadataSource(source); serr == nil {
-		source = string(site.Code)
+	if site, serr := client.ParseMetadataSource(from.Source); serr == nil {
+		if len(from.Covers) != 0 {
+			return res, invalid("%s has one cover per manga", site.Name)
+		}
 		meta, err := c.env.BindMetadata(ctx, site.Code, from.ID)
 		if err != nil {
-			return storage.Cover{}, err
+			return res, err
 		}
 		if meta.Cover() == "" {
-			return storage.Cover{}, &NotFoundError{What: fmt.Sprintf("%s manga %s has no cover", site.Name, from.ID)}
+			return res, &NotFoundError{What: fmt.Sprintf("%s manga %s has no cover", site.Name, from.ID)}
 		}
-		if data, err = c.env.Cover(ctx, meta.Cover()); err != nil {
-			return storage.Cover{}, err
-		}
-	} else {
-		cl, release, err := c.Providers.Hold(ctx, source)
-		if errors.Is(err, client.ErrProviderNotFound) {
-			return storage.Cover{}, &NotFoundError{What: err.Error()}
-		}
+		data, err := c.env.Cover(ctx, meta.Cover())
 		if err != nil {
-			return storage.Cover{}, err
+			return res, err
 		}
-		defer release()
-		pm, err := selector.Find(ctx, client.Searcher(cl), from.ID, from.Query, "")
+		cv, err := c.addCover(ctx, m, string(site.Code), data)
 		if err != nil {
-			return storage.Cover{}, err
+			return res, err
 		}
-		if pm.Info().Cover == "" {
-			return storage.Cover{}, &NotFoundError{What: fmt.Sprintf("%q has no cover on %s", pm.Info().Title, source)}
-		}
-		if data, err = cl.MangaCoverContext(ctx, pm); err != nil {
-			return storage.Cover{}, err
-		}
+		res.Added = append(res.Added, cv)
+		return res, nil
 	}
-	return c.addCover(ctx, m, source, data)
+	cl, release, err := c.Providers.Hold(ctx, from.Source)
+	if errors.Is(err, client.ErrProviderNotFound) {
+		return res, &NotFoundError{What: err.Error()}
+	}
+	if err != nil {
+		return res, err
+	}
+	defer release()
+	source := cl.Info().ID
+	pm, err := selector.Find(ctx, client.Searcher(cl), from.ID, from.Query, "")
+	if err != nil {
+		return res, err
+	}
+	if len(from.Covers) == 0 {
+		if pm.Info().Cover == "" {
+			return res, &NotFoundError{What: fmt.Sprintf("%q has no cover on %s", pm.Info().Title, source)}
+		}
+		data, err := cl.MangaCoverContext(ctx, pm)
+		if err != nil {
+			return res, err
+		}
+		cv, err := c.addCover(ctx, m, source, data)
+		if err != nil {
+			return res, err
+		}
+		res.Added = append(res.Added, cv)
+		return res, nil
+	}
+	// only what the provider lists is downloaded, never a url as given
+	list, err := cl.MangaCoversContext(ctx, from.ID)
+	if errors.Is(err, libmangal.ErrMangaCoversUnsupported) {
+		return res, invalid("%s", err)
+	}
+	if err != nil {
+		return res, err
+	}
+	var errs []error
+	for _, url := range from.Covers {
+		cv, err := func() (storage.Cover, error) {
+			i := slices.IndexFunc(list, func(mc libmangal.MangaCover) bool { return mc.URL == url })
+			if i < 0 {
+				return storage.Cover{}, &NotFoundError{What: fmt.Sprintf("%q has no cover %s on %s", pm.Info().Title, url, source)}
+			}
+			data, err := cl.MangaCoverImageContext(ctx, pm, list[i])
+			if err != nil {
+				return storage.Cover{}, err
+			}
+			return c.addCover(ctx, m, source, data)
+		}()
+		if ctx.Err() != nil {
+			return res, ctx.Err()
+		}
+		if err != nil {
+			errs = append(errs, err)
+			res.Warnings = append(res.Warnings, err.Error())
+			continue
+		}
+		res.Added = append(res.Added, cv)
+	}
+	if len(res.Added) == 0 {
+		return CoverFetch{}, errors.Join(errs...)
+	}
+	return res, nil
 }
 
 // addCover keeps the image as a cover of the manga; the same bytes again are the cover they

@@ -16,10 +16,28 @@ const KEEP = 5 * 60_000
 const kept = new Map<string, { at: number; error: string; mangas: Manga[] }>()
 export const forgetSearches = () => kept.clear()
 
+const searchProvider = (provider: string, q: string, signal: AbortSignal): Promise<Manga[]> =>
+  ok(
+    client.GET('/v1/providers/{provider}/search', {
+      params: { path: { provider }, query: { q } },
+      signal
+    })
+  )
+export const searchSite = async (source: string, q: string, signal: AbortSignal) =>
+  (
+    await ok(
+      client.GET('/v1/metadata/{source}/search', {
+        params: { path: { source }, query: { q } },
+        signal
+      })
+    )
+  ).map((r): Manga => ({ id: r.id, title: r.title, cover: r.cover, url: r.url }))
+
 // useMultiSearch searches providers, one request each: every provider's results (by its id)
 // fill in as it answers, the ones before kept until then. A new search aborts the one before, searchOne only that provider's.
 // The same search again asks the site, any other takes what it answered in the last 5 minutes.
-export function useMultiSearch() {
+// ask: what asks one of them (a metadata site's search: searchSite)
+export function useMultiSearch(ask = searchProvider) {
   const results = ref<Record<string, ProviderResults>>({})
   const aborts = new Map<string, AbortController>()
   const last = new Map<string, string>()
@@ -43,12 +61,7 @@ export function useMultiSearch() {
     }
     const r = results.value[id]!
     try {
-      r.mangas = await ok(
-        client.GET('/v1/providers/{provider}/search', {
-          params: { path: { provider: id }, query: { q } },
-          signal: ctl.signal
-        })
-      )
+      r.mangas = await ask(id, q, ctl.signal)
     } catch (e) {
       if (ctl.signal.aborted) return
       r.error = errorMessage(e)

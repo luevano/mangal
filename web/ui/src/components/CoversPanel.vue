@@ -4,8 +4,8 @@ import { computed, ref, watch } from 'vue'
 import client, { fetchJSON, ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { coverFileURL } from '@/api/urls'
-import type { CoverList, LibraryCover } from '@/api/schemas'
-import CoverSearchDialog from '@/components/CoverSearchDialog.vue'
+import type { CoverFetch, CoverList, LibraryCover } from '@/api/schemas'
+import AddCoversDialog from '@/components/AddCoversDialog.vue'
 import CoverImg from '@/components/CoverImg.vue'
 import LoadState from '@/components/LoadState.vue'
 import ProviderName from '@/components/ProviderName.vue'
@@ -19,8 +19,8 @@ import { useStatus } from '@/stores/status'
 const { t } = useI18n()
 
 // a library manga's covers (MANGA-124): every one it had, kept in its folder's .covers/;
-// "Use this" makes one its cover file (a plan, undoable), Fetch asks every source again,
-// Upload keeps a custom one, the precedence says which new one a fetch makes the cover
+// "Use this" makes one its cover file (a plan, undoable), Add covers gets new ones (its
+// sources' at once, or picked), Upload keeps a custom one, the precedence says which new one a fetch makes the cover
 const props = defineProps<{ manga: number; title: string }>()
 // active: the cover.jpg's hash, after it changed
 const emit = defineEmits<{ active: [hash: string] }>()
@@ -51,12 +51,7 @@ function loaded(l: CoverList) {
   covers.data.value = l
 }
 
-async function fetchCovers() {
-  const r = await action.run(
-    () => ok(client.POST('/v1/library/mangas/{id}/covers/fetch', path.value)),
-    (r) => (r.added?.length ? t('covers.new_n', r.added.length) : t('covers.none_new'))
-  )
-  if (!r) return
+async function fetched(r: CoverFetch) {
   await covers.load()
   if (r.active) emit('active', covers.data.value?.covers.find((c) => c.id === r.active)?.hash ?? '')
 }
@@ -94,9 +89,9 @@ async function savePrecedence() {
   if (r) loaded(r)
 }
 
-const finding = ref(false)
+const adding = ref(false)
 async function useFound(c: LibraryCover) {
-  finding.value = false
+  adding.value = false
   await covers.load()
   use(c)
 }
@@ -118,24 +113,14 @@ function use(c: LibraryCover) {
   <div data-test="covers">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
       <button
-        v-if="st.allows('POST /v1/library/mangas/{id}/covers/fetch')"
-        class="btn btn-sm btn-outline-secondary"
-        data-test="fetch-covers"
-        :title="t('covers.fetch_tip')"
-        :disabled="action.busy.value"
-        @click="fetchCovers"
-      >
-        <i class="bi bi-arrow-repeat me-1" />{{ t('covers.fetch') }}
-      </button>
-      <button
         v-if="st.allows('POST /v1/library/mangas/{id}/covers/from')"
-        class="btn btn-sm btn-outline-secondary"
-        data-test="find-covers"
-        :title="t('covers.find.tip')"
+        class="opens btn btn-sm btn-outline-primary"
+        data-test="open-add-covers"
+        :title="t('covers.add.tip')"
         :disabled="action.busy.value"
-        @click="finding = true"
+        @click="adding = true"
       >
-        <i class="bi bi-search me-1" />{{ t('covers.find.button') }}
+        <i class="bi bi-plus-lg me-1" />{{ t('covers.add.button') }}
       </button>
       <template v-if="st.allows('POST /v1/library/mangas/{id}/covers')">
         <input
@@ -192,12 +177,13 @@ function use(c: LibraryCover) {
         </template>
       </div>
     </div>
-    <CoverSearchDialog
-      v-if="finding"
+    <AddCoversDialog
+      v-if="adding"
       :manga="manga"
       :title="title"
-      @close="finding = false"
-      @kept="covers.load()"
+      @close="adding = false"
+      @fetched="fetched"
+      @added="covers.load()"
       @use="useFound"
     />
     <LoadState

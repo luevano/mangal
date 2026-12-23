@@ -1177,6 +1177,9 @@ type CoverFetch struct {
 
 // CoverFromRequest defines model for CoverFromRequest.
 type CoverFromRequest struct {
+	// Covers the urls of the covers to keep, of those listProviderMangaCovers lists; without it the manga's cover
+	Covers *[]string `json:"covers,omitempty"`
+
 	// Id the source's id of the manga
 	Id string `json:"id"`
 
@@ -2686,6 +2689,9 @@ type ProviderManga struct {
 	Watch *int64 `json:"watch,omitempty"`
 }
 
+// ProviderMangaCover defines model for ProviderMangaCover.
+type ProviderMangaCover = libmangal.MangaCover
+
 // ProviderSetting defines model for ProviderSetting.
 type ProviderSetting = libmangal.ProviderSetting
 
@@ -4113,6 +4119,12 @@ type GetProviderMangaParams struct {
 
 	// Q a title to search when the provider can't get a manga by id
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// ListProviderMangaCoversParams defines parameters for ListProviderMangaCovers.
+type ListProviderMangaCoversParams struct {
+	// MangaId the provider's manga id
+	MangaId MangaIDRequiredParam `form:"manga_id" json:"manga_id"`
 }
 
 // MatchProviderMangaParams defines parameters for MatchProviderManga.

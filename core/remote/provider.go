@@ -121,8 +121,9 @@ type provider struct {
 }
 
 var (
-	_ libmangal.Provider          = (*provider)(nil)
-	_ libmangal.MangaByIDProvider = (*provider)(nil)
+	_ libmangal.Provider            = (*provider)(nil)
+	_ libmangal.MangaByIDProvider   = (*provider)(nil)
+	_ libmangal.MangaCoversProvider = (*provider)(nil)
 )
 
 func (p *provider) String() string               { return p.info.Name }
@@ -159,6 +160,14 @@ func (p *provider) MangaByID(ctx context.Context, id string) (mangadata.Manga, b
 		return nil, false, err
 	}
 	return list[0], true, nil
+}
+
+func (p *provider) MangaCovers(ctx context.Context, mangaID string) ([]libmangal.MangaCover, error) {
+	r, err := p.c.API.ListProviderMangaCoversWithResponse(ctx, p.info.ID, &apiv1.ListProviderMangaCoversParams{MangaId: mangaID})
+	if err != nil {
+		return nil, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
 }
 
 func (p *provider) list(ctx context.Context, m *manga) ([]apiv1.ProviderChapter, error) {

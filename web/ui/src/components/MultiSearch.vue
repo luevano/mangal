@@ -8,7 +8,9 @@ import type { Manga, Provider } from '@/api/schemas'
 import SearchBar from '@/components/SearchBar.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { onBeforeRouteLeave } from 'vue-router'
-import { useMultiSearch } from '@/composables/multiSearch'
+import { errorMessage } from '@/api/errors'
+import { loadMetadataSources, useMetadataSources } from '@/composables/metadataSources'
+import { searchSite, useMultiSearch } from '@/composables/multiSearch'
 import { useProviders } from '@/stores/providers'
 import { searchPicksKey, useSearchPicks } from '@/stores/searchPicks'
 
@@ -21,20 +23,25 @@ import { searchPicksKey, useSearchPicks } from '@/stores/searchPicks'
 // open: By id, in a line's own search (page).
 // only: that provider alone, without lines, searched right away; one: the provider whose own
 // search query is; goes: a pick opens the manga (the cards show the ›)
+// sites: the metadata sites instead, with the same lines; auto: the query is searched right away.
+// picked: provider/id, several when more than one can be; covers: a card of a provider that
+// lists its manga's covers gets a button for them (opened: the one whose are shown)
 const props = defineProps<{
   page?: boolean
   query?: string
   one?: string
   exclude?: string
   only?: string
-  picked?: string
+  picked?: string | string[]
   // the manga already in use (provider/id), marked; currentOff: it can't be picked again
   current?: string
   currentOff?: boolean
   goes?: boolean
   small?: boolean
-  // the caller searches more than providers: the box works with none asked
-  searchAlways?: boolean
+  sites?: boolean
+  auto?: boolean
+  covers?: boolean
+  opened?: string
   placeholder?: string
 }>()
 const emit = defineEmits<{
@@ -42,27 +49,48 @@ const emit = defineEmits<{
   input: [q: string]
   pick: [provider: string, manga: Manga]
   open: [provider: string, id: string]
+  covers: [provider: string, manga: Manga]
 }>()
-// bar: buttons after the search box; between: over the list; about, tools: a line's own
+// bar: buttons after the search box; between: over the list; about, tools: a line's own;
+// under: under what a line found
 defineSlots<{
   bar?(): unknown
   between?(): unknown
   about?(p: { provider: Provider }): unknown
   tools?(p: { provider: Provider }): unknown
+  under?(p: { provider: Provider }): unknown
 }>()
 
 const { t } = useI18n()
 const providers = useProviders()
 const picks = useSearchPicks()
-const picksKey = props.page ? searchPicksKey : picks.copy(searchPicksKey)
+const picksKey = props.page
+  ? searchPicksKey
+  : picks.copy(props.sites ? 'mangal.search.sites' : searchPicksKey)
+const isPicked = (key: string) =>
+  Array.isArray(props.picked) ? props.picked.includes(key) : props.picked === key
 const loadError = ref('')
 const input = ref(props.one ? '' : (props.query ?? ''))
 watch(input, (q) => emit('input', q))
-const { results, search, searchOne, clear, stop } = useMultiSearch()
+// a dialog's searches share their text
+watch(
+  () => props.query,
+  (q) => props.page || (input.value = q ?? '')
+)
+const { results, search, searchOne, clear, stop } = useMultiSearch(
+  props.sites ? searchSite : undefined
+)
 // the next page's code waits for the connections its searches hold
 if (props.page) onBeforeRouteLeave(stop)
-const listed = computed(() =>
-  providers.enabled.filter((p) => p.id !== props.exclude && (!props.only || p.id === props.only))
+const sources = props.sites ? useMetadataSources() : undefined
+const listed = computed<Provider[]>(() =>
+  sources
+    ? sources.value
+        .filter((s) => s.enabled)
+        .map((s) => ({ id: s.code, name: s.name, version: '', disabled: false }))
+    : providers.enabled.filter(
+        (p) => p.id !== props.exclude && (!props.only || p.id === props.only)
+      )
 )
 const isOn = (id: string) => !!props.only || picks.isOn(picksKey, id)
 const asked = computed(() => listed.value.filter((p) => isOn(p.id)))
@@ -70,7 +98,7 @@ const toggle = (id: string) =>
   picks.toggle(
     picksKey,
     id,
-    providers.list.map((p) => p.id)
+    (props.sites ? listed.value : providers.list).map((p) => p.id)
   )
 
 // a provider's own search, under its line (its 🔍 opens it, focused), one at a time
@@ -136,6 +164,15 @@ function follow() {
 }
 
 onMounted(async () => {
+  if (props.sites) {
+    try {
+      await loadMetadataSources()
+    } catch (e) {
+      loadError.value = errorMessage(e)
+    }
+    if (props.auto && input.value.trim()) submit(input.value)
+    return
+  }
   await providers.load()
   if (providers.error) loadError.value = providers.error
   else if (props.only && !listed.value.length)
@@ -154,10 +191,11 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
     narrow
     :small="small"
     :class="{ 'mb-2': small }"
-    :disabled="!asked.length && !searchAlways"
+    :disabled="!asked.length"
     :picks="only ? undefined : picksKey"
     :pick-ids="listed.map((p) => p.id)"
-    history="mangas"
+    :pick-sites="sites"
+    :history="sites ? 'metadata' : 'mangas'"
     :placeholder="placeholder ?? (only ? undefined : t('providers.search_placeholder'))"
     @submit="submit"
   >
@@ -174,8 +212,13 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
       data-test="provider"
     >
       <div class="provider-line">
-        <span class="provider-name text-truncate" :title="`${p.name} ${p.version ?? ''} · ${p.id}`"
-          ><SiteIcon :provider="p.id" class="me-1" /><span class="fw-semibold">{{ p.name }}</span>
+        <span
+          class="provider-name text-truncate"
+          :title="sites ? p.name : `${p.name} ${p.version ?? ''} · ${p.id}`"
+          ><SiteIcon v-bind="sites ? { source: p.id } : { provider: p.id }" class="me-1" /><span
+            class="fw-semibold"
+            >{{ p.name }}</span
+          >
           <small v-if="page" class="text-secondary ms-1">{{ p.version }}</small></span
         >
         <slot name="about" :provider="p"><span class="provider-about" /></slot>
@@ -252,7 +295,7 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
             <SearchBar
               v-model="queries[p.id]"
               small
-              history="mangas"
+              :history="sites ? 'metadata' : 'mangas'"
               class="mt-2"
               :placeholder="t('providers.search_one', { name: p.name })"
               :data-test="`search-${p.id}`"
@@ -290,22 +333,26 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
                 v-for="m in results[p.id]!.mangas"
                 :key="m.id"
                 :manga="m"
-                :picked="picked === `${p.id}/${m.id}`"
+                :picked="isPicked(`${p.id}/${m.id}`)"
                 :current="current === `${p.id}/${m.id}`"
                 :off="currentOff && current === `${p.id}/${m.id}`"
                 :goes="goes"
                 :page="
-                  goes
+                  goes || sites
                     ? undefined
                     : { name: 'provider-manga', params: { provider: p.id, manga: m.id } }
                 "
+                :covers="covers && p.traits?.covers"
+                :covers-open="opened === `${p.id}/${m.id}`"
                 data-test="multi-result"
+                @covers="emit('covers', p.id, m)"
                 @click="(currentOff && current === `${p.id}/${m.id}`) || emit('pick', p.id, m)"
               />
             </div>
           </div>
         </div>
       </Transition>
+      <slot name="under" :provider="p" />
     </div>
   </div>
 </template>

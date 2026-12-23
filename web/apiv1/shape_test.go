@@ -28,6 +28,7 @@ var update = flag.Bool("update", false, "rewrite testdata/shapes.golden")
 // without a spec diff.
 var xGoTypes = map[string]reflect.Type{
 	"i18n.Msg":                  reflect.TypeFor[i18n.Msg](),
+	"libmangal.MangaCover":      reflect.TypeFor[libmangal.MangaCover](),
 	"core.CheckRun":             reflect.TypeFor[core.CheckRun](),
 	"core.ProviderStatus":       reflect.TypeFor[core.ProviderStatus](),
 	"core.Watch":                reflect.TypeFor[core.Watch](),
