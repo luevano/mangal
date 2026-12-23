@@ -46,15 +46,25 @@ type Volumes interface {
 	ChapterSources(ctx context.Context, manga int64, chapters []VolumeChapterRef, check bool) (ChapterSources, error)
 	// Set sets a volume's title and main cover.
 	Set(ctx context.Context, manga int64, v storage.VolumeInfo) (VolumeList, error)
-	// SetCover sets the volume a cover is of, 0 for the whole manga's.
-	SetCover(ctx context.Context, manga, cover int64, volume float32) (VolumeList, error)
+	// SetCover sets the volume a cover is of, its language and its type.
+	SetCover(ctx context.Context, manga, cover int64, tags CoverTags) (VolumeList, error)
 	// FetchCovers keeps the covers of the volumes that have none (of the given ones, else of
 	// every one the site has a cover for), from the first of the manga's providers that lists
-	// them; in one edition's language, the one with the most.
+	// them; in one edition's language (the manga's picked one, VolumeFrom.Locale, else the one
+	// with the most). With a picked one, a volume that only has other languages' covers gets
+	// its own too.
 	FetchCovers(ctx context.Context, manga int64, volumes []float32) (CoverFetch, error)
 	// SetLayout sets the manga's own layout, nil for the default. Nothing moves until it's
 	// applied (LayoutReq) or, when automatic, the next download.
 	SetLayout(ctx context.Context, manga int64, l *Layout) (VolumeList, error)
+}
+
+// CoverTags are what's set of a cover, nil leaves one as it is. Volume 0 is the whole
+// manga's, "" no language or type.
+type CoverTags struct {
+	Volume *float32
+	Locale *string
+	Kind   *string
 }
 
 // VolumeChapterRef is a chapter by its number, and the volume its site has it in when the
@@ -68,6 +78,8 @@ type VolumeChapterRef struct {
 type VolumeFrom struct {
 	Provider string `json:"provider,omitempty"`
 	ID       string `json:"id,omitempty"`
+	// Locale is the language to get the volume covers in ("ja"), "" for the site's default.
+	Locale string `json:"locale,omitempty"`
 }
 
 // Layout is how a manga's files are laid out by volume.
@@ -203,6 +215,8 @@ type VolumeLookup struct {
 	// Covers is how many volume covers it added; CoversError why it couldn't.
 	Covers      int    `json:"covers"`
 	CoversError string `json:"covers_error,omitempty"`
+	// CoversOther is how many of them aren't in the picked language, the site lacking it.
+	CoversOther int `json:"covers_other,omitempty"`
 }
 
 // VolumeTagPlan is what setting the volume of chapters would do.
@@ -242,8 +256,9 @@ type VolumeSource struct {
 	Chapters   int `json:"chapters"`
 	Matched    int `json:"matched"`
 	Downloaded int `json:"downloaded"`
-	// Covers is how many volumes it has a cover of.
-	Covers int `json:"covers"`
+	// Covers is how many volumes it has a cover of, Locales the languages of its covers.
+	Covers  int      `json:"covers"`
+	Locales []string `json:"locales,omitempty"`
 }
 
 // SourceVolume is a volume as a site has it.
@@ -252,8 +267,10 @@ type SourceVolume struct {
 	Chapters []float32 `json:"chapters"`
 	// Downloaded is how many of them the library has.
 	Downloaded int `json:"downloaded"`
-	// Cover is its image's url, a small one when the site has it.
-	Cover string `json:"cover,omitempty"`
+	// Cover is its image's url, a small one when the site has it; ByLocale the one of each
+	// language.
+	Cover    string            `json:"cover,omitempty"`
+	ByLocale map[string]string `json:"by_locale,omitempty"`
 }
 
 type localVolumes struct{ core *Core }
@@ -641,13 +658,30 @@ func (v localVolumes) Source(ctx context.Context, manga int64, from VolumeFrom) 
 		}
 		out.Chapters++
 	}
-	covers, err := c.volumeCovers(ctx, from, func(n float32) bool { return need[n] })
+	all, err := c.siteCovers(ctx, from)
 	if err != nil && !errors.Is(err, libmangal.ErrMangaCoversUnsupported) {
 		if ctx.Err() != nil {
 			return out, ctx.Err()
 		}
 		log.Warn("covers of %s %q: %s", from.Provider, from.ID, err)
 	}
+	covers := pickCovers(all, "", func(n float32) bool { return need[n] })
+	for _, mc := range all {
+		e := byNumber[coverVolume(mc.Volume)]
+		if e == nil || mc.Locale == "" {
+			continue
+		}
+		if e.ByLocale == nil {
+			e.ByLocale = map[string]string{}
+		}
+		if e.ByLocale[mc.Locale] == "" {
+			e.ByLocale[mc.Locale] = cmp.Or(mc.Thumbnail, mc.URL)
+		}
+		if !slices.Contains(out.Locales, mc.Locale) {
+			out.Locales = append(out.Locales, mc.Locale)
+		}
+	}
+	slices.Sort(out.Locales)
 	for _, n := range slices.Sorted(maps.Keys(byNumber)) {
 		if cv, ok := covers[n]; ok {
 			byNumber[n].Cover = cmp.Or(cv.Thumbnail, cv.URL)
@@ -683,7 +717,7 @@ func ownSources(m storage.Manga) []VolumeFrom {
 	out := []VolumeFrom{}
 	for _, s := range m.Sources {
 		if s.Gone.IsZero() {
-			out = append(out, VolumeFrom{s.Provider, s.MangaID})
+			out = append(out, VolumeFrom{Provider: s.Provider, ID: s.MangaID})
 		}
 	}
 	return out
@@ -707,14 +741,27 @@ func (v localVolumes) Set(ctx context.Context, manga int64, info storage.VolumeI
 	return v.List(ctx, manga)
 }
 
-func (v localVolumes) SetCover(ctx context.Context, manga, cover int64, volume float32) (VolumeList, error) {
-	if volume < 0 {
-		return VolumeList{}, invalid("volume %g: 0 for the whole manga, or its number", volume)
+func (v localVolumes) SetCover(ctx context.Context, manga, cover int64, tags CoverTags) (VolumeList, error) {
+	if tags.Volume != nil && *tags.Volume < 0 {
+		return VolumeList{}, invalid("volume %g: 0 for the whole manga, or its number", *tags.Volume)
 	}
 	if _, _, err := v.core.cover(manga, cover); err != nil {
 		return VolumeList{}, err
 	}
-	if err := v.core.env.Storage.Library().SetCoverVolume(manga, cover, volume, true); err != nil {
+	lib := v.core.env.Storage.Library()
+	if tags.Volume != nil {
+		if err := lib.SetCoverVolume(manga, cover, *tags.Volume, true); err != nil {
+			return VolumeList{}, err
+		}
+	}
+	trimmed := func(s *string, f func(string) string) *string {
+		if s == nil {
+			return nil
+		}
+		return new(f(strings.TrimSpace(*s)))
+	}
+	// sites write their languages in lower case
+	if err := lib.SetCoverTags(manga, cover, trimmed(tags.Locale, strings.ToLower), trimmed(tags.Kind, func(s string) string { return s })); err != nil {
 		return VolumeList{}, err
 	}
 	return v.List(ctx, manga)
@@ -730,18 +777,25 @@ func (v localVolumes) FetchCovers(ctx context.Context, manga int64, wanted []flo
 	if err != nil {
 		return CoverFetch{}, err
 	}
-	had := map[float32]bool{}
+	locale := mv.layout.From.Locale
+	had, inLocale := map[float32]bool{}, map[float32]bool{}
 	for _, e := range mv.list.Volumes {
 		had[e.Number] = len(e.Covers) != 0
+	}
+	for _, cv := range mv.covers {
+		if locale != "" && cv.Locale == locale {
+			inLocale[cv.Volume] = true
+		}
 	}
 	// every volume the site has a cover for, those with nothing downloaded too; a "1.2" no
 	// chapter is in is another edition's cover, not a volume
 	need := func(n float32) bool {
+		missing := !had[n] || locale != "" && !inLocale[n]
 		if len(wanted) != 0 {
-			return n > 0 && !had[n] && slices.Contains(wanted, n)
+			return n > 0 && missing && slices.Contains(wanted, n)
 		}
 		_, known := had[n]
-		return n > 0 && !had[n] && (known || n == float32(int(n)))
+		return n > 0 && missing && (known || n == float32(int(n)))
 	}
 	var tries []VolumeFrom
 	if mv.layout.From != (VolumeFrom{}) {
@@ -749,8 +803,9 @@ func (v localVolumes) FetchCovers(ctx context.Context, manga int64, wanted []flo
 	}
 	tries = append(tries, ownSources(m)...)
 	var errs []error
+	listed := false
 	for _, t := range tries {
-		covers, err := c.volumeCovers(ctx, t, need)
+		all, err := c.siteCovers(ctx, t)
 		if ctx.Err() != nil {
 			return CoverFetch{}, ctx.Err()
 		}
@@ -761,6 +816,10 @@ func (v localVolumes) FetchCovers(ctx context.Context, manga int64, wanted []flo
 			errs = append(errs, err)
 			continue
 		}
+		covers := pickCovers(all, locale, need)
+		// a volume that has a cover only wants one in the picked language, never another
+		maps.DeleteFunc(covers, func(n float32, mc libmangal.MangaCover) bool { return had[n] && mc.Locale != locale })
+		listed = listed || len(pickCovers(all, "", func(n float32) bool { return n > 0 })) != 0
 		if len(covers) == 0 {
 			continue
 		}
@@ -768,25 +827,39 @@ func (v localVolumes) FetchCovers(ctx context.Context, manga int64, wanted []flo
 		for _, n := range slices.Sorted(maps.Keys(covers)) {
 			urls = append(urls, covers[n].URL)
 		}
-		return c.Covers.AddFrom(ctx, manga, CoverFrom{Source: t.Provider, ID: t.ID, Query: m.Title, Covers: urls})
+		res, err := c.Covers.AddFrom(ctx, manga, CoverFrom{Source: t.Provider, ID: t.ID, Query: m.Title, Covers: urls})
+		if locale != "" {
+			for _, cv := range res.Added {
+				if cv.Locale != locale {
+					res.Other++
+				}
+			}
+		}
+		return res, err
 	}
 	if len(errs) != 0 {
 		return CoverFetch{}, errors.Join(errs...)
 	}
+	// a site has volume covers, only none that is wanted
+	if listed {
+		return CoverFetch{}, nil
+	}
 	return CoverFetch{}, &NotFoundError{What: fmt.Sprintf("no provider of %q has covers for its volumes: add them from another manga", m.Title)}
 }
 
-// volumeCovers are the site's covers of the volumes, one each.
-func (c *Core) volumeCovers(ctx context.Context, from VolumeFrom, need func(float32) bool) (map[float32]libmangal.MangaCover, error) {
+// siteCovers are the covers the site lists for its manga.
+func (c *Core) siteCovers(ctx context.Context, from VolumeFrom) ([]libmangal.MangaCover, error) {
 	cl, release, err := c.Providers.Hold(ctx, from.Provider)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	list, err := cl.MangaCoversContext(ctx, from.ID)
-	if err != nil {
-		return nil, err
-	}
+	return cl.MangaCoversContext(ctx, from.ID)
+}
+
+// pickCovers are the covers of the needed volumes, one each: the locale's, else (and for a
+// volume it lacks) that of the edition with the most.
+func pickCovers(list []libmangal.MangaCover, locale string, need func(float32) bool) map[float32]libmangal.MangaCover {
 	byLocale := map[string]map[float32]libmangal.MangaCover{}
 	var locales []string
 	for _, mc := range list {
@@ -802,8 +875,16 @@ func (c *Core) volumeCovers(ctx context.Context, from VolumeFrom, need func(floa
 			byLocale[mc.Locale][n] = mc
 		}
 	}
-	// the most complete edition, the others for what it lacks
-	slices.SortStableFunc(locales, func(a, b string) int { return cmp.Compare(len(byLocale[b]), len(byLocale[a])) })
+	// the wanted one, then the most complete edition, the others for what it lacks
+	wanted := func(l string) int {
+		if locale != "" && l == locale {
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(locales, func(a, b string) int {
+		return cmp.Or(cmp.Compare(wanted(b), wanted(a)), cmp.Compare(len(byLocale[b]), len(byLocale[a])))
+	})
 	picked := map[float32]libmangal.MangaCover{}
 	for _, l := range locales {
 		for n, mc := range byLocale[l] {
@@ -812,7 +893,7 @@ func (c *Core) volumeCovers(ctx context.Context, from VolumeFrom, need func(floa
 			}
 		}
 	}
-	return picked, nil
+	return picked
 }
 
 func (v localVolumes) SetLayout(ctx context.Context, manga int64, l *Layout) (VolumeList, error) {
@@ -854,7 +935,7 @@ func (v localVolumes) Lookup(ctx context.Context, manga int64, from VolumeFrom) 
 	if found != 0 {
 		var none *NotFoundError
 		if added, err := v.FetchCovers(ctx, manga, nil); err == nil {
-			out.Covers = len(added.Added)
+			out.Covers, out.CoversOther = len(added.Added), added.Other
 		} else if !errors.As(err, &none) {
 			out.CoversError = err.Error()
 		}

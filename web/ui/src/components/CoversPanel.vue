@@ -1,20 +1,23 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import client, { fetchJSON, ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { coverFileURL } from '@/api/urls'
 import type { CoverFetch, CoverList, LibraryCover } from '@/api/schemas'
 import AddCoversDialog from '@/components/AddCoversDialog.vue'
 import CoverImg from '@/components/CoverImg.vue'
+import FilterBox from '@/components/FilterBox.vue'
 import FormModal from '@/components/FormModal.vue'
 import LoadState from '@/components/LoadState.vue'
 import ProviderName from '@/components/ProviderName.vue'
+import TickList from '@/components/TickList.vue'
 import TimeText from '@/components/TimeText.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { byQuality, num, size, sourceNames } from '@/composables/format'
 import { usePlan } from '@/stores/plan'
+import { useProviders } from '@/stores/providers'
 import { useStatus } from '@/stores/status'
 
 const { t } = useI18n()
@@ -28,6 +31,8 @@ const emit = defineEmits<{ active: [hash: string] }>()
 const st = useStatus()
 const plan = usePlan()
 const action = useAction()
+const providers = useProviders()
+void providers.load()
 const canSetVolume = computed(() => st.allows('PUT /v1/library/mangas/{id}/covers/volume'))
 const path = computed(() => ({ params: { path: { id: props.manga } } }))
 const covers = useLoad(
@@ -44,6 +49,38 @@ const sorted = computed(() => {
     return list.sort((a, b) => (a.volume ?? 0) - (b.volume ?? 0) || byQuality(a, b))
   return list
 })
+
+// languages and types to tick, each shown only when this manga's covers differ in it
+const text = ref('')
+const off = reactive({ locale: [] as string[], kind: [] as string[] })
+const facets = computed(() =>
+  (['locale', 'kind'] as const)
+    .map((key) => {
+      const counts = new Map<string, number>()
+      for (const c of covers.data.value?.covers ?? [])
+        counts.set(c[key] ?? '', (counts.get(c[key] ?? '') ?? 0) + 1)
+      const options = [...counts.keys()]
+        .sort()
+        .map((value) => ({ value, label: value || t('covers.unset'), count: counts.get(value) }))
+      return { key, title: t(key === 'locale' ? 'covers.language' : 'covers.type'), options }
+    })
+    .filter((f) => f.options.length > 1)
+)
+const shown = computed(() => {
+  if (!facets.value.length) return sorted.value
+  const q = text.value.trim().toLowerCase()
+  return sorted.value.filter(
+    (c) =>
+      facets.value.every((f) => !off[f.key].includes(c[f.key] ?? '')) &&
+      `${sourceName(c) || providers.name(c.source)} ${c.locale ?? ''} ${c.kind ?? ''}`
+        .toLowerCase()
+        .includes(q)
+  )
+})
+function clearFilter() {
+  off.locale = []
+  off.kind = []
+}
 
 const precedence = ref('')
 const order = ref('')
@@ -102,24 +139,32 @@ async function savePrecedence() {
   if (r) loaded(r)
 }
 
-// the volume a cover is of
-const volumeOf = ref<LibraryCover>()
-const volume = ref<number | ''>('')
-function openVolume(c: LibraryCover) {
-  volume.value = c.volume ?? ''
-  volumeOf.value = c
+// the volume, language and type of a cover
+const tagging = ref<LibraryCover>()
+const tags = reactive({ volume: '' as number | '', locale: '', kind: '' })
+function openTags(c: LibraryCover) {
+  Object.assign(tags, { volume: c.volume ?? '', locale: c.locale ?? '', kind: c.kind ?? '' })
+  tagging.value = c
 }
-async function saveVolume() {
+async function saveTags() {
+  const c = tagging.value!
+  const volume = Number(tags.volume) || 0
   const r = await action.run(() =>
     ok(
       client.PUT('/v1/library/mangas/{id}/covers/volume', {
         ...path.value,
-        body: { cover: volumeOf.value!.id, volume: Number(volume.value) || 0 }
+        // a volume left as it was isn't marked as set by hand
+        body: {
+          cover: c.id,
+          volume: volume === (c.volume ?? 0) ? undefined : volume,
+          locale: tags.locale,
+          kind: tags.kind
+        }
       })
     )
   )
   if (!r) return
-  volumeOf.value = undefined
+  tagging.value = undefined
   await covers.load()
 }
 
@@ -188,6 +233,19 @@ const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
         <option value="quality">{{ t('covers.sort.quality') }}</option>
         <option value="volume">{{ t('covers.sort.volume') }}</option>
       </select>
+      <FilterBox
+        v-if="facets.length"
+        v-model="text"
+        style="width: 20rem"
+        :fields="t('covers.filter_fields')"
+        :active="facets.filter((f) => off[f.key].length).length"
+        @clear="clearFilter"
+      >
+        <div v-for="f in facets" :key="f.key" :data-test="`cover-filter-${f.key}`">
+          <h6 class="dropdown-header px-0">{{ f.title }}</h6>
+          <TickList :options="f.options" :off="off[f.key]" @set="(v) => (off[f.key] = v)" />
+        </div>
+      </FilterBox>
       <div
         v-if="covers.data.value && st.allows('PUT /v1/library/mangas/{id}/covers/precedence')"
         class="d-flex align-items-center gap-1 ms-auto small"
@@ -235,24 +293,50 @@ const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
       @use="useFound"
     />
     <FormModal
-      :title="t('covers.volume_title')"
-      :open="!!volumeOf"
+      :title="t('covers.tags_title')"
+      :open="!!tagging"
       :submit-text="t('plan.verb.set')"
       :busy="action.busy.value"
       data-test="cover-volume-dialog"
-      @close="volumeOf = undefined"
-      @submit="saveVolume"
+      @close="tagging = undefined"
+      @submit="saveTags"
     >
-      <label class="form-label small" for="cover-volume">{{ t('covers.volume_field') }}</label>
+      <label class="form-label small mb-1" for="cover-volume">{{ t('covers.volume_field') }}</label>
       <input
         id="cover-volume"
-        v-model="volume"
+        v-model="tags.volume"
         type="number"
         min="0"
         step="any"
-        class="form-control form-control-sm"
+        class="form-control form-control-sm mb-2"
         data-test="cover-volume-number"
       />
+      <label class="form-label small mb-1" for="cover-locale">{{
+        t('covers.language_field')
+      }}</label>
+      <input
+        id="cover-locale"
+        v-model.trim="tags.locale"
+        list="cover-locales"
+        autocomplete="off"
+        class="form-control form-control-sm mb-2"
+        data-test="cover-locale"
+      />
+      <datalist id="cover-locales">
+        <option v-for="l in covers.data.value?.locales" :key="l" :value="l" />
+      </datalist>
+      <label class="form-label small mb-1" for="cover-kind">{{ t('covers.type_field') }}</label>
+      <input
+        id="cover-kind"
+        v-model.trim="tags.kind"
+        list="cover-kinds"
+        autocomplete="off"
+        class="form-control form-control-sm"
+        data-test="cover-kind"
+      />
+      <datalist id="cover-kinds">
+        <option v-for="k in covers.data.value?.kinds" :key="k" :value="k" />
+      </datalist>
     </FormModal>
     <LoadState
       :loading="covers.loading.value && !covers.data.value"
@@ -261,7 +345,7 @@ const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
       :empty-text="t('covers.none')"
     />
     <div class="row row-cols-3 row-cols-sm-4 row-cols-md-6 row-cols-xl-8 g-2">
-      <div v-for="c in sorted" :key="c.id" class="col" data-test="cover">
+      <div v-for="c in shown" :key="c.id" class="col" data-test="cover">
         <div
           class="card h-100"
           :class="{ 'border-primary': c.active, 'border-warning-subtle': !c.active && whole(c) }"
@@ -289,10 +373,24 @@ const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
               ]"
               :title="canSetVolume ? t('covers.volume_tip') : undefined"
               data-test="cover-volume"
-              @click="canSetVolume && openVolume(c)"
+              @click="canSetVolume && openTags(c)"
               >{{
                 c.volume ? t('volumes.volume', { n: num(c.volume) }) : t('covers.whole_manga')
               }}</component
+            >
+            <span
+              v-if="c.locale"
+              class="badge text-bg-light border me-1"
+              :title="t('covers.language')"
+              data-test="cover-language"
+              >{{ c.locale }}</span
+            >
+            <span
+              v-if="c.kind"
+              class="badge text-bg-light border me-1 text-truncate mw-100"
+              :title="t('covers.type')"
+              data-test="cover-type"
+              >{{ c.kind }}</span
             >
             <span v-if="c.active" class="badge text-bg-primary" data-test="active-cover">{{
               t('covers.in_use')

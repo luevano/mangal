@@ -23,6 +23,9 @@ var (
 	libraryVolumeLookupArgs struct {
 		From core.VolumeFrom
 	}
+	libraryVolumeCoverArgs struct {
+		Locale, Kind string
+	}
 	libraryVolumeSetArgs struct {
 		Title string
 		Cover int64
@@ -51,7 +54,12 @@ func init() {
 	f := libraryVolumeLookupCmd.Flags()
 	f.StringVar(&libraryVolumeLookupArgs.From.Provider, "from", "", "Look them up on this provider's manga (--manga-id) instead of the library manga's own, and remember it")
 	f.StringVar(&libraryVolumeLookupArgs.From.ID, "manga-id", "", "The manga's id on the --from provider")
+	f.StringVar(&libraryVolumeLookupArgs.From.Locale, "locale", "", "With --from: get the volume covers in this language (ja, pt-br), and remember it")
 	libraryVolumeLookupCmd.MarkFlagsRequiredTogether("from", "manga-id")
+
+	f = libraryVolumeCoverCmd.Flags()
+	f.StringVar(&libraryVolumeCoverArgs.Locale, "locale", "", `The cover's language (ja, pt-br), "" for none`)
+	f.StringVar(&libraryVolumeCoverArgs.Kind, "kind", "", `The cover's type, free text (special, deluxe), "" for none`)
 
 	f = libraryVolumeSetCmd.Flags()
 	f.StringVar(&libraryVolumeSetArgs.Title, "title", "", "The volume's title")
@@ -424,8 +432,8 @@ var libraryVolumeSetCmd = &cobra.Command{
 
 var libraryVolumeCoverCmd = &cobra.Command{
 	Use:     "cover <id> <cover> <volume>",
-	Short:   `Set the volume a cover is of (a number from "mangal library cover ls"), 0 for the whole manga's`,
-	Example: "  mangal library volume cover 12 41 3",
+	Short:   `Set the volume, language and type of a cover (a number from "mangal library cover ls"), volume 0 for the whole manga's`,
+	Example: "  mangal library volume cover 12 41 3\n  mangal library volume cover 12 41 3 --locale ja --kind deluxe",
 	Args:    cobra.ExactArgs(3),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cover, err := strconv.ParseInt(args[1], 10, 64)
@@ -440,7 +448,14 @@ var libraryVolumeCoverCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		list, err := svc.Volumes.SetCover(cmd.Context(), id, cover, volume)
+		tags := core.CoverTags{Volume: &volume}
+		if cmd.Flags().Changed("locale") {
+			tags.Locale = &libraryVolumeCoverArgs.Locale
+		}
+		if cmd.Flags().Changed("kind") {
+			tags.Kind = &libraryVolumeCoverArgs.Kind
+		}
+		list, err := svc.Volumes.SetCover(cmd.Context(), id, cover, tags)
 		if err != nil {
 			return err
 		}

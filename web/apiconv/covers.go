@@ -24,6 +24,12 @@ func Cover(c storage.Cover) apiv1.LibraryCover {
 	if c.VolumeManual {
 		out.VolumeManual = &c.VolumeManual
 	}
+	if c.Locale != "" {
+		out.Locale = &c.Locale
+	}
+	if c.Kind != "" {
+		out.Kind = &c.Kind
+	}
 	return out
 }
 
@@ -31,7 +37,7 @@ func Cover(c storage.Cover) apiv1.LibraryCover {
 func CoverOf(manga int64, c apiv1.LibraryCover) storage.Cover {
 	return storage.Cover{ID: c.Id, Manga: manga, Source: c.Source, File: c.File, Hash: c.Hash, PHash: deref(c.Phash), Size: c.Size,
 		Width: deref(c.Width), Height: deref(c.Height), Added: c.Added, Active: deref(c.Active),
-		Volume: deref(c.Volume), VolumeManual: deref(c.VolumeManual)}
+		Volume: deref(c.Volume), VolumeManual: deref(c.VolumeManual), Locale: deref(c.Locale), Kind: deref(c.Kind)}
 }
 
 // CoverList is a library manga's covers as the API answers them.
@@ -43,12 +49,18 @@ func CoverList(l core.CoverList) apiv1.CoverList {
 	if l.Precedence != "" {
 		out.Precedence = &l.Precedence
 	}
+	if len(l.Locales) != 0 {
+		out.Locales = &l.Locales
+	}
+	if len(l.Kinds) != 0 {
+		out.Kinds = &l.Kinds
+	}
 	return out
 }
 
 // CoverListOf is the API's covers of a library manga.
 func CoverListOf(l apiv1.CoverList) core.CoverList {
-	out := core.CoverList{Manga: l.Manga, Covers: make([]storage.Cover, len(l.Covers)), Precedence: deref(l.Precedence), Default: l.Default}
+	out := core.CoverList{Manga: l.Manga, Covers: make([]storage.Cover, len(l.Covers)), Precedence: deref(l.Precedence), Default: l.Default, Locales: deref(l.Locales), Kinds: deref(l.Kinds)}
 	for i, c := range l.Covers {
 		out.Covers[i] = CoverOf(l.Manga, c)
 	}
@@ -71,12 +83,15 @@ func CoverFetch(f core.CoverFetch) apiv1.CoverFetch {
 	if len(f.Warnings) != 0 {
 		out.Warnings = &f.Warnings
 	}
+	if f.Other != 0 {
+		out.Other = &f.Other
+	}
 	return out
 }
 
 // CoverFetchOf is the API's cover fetch of the library manga.
 func CoverFetchOf(manga int64, f apiv1.CoverFetch) core.CoverFetch {
-	out := core.CoverFetch{Active: deref(f.Active), Warnings: deref(f.Warnings)}
+	out := core.CoverFetch{Active: deref(f.Active), Warnings: deref(f.Warnings), Other: deref(f.Other)}
 	for _, c := range deref(f.Added) {
 		out.Added = append(out.Added, CoverOf(manga, c))
 	}

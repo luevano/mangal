@@ -365,7 +365,7 @@ var carryOver = []string{
 	`CREATE TEMP TABLE carry_tags AS SELECT * FROM main.chapter_volumes`,
 	`CREATE TEMP TABLE carry_strays AS SELECT * FROM main.volume_strays`,
 	`CREATE TEMP TABLE carry_volumes AS SELECT * FROM main.volumes`,
-	`CREATE TEMP TABLE carry_covers AS SELECT manga, file, volume, volume_manual FROM main.covers`,
+	`CREATE TEMP TABLE carry_covers AS SELECT manga, file, volume, volume_manual, locale, kind FROM main.covers`,
 }
 
 var carryBack = []string{
@@ -375,7 +375,7 @@ var carryBack = []string{
 	`DELETE FROM main.volumes WHERE manga IN (SELECT id FROM temp.carry_mangas)`,
 	`INSERT INTO main.chapter_volumes SELECT * FROM temp.carry_tags WHERE manga IN (SELECT id FROM main.library_mangas)`,
 	`INSERT INTO main.volumes SELECT * FROM temp.carry_volumes WHERE manga IN (SELECT id FROM main.library_mangas)`,
-	`UPDATE main.covers SET (volume, volume_manual) = (SELECT c.volume, c.volume_manual FROM temp.carry_covers c WHERE c.manga = covers.manga AND c.file = covers.file)
+	`UPDATE main.covers SET (volume, volume_manual, locale, kind) = (SELECT c.volume, c.volume_manual, c.locale, c.kind FROM temp.carry_covers c WHERE c.manga = covers.manga AND c.file = covers.file)
 WHERE EXISTS (SELECT 1 FROM temp.carry_covers c WHERE c.manga = covers.manga AND c.file = covers.file)`,
 	`UPDATE main.library_mangas SET volumes_checked = (SELECT c.volumes_checked FROM temp.carry_mangas c WHERE c.id = library_mangas.id)
 WHERE id IN (SELECT id FROM temp.carry_mangas)`,

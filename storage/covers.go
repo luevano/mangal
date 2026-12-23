@@ -25,6 +25,11 @@ const coversTable = `CREATE TABLE covers (
 );
 ALTER TABLE library_mangas ADD COLUMN cover_precedence TEXT NOT NULL DEFAULT ''`
 
+// coverTags: the language of a cover's edition as its site writes it ("ja", "pt-br") and its
+// type, free text ("special", "deluxe"); either may be "".
+const coverTags = `ALTER TABLE covers ADD COLUMN locale TEXT NOT NULL DEFAULT '';
+ALTER TABLE covers ADD COLUMN kind TEXT NOT NULL DEFAULT ''`
+
 // Cover is a cover of a library manga, a file of its folder's .covers/.
 type Cover struct {
 	ID    int64 `json:"id"`
@@ -47,13 +52,15 @@ type Cover struct {
 	// that was set by hand.
 	Volume       float32 `json:"volume,omitempty"`
 	VolumeManual bool    `json:"volume_manual,omitempty"`
+	Locale       string  `json:"locale,omitempty"`
+	Kind         string  `json:"kind,omitempty"`
 	// Active is true for the one that is the manga's cover file.
 	Active bool `json:"active,omitempty"`
 }
 
 // Covers are the library manga's covers, newest first.
 func (l Library) Covers(manga int64) ([]Cover, error) {
-	rows, err := l.DB.Query(`SELECT id, manga, source, file, hash, phash, size, width, height, added, active, volume, volume_manual
+	rows, err := l.DB.Query(`SELECT id, manga, source, file, hash, phash, size, width, height, added, active, volume, volume_manual, locale, kind
 FROM covers WHERE manga = ? ORDER BY added DESC, id DESC`, manga)
 	if err != nil {
 		return nil, fmt.Errorf("covers of library manga %d: %w", manga, err)
@@ -63,7 +70,7 @@ FROM covers WHERE manga = ? ORDER BY added DESC, id DESC`, manga)
 	for rows.Next() {
 		var c Cover
 		var added int64
-		if err := rows.Scan(&c.ID, &c.Manga, &c.Source, &c.File, &c.Hash, &c.PHash, &c.Size, &c.Width, &c.Height, &added, &c.Active, &c.Volume, &c.VolumeManual); err != nil {
+		if err := rows.Scan(&c.ID, &c.Manga, &c.Source, &c.File, &c.Hash, &c.PHash, &c.Size, &c.Width, &c.Height, &added, &c.Active, &c.Volume, &c.VolumeManual, &c.Locale, &c.Kind); err != nil {
 			return nil, fmt.Errorf("covers of library manga %d: %w", manga, err)
 		}
 		c.Added = time.Unix(added, 0).UTC()
@@ -75,8 +82,8 @@ FROM covers WHERE manga = ? ORDER BY added DESC, id DESC`, manga)
 // AddCover records a cover (its ID and Active are ignored) and returns it with its id.
 func (l Library) AddCover(c Cover) (Cover, error) {
 	err := l.DB.InTx(func(tx *sql.Tx) error {
-		res, err := tx.Exec(`INSERT INTO covers (manga, source, file, hash, phash, size, width, height, added, volume) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			c.Manga, c.Source, c.File, c.Hash, c.PHash, c.Size, c.Width, c.Height, c.Added.Unix(), c.Volume)
+		res, err := tx.Exec(`INSERT INTO covers (manga, source, file, hash, phash, size, width, height, added, volume, locale, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			c.Manga, c.Source, c.File, c.Hash, c.PHash, c.Size, c.Width, c.Height, c.Added.Unix(), c.Volume, c.Locale, c.Kind)
 		if err != nil {
 			return err
 		}
@@ -88,6 +95,43 @@ func (l Library) AddCover(c Cover) (Cover, error) {
 	}
 	c.Active = false
 	return c, nil
+}
+
+// SetCoverTags sets a cover's language and type, nil leaves one as it is.
+func (l Library) SetCoverTags(manga, cover int64, locale, kind *string) error {
+	err := l.DB.InTx(func(tx *sql.Tx) error {
+		_, err := tx.Exec(`UPDATE covers SET locale = coalesce(?, locale), kind = coalesce(?, kind) WHERE manga = ? AND id = ?`, locale, kind, manga, cover)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("set the language and type of cover %d: %w", cover, err)
+	}
+	return nil
+}
+
+// CoverTagValues are the languages and types the covers of any library manga have, sorted.
+func (l Library) CoverTagValues() (locales, kinds []string, err error) {
+	read := func(column string) ([]string, error) {
+		rows, err := l.DB.Query(`SELECT DISTINCT ` + column + ` FROM covers WHERE ` + column + ` != '' ORDER BY 1`)
+		if err != nil {
+			return nil, fmt.Errorf("cover %ss: %w", column, err)
+		}
+		defer rows.Close()
+		var out []string
+		for rows.Next() {
+			var v string
+			if err := rows.Scan(&v); err != nil {
+				return nil, fmt.Errorf("cover %ss: %w", column, err)
+			}
+			out = append(out, v)
+		}
+		return out, rows.Err()
+	}
+	if locales, err = read("locale"); err != nil {
+		return nil, nil, err
+	}
+	kinds, err = read("kind")
+	return locales, kinds, err
 }
 
 // SetActiveCover makes the cover with the id the manga's active one (0: none).

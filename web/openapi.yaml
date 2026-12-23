@@ -1359,7 +1359,7 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/covers/volume:
     put:
-      summary: Set the volume a library manga's cover is of
+      summary: Set the volume, language and type of a library manga's cover
       operationId: setLibraryCoverVolume
       tags: [v1, library]
       x-mangal-scope: manage
@@ -7395,6 +7395,12 @@ components:
         volume_manual:
           type: boolean
           description: the volume was set by hand
+        locale:
+          type: string
+          description: its edition's language as its site writes it (ja, pt-br), absent when unknown
+        kind:
+          type: string
+          description: its type, free text (special, deluxe)
     CoverList:
       type: object
       required: [manga, covers, default]
@@ -7412,6 +7418,16 @@ components:
         default:
           type: string
           description: download.manga.cover_precedence (pinned, newest or a source order)
+        locales:
+          type: array
+          description: the languages any library manga's covers have
+          items:
+            type: string
+        kinds:
+          type: array
+          description: the types any library manga's covers have
+          items:
+            type: string
     CoverFetch:
       type: object
       properties:
@@ -7427,6 +7443,9 @@ components:
           type: array
           items:
             type: string
+        other:
+          type: integer
+          description: how many of added aren't in the manga's picked cover language (volume covers only)
     CoverFromRequest:
       type: object
       required: [source, id]
@@ -7462,7 +7481,8 @@ components:
           format: int64
     CoverVolumeRequest:
       type: object
-      required: [cover, volume]
+      description: what is set of a cover, what is left out stays
+      required: [cover]
       properties:
         cover:
           type: integer
@@ -7471,6 +7491,12 @@ components:
           type: number
           format: float
           description: 0 for the whole manga's
+        locale:
+          type: string
+          description: its language (ja, pt-br), empty for none
+        kind:
+          type: string
+          description: its type, free text, empty for none
     VolumeChapterRef:
       type: object
       description: a chapter by its number
@@ -7509,6 +7535,9 @@ components:
           type: string
         id:
           type: string
+        locale:
+          type: string
+          description: the language to get the volume covers in, absent for the site's default
     VolumeInfo:
       type: object
       x-go-type: storage.VolumeInfo
@@ -7682,6 +7711,9 @@ components:
           description: how many volume covers it added
         covers_error:
           type: string
+        covers_other:
+          type: integer
+          description: how many of the added covers aren't in the picked language
     ReaderConn:
       type: object
       x-go-type: core.ReaderConn
@@ -7968,6 +8000,11 @@ components:
         covers:
           type: integer
           description: how many volumes it has a cover of
+        locales:
+          type: array
+          description: the languages of its volume covers
+          items:
+            type: string
     SourceVolume:
       type: object
       x-go-type: core.SourceVolume
@@ -7988,6 +8025,11 @@ components:
         cover:
           type: string
           description: the image's url
+        by_locale:
+          type: object
+          description: the image's url in each language
+          additionalProperties:
+            type: string
     VolumeEntry:
       type: object
       x-go-type: core.VolumeEntry

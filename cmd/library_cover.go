@@ -8,12 +8,15 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/dustin/go-humanize"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/storage"
+	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
 )
 
@@ -28,7 +31,10 @@ func init() {
 	libraryCoverAddCmd.Flags().StringSliceVar(&libraryCoverAddArgs.Volumes, "volume", nil, "The volume the image is the cover of; with --from, the volumes whose covers to get (1,2), from a provider that lists them")
 	libraryCoverAddCmd.Flags().BoolVar(&libraryCoverAddArgs.Page, "page", false, "An image to add to chapters as a page (mangal library version repack --insert), never made the cover on its own")
 	libraryCoverAddCmd.MarkFlagsMutuallyExclusive("page", "from")
-	libraryCoverAddCmd.Flags().StringVar(&libraryCoverAddArgs.Locale, "locale", "", "With --volume: only the covers of this language's edition (ja, en)")
+	libraryCoverAddCmd.Flags().StringVar(&libraryCoverAddArgs.Locale, "locale", "", "The image's language (ja, en); with --from and --volume, only the covers of that language's edition")
+	libraryCoverAddCmd.Flags().StringVar(&libraryCoverAddArgs.Kind, "kind", "", "The cover's type, free text (special, deluxe)")
+	libraryCoverLsCmd.Flags().StringVar(&libraryCoverLsArgs.Locale, "locale", "", "Only the covers in this language (ja, pt-br)")
+	libraryCoverLsCmd.Flags().StringVar(&libraryCoverLsArgs.Kind, "kind", "", "Only the covers of this type")
 	libraryCoverUseCmd.Flags().BoolVar(&libraryCoverUseArgs.Apply, "apply", false, "Make it the cover file, instead of only listing what would change")
 }
 
@@ -42,6 +48,10 @@ download.manga.cover on) get the cover of each of the manga's sources (its provi
 metadata sites) and keep the new ones; the same art re-encoded or resized isn't new. Which new
 one becomes the cover file is the precedence (download.manga.cover_precedence, or the manga's own).
 Nothing is ever deleted.`,
+}
+
+var libraryCoverLsArgs struct {
+	Locale, Kind string
 }
 
 var libraryCoverLsCmd = &cobra.Command{
@@ -63,6 +73,10 @@ var libraryCoverLsCmd = &cobra.Command{
 			return err
 		}
 		printCoverPrecedence(cmd, list)
+		list.Covers = slices.DeleteFunc(list.Covers, func(c storage.Cover) bool {
+			return cmd.Flags().Changed("locale") && !strings.EqualFold(c.Locale, libraryCoverLsArgs.Locale) ||
+				cmd.Flags().Changed("kind") && !strings.EqualFold(c.Kind, libraryCoverLsArgs.Kind)
+		})
 		for _, c := range list.Covers {
 			mark := " "
 			if c.Active {
@@ -72,7 +86,11 @@ var libraryCoverLsCmd = &cobra.Command{
 			if c.Width > 0 {
 				dims = fmt.Sprintf("%dx%d", c.Width, c.Height)
 			}
-			cmd.Printf("%s %4d  %-16s  %s  %8s  %-9s  %s\n", mark, c.ID, c.Source, display.FormatTime(c.Added), humanize.Bytes(uint64(c.Size)), dims, c.File)
+			volume := ""
+			if c.Volume != 0 {
+				volume = stringutil.FormatFloat32(c.Volume)
+			}
+			cmd.Printf("%s %4d  %-16s  %s  %8s  %-9s  %-4s  %-5s  %-10s  %s\n", mark, c.ID, c.Source, display.FormatTime(c.Added), humanize.Bytes(uint64(c.Size)), dims, volume, c.Locale, c.Kind, c.File)
 		}
 		if len(list.Covers) == 0 {
 			cmd.Println(i18n.T("cli.library.cover.none", nil))
@@ -127,6 +145,7 @@ var libraryCoverAddArgs struct {
 	From    string
 	Volumes []string
 	Locale  string
+	Kind    string
 	Page    bool
 }
 
@@ -164,13 +183,18 @@ provider that lists them (MangaDex).`,
 			for _, w := range res.Warnings {
 				cmd.PrintErrln(w)
 			}
+			// a language filtered the volumes' covers, which keep their own
+			locale := ""
+			if len(from.Covers) == 0 {
+				locale = libraryCoverAddArgs.Locale
+			}
 			for _, c := range res.Added {
+				if err := tagCover(cmd.Context(), svc, id, c.ID, locale, libraryCoverAddArgs.Kind); err != nil {
+					return err
+				}
 				cmd.Println(i18n.T("cli.library.cover.added", map[string]string{"cover": strconv.FormatInt(c.ID, 10), "file": c.File}))
 			}
 			return nil
-		}
-		if libraryCoverAddArgs.Locale != "" {
-			return errors.New("--locale needs --from")
 		}
 		as := core.CoverUpload{Page: libraryCoverAddArgs.Page}
 		switch len(libraryCoverAddArgs.Volumes) {
@@ -203,9 +227,28 @@ provider that lists them (MangaDex).`,
 		if err != nil {
 			return err
 		}
+		if err := tagCover(cmd.Context(), svc, id, c.ID, libraryCoverAddArgs.Locale, libraryCoverAddArgs.Kind); err != nil {
+			return err
+		}
 		cmd.Println(i18n.T("cli.library.cover.added", map[string]string{"cover": strconv.FormatInt(c.ID, 10), "file": c.File}))
 		return nil
 	},
+}
+
+// tagCover sets the language and type given of a cover just added.
+func tagCover(ctx context.Context, svc core.Services, manga, cover int64, locale, kind string) error {
+	var tags core.CoverTags
+	if locale != "" {
+		tags.Locale = &locale
+	}
+	if kind != "" {
+		tags.Kind = &kind
+	}
+	if tags == (core.CoverTags{}) {
+		return nil
+	}
+	_, err := svc.Volumes.SetCover(ctx, manga, cover, tags)
+	return err
 }
 
 // volumeCovers are the urls of the provider's covers of --volume (in --locale).

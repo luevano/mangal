@@ -787,14 +787,14 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers/use (the `UseLibraryCover` operationId).
 	UseLibraryCover(ctx context.Context, id IDParam, params *UseLibraryCoverParams, body UseLibraryCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetLibraryCoverVolumeWithBody Set the volume a library manga's cover is of
+	// SetLibraryCoverVolumeWithBody Set the volume, language and type of a library manga's cover
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
 	SetLibraryCoverVolumeWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetLibraryCoverVolume Set the volume a library manga's cover is of
+	// SetLibraryCoverVolume Set the volume, language and type of a library manga's cover
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3882,7 +3882,7 @@ func (c *Client) UseLibraryCover(ctx context.Context, id IDParam, params *UseLib
 	return c.Client.Do(req)
 }
 
-// SetLibraryCoverVolumeWithBody Set the volume a library manga's cover is of
+// SetLibraryCoverVolumeWithBody Set the volume, language and type of a library manga's cover
 //
 // Takes any type of body and a specified content type.
 //
@@ -3899,7 +3899,7 @@ func (c *Client) SetLibraryCoverVolumeWithBody(ctx context.Context, id IDParam, 
 	return c.Client.Do(req)
 }
 
-// SetLibraryCoverVolume Set the volume a library manga's cover is of
+// SetLibraryCoverVolume Set the volume, language and type of a library manga's cover
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18300,14 +18300,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers/use (the `UseLibraryCover` operationId).
 	UseLibraryCoverWithResponse(ctx context.Context, id IDParam, params *UseLibraryCoverParams, body UseLibraryCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*UseLibraryCoverResponse, error)
 
-	// SetLibraryCoverVolumeWithBodyWithResponse Set the volume a library manga's cover is of
+	// SetLibraryCoverVolumeWithBodyWithResponse Set the volume, language and type of a library manga's cover
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/library/mangas/{id}/covers/volume (the `SetLibraryCoverVolume` operationId).
 	SetLibraryCoverVolumeWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryCoverVolumeResponse, error)
 
-	// SetLibraryCoverVolumeWithResponse Set the volume a library manga's cover is of
+	// SetLibraryCoverVolumeWithResponse Set the volume, language and type of a library manga's cover
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -30769,7 +30769,7 @@ func (c *ClientWithResponses) UseLibraryCoverWithResponse(ctx context.Context, i
 	return ParseUseLibraryCoverResponse(rsp)
 }
 
-// SetLibraryCoverVolumeWithBodyWithResponse Set the volume a library manga's cover is of
+// SetLibraryCoverVolumeWithBodyWithResponse Set the volume, language and type of a library manga's cover
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -30782,7 +30782,7 @@ func (c *ClientWithResponses) SetLibraryCoverVolumeWithBodyWithResponse(ctx cont
 	return ParseSetLibraryCoverVolumeResponse(rsp)
 }
 
-// SetLibraryCoverVolumeWithResponse Set the volume a library manga's cover is of
+// SetLibraryCoverVolumeWithResponse Set the volume, language and type of a library manga's cover
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
