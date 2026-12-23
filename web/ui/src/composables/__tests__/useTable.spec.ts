@@ -90,11 +90,35 @@ describe('useTable', () => {
     // the other columns' values follow the filters, the column's own stay to tick back
     t.setHidden('sources', ['mangadex', 'mangapill', ''])
     expect(t.rows.value).toEqual([])
-    expect(t.values('provider')).toEqual([])
+    expect(t.values('provider').map((v) => v.count)).toEqual([0, 0])
     expect(t.values('sources').map((v) => v.count)).toEqual([2, 1, 1])
     t.setHidden('sources', [])
     expect(route.query).toEqual({ other: 'x' })
     expect(t.rows.value).toHaveLength(3)
+  })
+
+  it("counts past the page's text and the other filters, not its own; 0 stays listed", () => {
+    route.query = {}
+    const text = ref('b')
+    const t = useTable(
+      list,
+      { provider: { filter: (w) => w.provider }, sources: { filter: (w) => w.sources } },
+      '',
+      false,
+      '',
+      (w) => w.title.includes(text.value)
+    )
+    t.setHidden('provider', ['mangapill'])
+    expect(t.rows.value.map((w) => w.title)).toEqual(['b 10'])
+    expect(t.values('provider').map((v) => [v.value, v.count])).toEqual([
+      ['mangadex', 1],
+      ['mangapill', 1]
+    ])
+    expect(t.values('sources').map((v) => [v.value, v.count])).toEqual([
+      ['mangadex', 1],
+      ['mangapill', 0],
+      ['', 0]
+    ])
   })
 
   it('leaves the sorting and filtering to the server: its params, every value it can have', () => {

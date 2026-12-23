@@ -40,17 +40,16 @@ const filter = useQueryRef('q')
 
 onMounted(() => watches.load())
 
-const shown = computed(() => {
+const match = (w: Watch) => {
   const q = filter.value.toLowerCase()
-  return watches.list.filter((w) => {
-    return !q || w.title.toLowerCase().includes(q) || w.provider.includes(q)
-  })
-})
+  return !q || w.title.toLowerCase().includes(q) || w.provider.includes(q)
+}
+const shown = computed(() => watches.list.filter(match))
 
 const providers = useProviders()
 const providerName = providers.name
 const table = useTable(
-  shown,
+  computed(() => watches.list),
   {
     title: { sort: (w) => w.title },
     provider: {
@@ -75,7 +74,8 @@ const table = useTable(
   },
   '',
   false,
-  'title'
+  'title',
+  match
 )
 const pager = usePager(table.rows, 100)
 

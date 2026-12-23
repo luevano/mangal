@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 // a filter's values to tick, the same everywhere (a column's funnel, the providers a search
 // asks, a page's filter box): All / None, then a tick per value (its count when known);
 // off: the values unticked
 import SiteIcon from '@/components/SiteIcon.vue'
 const { t } = useI18n()
+const id = useId()
 
 // provider: the value's provider id, its icon before the label
 const props = withDefaults(
@@ -49,18 +51,33 @@ function tick(v: string, on: boolean) {
         {{ t('app.none') }}
       </button>
     </div>
-    <label v-for="o in options" :key="o.value" class="form-check d-flex gap-2 mb-0 small">
+    <label
+      v-for="(o, i) in options"
+      :key="o.value"
+      class="form-check d-flex gap-2 mb-0 small"
+      :class="{ 'opacity-50': o.count === 0 }"
+    >
       <input
         class="form-check-input"
         type="checkbox"
         :checked="!off.includes(o.value)"
         :data-test="`filter-value-${o.value}`"
+        :aria-label="o.label"
+        :aria-describedby="o.count === undefined ? undefined : `${id}-${i}`"
         @change="tick(o.value, ($event.target as HTMLInputElement).checked)"
       />
       <span class="form-check-label me-auto"
         ><SiteIcon v-if="o.provider" :provider="o.provider" class="me-1" />{{ o.label }}</span
       >
-      <span v-if="o.count !== undefined" class="text-secondary">{{ o.count }}</span>
+      <span v-if="o.count !== undefined" :id="`${id}-${i}`" class="count text-secondary">{{
+        o.count
+      }}</span>
     </label>
   </div>
 </template>
+
+<style scoped>
+.count {
+  font-variant-numeric: tabular-nums;
+}
+</style>
