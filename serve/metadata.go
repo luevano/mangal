@@ -37,7 +37,7 @@ func (a *API) ListMetadataSources(context.Context, apiv1.ListMetadataSourcesRequ
 	return out, nil
 }
 
-// metadataSites are the metadata sites' websites and icons (none: the website's
+// metadataSites are the metadata sites' (and Discord's) websites and icons (none: the website's
 // /favicon.ico), by code and key.
 var metadataSites = []struct{ code, key, website, icon string }{
 	{string(lmmeta.IDCodeAnilist), "anilist", "https://anilist.co/", "https://anilist.co/img/icons/favicon-32x32.png"},
@@ -45,6 +45,8 @@ var metadataSites = []struct{ code, key, website, icon string }{
 	{string(lmmeta.IDCodeMyAnimeList), "myanimelist", "https://myanimelist.net/", "https://cdn.myanimelist.net/images/favicon.ico"},
 	// its only <link rel="icon">, no raster one
 	{string(lmmeta.IDCodeMangaUpdates), "mangaupdates", "https://www.mangaupdates.com/", "https://www.mangaupdates.com/images/manga-updates.svg"},
+	// not a metadata site: the notifications' service, among the server's accounts
+	{"discord", "discord", "https://discord.com/", "https://discord.com/assets/favicon.ico"},
 }
 
 // GetMetadataIcon implements apiv1.StrictServerInterface.
