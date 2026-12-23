@@ -67,15 +67,27 @@ const status = useLoad(
 const report = loaded.data
 // the text filter (subject, message, check, key: a notification's finding) and the funnel's (severity, check) in the query
 const q = useQueryRef('q')
+// only the findings that name a library manga (the library's badges lead here)
+const manga = useQueryRef('manga')
+const mangaRef = (f: HealthFinding) =>
+  [f, ...(f.items ?? [])].flatMap((x) => x.refs ?? []).find((r) => String(r.id) === manga.value)
+const mangaTitle = computed(
+  () => (report.value?.findings ?? []).map(mangaRef).find(Boolean)?.title ?? `#${manga.value}`
+)
 const shown = computed(() => {
   const t = q.value.toLowerCase()
-  return (report.value?.findings ?? []).filter(
-    (f) =>
-      !t ||
-      [f.subject.name ?? '', tCode(f.message_code, f.message_args, f.message), f.check, f.key].some(
-        (x) => x.toLowerCase().includes(t)
-      )
-  )
+  return (report.value?.findings ?? [])
+    .filter((f) => !manga.value || mangaRef(f))
+    .filter(
+      (f) =>
+        !t ||
+        [
+          f.subject.name ?? '',
+          tCode(f.message_code, f.message_args, f.message),
+          f.check,
+          f.key
+        ].some((x) => x.toLowerCase().includes(t))
+    )
 })
 const table = useTable(shown, {
   severity: { filter: (f) => f.severity, all: () => ['error', 'warning', 'info'] },
@@ -213,6 +225,16 @@ function runNetwork() {
             { col: 'check', title: i18n.t('health.page.check') }
           ]"
         />
+        <button
+          v-if="manga"
+          type="button"
+          class="badge text-bg-primary border-0 text-truncate health-manga"
+          :title="i18n.t('health.page.every_manga')"
+          data-test="health-manga"
+          @click="manga = ''"
+        >
+          {{ mangaTitle }} <i class="bi bi-x-lg" />
+        </button>
         <div v-if="report" class="d-flex flex-wrap gap-1" data-test="health-counts">
           <span
             class="badge text-bg-danger"
@@ -339,6 +361,9 @@ function runNetwork() {
 </template>
 
 <style scoped>
+.health-manga {
+  max-width: 16rem;
+}
 /* the filter gives way first, so the row stays one row as long as it can */
 .health-filter {
   width: auto;

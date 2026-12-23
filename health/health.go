@@ -689,7 +689,7 @@ func (c Checker) Run(ctx context.Context, opts Options) (Report, error) {
 		report.Errors = append(report.Errors, "dismissed findings: "+err.Error())
 	}
 	if failed[partLibrary] == nil {
-		addRefs(report.Findings, s.mangas)
+		addRefs(report.Findings, s)
 	}
 	sortFindings(report.Findings)
 	report.recount()
@@ -697,16 +697,27 @@ func (c Checker) Run(ctx context.Context, opts Options) (Report, error) {
 }
 
 // addRefs gives the findings the references of the library mangas they name.
-func addRefs(findings []Finding, mangas []storage.Manga) {
-	byID := make(map[int64]storage.Manga, len(mangas))
-	for _, m := range mangas {
+func addRefs(findings []Finding, s *snapshot) {
+	byID := make(map[int64]storage.Manga, len(s.mangas))
+	for _, m := range s.mangas {
 		byID[m.ID] = m
 	}
+	watched := make(map[int64]int64, len(s.watches))
+	for _, w := range s.watches {
+		watched[w.ID] = s.watchedManga(w)
+	}
+	addRefsOf(findings, byID, watched)
+}
+
+func addRefsOf(findings []Finding, byID map[int64]storage.Manga, watched map[int64]int64) {
 	for i := range findings {
 		f := &findings[i]
 		var ids []int64
-		if f.Subject.Kind == "manga" {
+		switch f.Subject.Kind {
+		case "manga":
 			ids = append(ids, f.Subject.ID)
+		case "watch":
+			ids = append(ids, watched[f.Subject.ID])
 		}
 		actions := f.Fix.Steps
 		if f.Fix.Action != nil {
@@ -729,12 +740,39 @@ func addRefs(findings []Finding, mangas []storage.Manga) {
 				f.Refs = append(f.Refs, m.Ref())
 			}
 		}
-		addRefs(f.Items, mangas)
+		addRefsOf(f.Items, byID, watched)
 	}
 }
 
 // refArgs are the args of a text that name a library manga by its id (core's refArgs).
 var refArgs = []string{"manga", "keep", "other"}
+
+// ByManga is how many errors and warnings name each library manga (Finding.Refs, its
+// items' too).
+func (r Report) ByManga() map[int64]Counts {
+	out := map[int64]Counts{}
+	for _, f := range r.Findings {
+		if f.Dismissed || f.Severity == Info {
+			continue
+		}
+		ids := map[int64]bool{}
+		for _, x := range append([]Finding{f}, f.Items...) {
+			for _, ref := range x.Refs {
+				ids[ref.ID] = true
+			}
+		}
+		for id := range ids {
+			c := out[id]
+			if f.Severity == Error {
+				c.Error++
+			} else {
+				c.Warning++
+			}
+			out[id] = c
+		}
+	}
+	return out
+}
 
 func detailArgs(ms []i18n.Msg) []map[string]string {
 	out := make([]map[string]string, len(ms))

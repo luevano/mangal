@@ -3548,6 +3548,14 @@ export interface components {
             errors: number;
             /** Format: date-time */
             checked: string;
+            /** @description the library mangas with errors or warnings (needs manage) */
+            mangas?: components["schemas"]["HealthManga"][];
+        };
+        HealthManga: {
+            /** Format: int64 */
+            id: number;
+            errors: number;
+            warnings: number;
         };
         ProviderStatus: {
             provider?: string;
