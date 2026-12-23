@@ -290,6 +290,21 @@ FROM watch_runs w WHERE check_run = ?1 AND `+runFilterWhere+` ORDER BY id`, chec
 	return runs, nil
 }
 
+// LastErrors are the errors of the watch's last n checks of the provider's manga (skipped
+// ones don't count), latest first, "" for one without.
+func (s Watches) LastErrors(watch int64, provider, mangaID string, n int) ([]string, error) {
+	errs, err := queryAll(s.DB, func(rows *sql.Rows) (string, error) {
+		var e string
+		err := rows.Scan(&e)
+		return e, err
+	}, `SELECT error FROM watch_runs WHERE watch = ? AND provider = ? AND manga_id = ? AND status != ? ORDER BY id DESC LIMIT ?`,
+		watch, provider, mangaID, StatusSkipped, n)
+	if err != nil {
+		return nil, fmt.Errorf("last errors of watch %d: %w", watch, err)
+	}
+	return errs, nil
+}
+
 // runNewChapters gives every watch run its count of new chapters (the existing ones: the
 // chapters recorded under it).
 const runNewChapters = `ALTER TABLE watch_runs ADD COLUMN new_chapters INTEGER NOT NULL DEFAULT 0;

@@ -93,8 +93,9 @@ type Result struct {
 	downloaded bool
 	// ids are the manga's metadata ids, to find its library manga after the check.
 	ids []metadata.ID
-	// Relink is set when the provider doesn't have the manga (ErrMangaNotFound): the
-	// watch needs a re-link (not counted as a failure, not notified).
+	// Relink is set when the provider doesn't have the manga (ErrMangaNotFound) and the
+	// watch needs a re-link for it (not counted as a failure, not notified): the third
+	// such check in a row, or a watch already flagged.
 	Relink string `json:"relink,omitempty"`
 	// Coverage is what the provider misses of the library's chapters (see Coverage): it
 	// may need another provider. HeldBack are the new chapters not downloaded for it,
@@ -554,7 +555,7 @@ func (s *Service) checkOne(ctx context.Context, src Source, w storage.Watch, gap
 	manga, err := s.manga(ctx, src, w)
 	if err != nil {
 		r := s.failed(w, started, err)
-		if errors.Is(err, ErrMangaNotFound) {
+		if errors.Is(err, ErrMangaNotFound) && (w.NeedsRelink || s.notFoundBefore(w, r.Error)) {
 			r.Relink = fmt.Sprintf(relinkNotFound, w.MangaID, src.Info().ID)
 		}
 		return r
@@ -668,6 +669,24 @@ func runChapter(ch mangadata.Chapter, path string) storage.RunChapter {
 	return rc
 }
 
+// relinkAfter is how many "manga not found" answers in a row flag a watch: sites give a
+// spurious one now and then.
+const relinkAfter = 3
+
+// notFoundBefore is true when the watch's last relinkAfter-1 checks failed with the same
+// not found error. Failures too: a re-link resets them, not the history.
+func (s *Service) notFoundBefore(w storage.Watch, notFound string) bool {
+	if w.Failures < relinkAfter-1 {
+		return false
+	}
+	errs, err := s.Watches.LastErrors(w.ID, w.Provider, w.MangaID, relinkAfter-1)
+	if err != nil {
+		s.warn(err)
+		return false
+	}
+	return len(errs) == relinkAfter-1 && !slices.ContainsFunc(errs, func(e string) bool { return e != notFound })
+}
+
 // manga gets the watch's manga (FindManga).
 func (s *Service) manga(ctx context.Context, src Source, w storage.Watch) (mangadata.Manga, error) {
 	return FindManga(ctx, src, w.MangaID, w.Title)
@@ -764,6 +783,8 @@ func (s *Service) finish(ctx context.Context, w storage.Watch, r *Result) {
 	case r.Relink != "":
 		// the manga id is wrong: no backoff, it waits for a re-link
 		w.NeedsRelink, w.RelinkReason = true, r.Relink
+		// the failures that led here are the flag's now
+		w.Failures = 0
 	case r.Status == storage.StatusError:
 		w.Failures++
 	default:

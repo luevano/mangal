@@ -1141,6 +1141,47 @@ func TestRelink(t *testing.T) {
 	}
 }
 
+func TestNotFoundThreeTimes(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	m := &fakeManga{info: mangadata.MangaInfo{ID: "01J76XYBERSERK", Title: "Berserk"}}
+	src := e.source("mango-weebcentral", m)
+	src.chs[m.info.ID] = m.chapters(1)
+	w, err := e.svc.Add(ctx, AddOptions{Provider: "mango-weebcentral", Query: "Berserk"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(found bool, flagged bool, failures int) {
+		t.Helper()
+		src.mangas = nil
+		if found {
+			src.mangas = []*fakeManga{m}
+		}
+		e.now = e.now.Add(time.Hour)
+		if _, err := e.svc.Check(ctx, []int64{w.ID}, CheckOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := e.svc.Get(ctx, w.ID)
+		if got.NeedsRelink != flagged || got.Failures != failures {
+			t.Errorf("flagged %v, %d failures (%q), want %v, %d", got.NeedsRelink, got.Failures, got.LastError, flagged, failures)
+		}
+	}
+	check(false, false, 1)
+	check(true, false, 0)
+	check(false, false, 1)
+	check(false, false, 2)
+	check(true, false, 0)
+	check(false, false, 1)
+	// another error in between doesn't count
+	src.err = errors.New("boom")
+	check(true, false, 2)
+	src.err = nil
+	check(false, false, 3)
+	check(false, false, 4)
+	check(false, true, 0)
+	check(false, true, 0)
+}
+
 func TestNextScheduled(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
