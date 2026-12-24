@@ -1553,7 +1553,7 @@ paths:
       description: One request to the site. Chapters it doesn't have are left out.
       operationId: listChapterLanguages
       tags: [v1, library]
-      x-mangal-scope: read
+      x-mangal-scope: browse
       parameters:
         - $ref: '#/components/parameters/IDParam'
         - name: number
@@ -4976,6 +4976,9 @@ components:
         progress:
           type: integer
           description: the chapters read
+        numbers_restart:
+          type: boolean
+          description: the library has a number in several volumes, so the trackers' counts mark nothing read
         suggestion:
           type: integer
           description: the highest chapter in your read history of the manga

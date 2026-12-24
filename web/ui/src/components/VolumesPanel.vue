@@ -380,7 +380,7 @@ const shown = computed(() =>
       @close="building = undefined"
     />
     <VolumeLookupDialog
-      :open="lookupOpen"
+      :open="lookupOpen && !!list.data.value"
       :manga="manga"
       :title="title"
       :list="list.data.value"
