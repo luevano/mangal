@@ -5310,6 +5310,10 @@ export interface components {
              * @enum {string}
              */
             on_disk?: "file" | "packed" | "folder" | "ready" | "waits" | "separate";
+            /** @description the name its file gets (download.volume.file_template), without the extension */
+            file_name?: string;
+            /** @description the name its folder gets (download.volume.name_template) */
+            folder_name?: string;
             make?: components["schemas"]["VolumeMake"];
             book?: components["schemas"]["VolumeBook"];
             /** @description chapters a site also lists in it that don't fit, left out of it (not dismissed) */

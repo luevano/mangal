@@ -7,6 +7,7 @@ import type { Layout, VolumeList } from '@/api/schemas'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import HelpText from '@/components/HelpText.vue'
 import ModalShell from '@/components/ModalShell.vue'
+import NameTemplate from '@/components/NameTemplate.vue'
 import NoteBox from '@/components/NoteBox.vue'
 import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import VolumeFileFields from '@/components/VolumeFileFields.vue'
@@ -113,6 +114,10 @@ const layout = computed<Layout | undefined>(() =>
 const effective = computed(() =>
   kind.value === 'default' ? (props.list?.default.kind ?? '') : kind.value
 )
+// a volume with chapters shows what the names come to
+const named = computed(
+  () => props.list?.volumes.find((v) => v.chapters.length) ?? props.list?.volumes[0]
+)
 const covered = computed(() => kind.value === 'folders' || kind.value === 'files')
 
 async function save(): Promise<boolean> {
@@ -167,6 +172,12 @@ async function submit() {
     <ChoiceBoxes v-model="kind" :choices="kinds" test="layout-kind" columns />
     <UnfoldBox :open="kind === 'files'">
       <div class="mt-3">
+        <NameTemplate
+          class="mb-2"
+          setting="download.volume.file_template"
+          :label="t('names.volume_files')"
+          :example="named?.file_name"
+        />
         <VolumeFileFields v-model="file" id-prefix="ly" />
         <label class="small me-2 mt-2" for="ly-covers">{{ t('volumes.layout.covers') }}</label>
         <select
@@ -201,7 +212,13 @@ async function submit() {
       </div>
     </UnfoldBox>
     <UnfoldBox :open="kind === 'folders'">
-      <div class="mt-2 small">
+      <div class="mt-3 small">
+        <NameTemplate
+          class="mb-2"
+          setting="download.volume.name_template"
+          :label="t('names.volume_folders')"
+          :example="named?.folder_name"
+        />
         <div class="form-check">
           <input
             id="ly-cover-file"

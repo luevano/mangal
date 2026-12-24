@@ -188,6 +188,10 @@ type VolumeEntry struct {
 	Stale bool                `json:"stale,omitempty"`
 	// OnDisk is how its chapters are on disk now (VolumeInFile, …), "" with none downloaded.
 	OnDisk string `json:"on_disk,omitempty"`
+	// FileName and FolderName are what the name templates give it (download.volume.file_template,
+	// without the extension, and name_template).
+	FileName   string `json:"file_name"`
+	FolderName string `json:"folder_name"`
 	// Make is how a file made by hand is made, nil for one that follows the layout.
 	Make *VolumeMake `json:"make,omitempty"`
 	// Book is what its file has in it, or would.
@@ -517,6 +521,8 @@ func (v localVolumes) List(_ context.Context, manga int64) (VolumeList, error) {
 			mv.list.Volumes[i].Stale = layout.Kind != config.LayoutFiles && e.Make == nil || e.File.Built != "" && b.key != e.File.Built
 		}
 		mv.list.Volumes[i].OnDisk = v.core.volumeOnDisk(mv, e)
+		in := v.core.volumeInput(mv.m, e.Number)
+		mv.list.Volumes[i].FileName, mv.list.Volumes[i].FolderName = template.VolumeFile(in), template.Volume(in)
 	}
 	return mv.list, nil
 }

@@ -6,7 +6,7 @@ import type { LibraryCover } from '@/api/schemas'
 import { coverFileURL } from '@/api/urls'
 import CoverImg from '@/components/CoverImg.vue'
 import ModalShell from '@/components/ModalShell.vue'
-import { byQuality, num } from '@/composables/format'
+import { byEdition, num } from '@/composables/format'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 
@@ -38,7 +38,7 @@ const covers = useLoad(
 const own = (c: LibraryCover) => Number(props.volume !== undefined && c.volume === props.volume)
 const list = computed(() =>
   [...(covers.data.value?.covers ?? [])].sort(
-    (a, b) => own(b) - own(a) || (a.volume ?? 0) - (b.volume ?? 0) || byQuality(a, b)
+    (a, b) => own(b) - own(a) || (a.volume ?? 0) - (b.volume ?? 0) || byEdition()(a, b)
   )
 )
 const add = (cover: number) => emit('add', cover, Number(after.value) || 0)

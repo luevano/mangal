@@ -8,6 +8,7 @@ import { coverFileURL } from '@/api/urls'
 import AddPageDialog from '@/components/AddPageDialog.vue'
 import FormModal from '@/components/FormModal.vue'
 import HelpText from '@/components/HelpText.vue'
+import NameTemplate from '@/components/NameTemplate.vue'
 import PageGrid from '@/components/PageGrid.vue'
 import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import VolumeFileFields from '@/components/VolumeFileFields.vue'
@@ -244,6 +245,12 @@ function submit() {
       <label class="form-check-label" for="vb-covers">{{ t('volumes.make.process_covers') }}</label>
     </div>
     <hr />
+    <NameTemplate
+      class="mb-2"
+      setting="download.volume.file_template"
+      :label="t('names.volume_file')"
+      :example="volume.file_name"
+    />
     <VolumeFileFields v-model="file" id-prefix="vb" />
   </FormModal>
   <AddPageDialog

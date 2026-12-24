@@ -291,9 +291,9 @@
       "now": "Now · {source}",
       "new": "New · {source}",
       "files_move": "The files move, nothing is copied or trashed.",
-      "main_of": "Main cover of volume {volumes} | Main cover of volumes {volumes}",
       "used_by": "In volume {volumes}'s file | In the files of volumes {volumes}",
-      "delete_note": "The files go to the trash, and undo brings them back. A later fetch of covers may bring a site's cover back."
+      "delete_note": "The files go to the trash, and undo brings them back. A later fetch of covers may bring a site's cover back.",
+      "to_trash": "{n} cover to the trash | {n} covers to the trash"
     },
     "delete": {
       "folder_gone": "folder gone: only forgotten",
@@ -2000,7 +2000,8 @@
       "text": "Text",
       "from": "From",
       "read": "Read"
-    }
+    },
+    "remove_n_title": "Remove {n} notification? | Remove {n} notifications?"
   },
   "processing": {
     "none": "None",
@@ -2380,7 +2381,9 @@
       "format": "Format",
       "size": "Size",
       "when": "When"
-    }
+    },
+    "remove_title": "Remove \"{title}\" from the list?",
+    "remove_body": "What it downloaded stays."
   },
   "upgrade": {
     "title": "Upgrade",
@@ -3069,7 +3072,7 @@
     "save": "Save",
     "none": "No covers kept yet: Add covers gets them.",
     "in_use": "In use",
-    "use": "Use this",
+    "use": "Use",
     "order_placeholder": "provider, anilist",
     "add": {
       "button": "Add covers",
@@ -3105,19 +3108,16 @@
     },
     "page": "Page",
     "whole_manga": "Whole manga",
-    "volume_tip": "Set its volume, language and type.",
-    "volume_field": "Volume (0 or empty for the whole manga)",
+    "volume_tip": "Its volume, language and type",
     "sort": {
       "label": "Order of the covers",
       "newest": "Newest first",
-      "quality": "Best quality first",
-      "volume": "By volume, the best first"
+      "quality": "Largest first",
+      "volume": "By volume, the main one first"
     },
     "tags_title": "Volume, language and type",
     "language": "Language",
-    "language_field": "Language (ja, pt-br), empty if unknown",
     "type": "Type",
-    "type_field": "Type (special, deluxe), empty for a regular one",
     "filter_fields": "volume, source, language, type",
     "unset": "Not set",
     "source": "Source",
@@ -3126,8 +3126,6 @@
     "set_tags": "Set tags",
     "tags_title_n": "Tags of {n} covers",
     "left_as_is": "Left as is",
-    "clear_volume": "Whole manga",
-    "clear_tag": "None",
     "filtered_out": "The filter hides every cover.",
     "select": "Select this cover",
     "volume": "Volume",
@@ -3138,8 +3136,12 @@
     },
     "main": "Main",
     "main_tip": "The cover its volume shows, and the one put in its file",
-    "make_main": "Make main",
-    "use_manga": "Use for the manga"
+    "make_main": "Set main",
+    "regular": "Regular",
+    "other_volume": "another number",
+    "other_language": "another code",
+    "other_type": "another type",
+    "change_default": "Change the default"
   },
   "duplicates": {
     "crumb": "Duplicates",
@@ -6225,5 +6227,13 @@
       "item_kinds": "In a PDF or EPUB volume, the chapters are marked once the whole volume is read; a CBZ says where each one ends."
     },
     "interval": "Change how often"
+  },
+  "names": {
+    "change": "Change the template",
+    "volume_files": "Files are named",
+    "volume_file": "Its name",
+    "volume_folders": "Folders are named",
+    "folders": "Folder names",
+    "chapters": "Chapter file names"
   }
 }

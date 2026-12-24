@@ -74,10 +74,18 @@ function retry(j: Job) {
     (n) => t('downloads.queued_again', { job: n.id })
   )
 }
-function remove(j: Job) {
-  action
-    .run(() => ok(client.DELETE('/v1/jobs/{id}', { params: { path: { id: j.id } } })))
-    .then(() => jobs.load())
+async function remove(j: Job) {
+  if (
+    !(await useConfirm().ask({
+      title: t('downloads.remove_title', { title: j.title }),
+      body: t('downloads.remove_body'),
+      verb: t('plan.verb.remove'),
+      danger: true
+    }))
+  )
+    return
+  await action.run(() => ok(client.DELETE('/v1/jobs/{id}', { params: { path: { id: j.id } } })))
+  jobs.load()
 }
 async function clearQueue() {
   if (
