@@ -103,6 +103,17 @@ describe('MultiSearch', () => {
     await flushPromises()
     expect(searched).toEqual(['c: other'])
     expect(line('b').find('[data-test=multi-error]').exists()).toBe(true)
+    // the focus elsewhere for a while: a button again
+    vi.useFakeTimers()
+    await w.find('[data-test=search-c] input').trigger('focusout')
+    vi.advanceTimersByTime(5000)
+    await w.vm.$nextTick()
+    expect(w.find('[data-test=search-c]').exists()).toBe(true)
+    vi.advanceTimersByTime(1500)
+    await w.vm.$nextTick()
+    expect(w.find('[data-test=search-c]').exists()).toBe(false)
+    expect(w.find('[data-test=open-search-c]').exists()).toBe(true)
+    vi.useRealTimers()
     w.unmount()
 
     // the providers page's follows its address, with the switches everyone starts from

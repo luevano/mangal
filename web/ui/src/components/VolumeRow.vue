@@ -59,6 +59,10 @@ const emit = defineEmits<{
 }>()
 const get = useChapterDownload(() => props.download)
 const open = ref(false)
+// the whole row opens it, but its own buttons and menus
+function onRow(e: MouseEvent) {
+  if (!(e.target as HTMLElement).closest('a, button, .dropdown-menu')) open.value = !open.value
+}
 const ON_DISK: Record<NonNullable<VolumeEntry['on_disk']>, string> = {
   file: 'bi-journal-bookmark',
   packed: 'bi-journal-bookmark-fill',
@@ -114,8 +118,13 @@ const refs = (list: VolumeChapterRef[]) =>
 </script>
 
 <template>
-  <li class="list-group-item px-2 py-1" data-test="volume">
-    <div class="d-flex flex-wrap align-items-center gap-2">
+  <li class="list-group-item p-0" data-test="volume">
+    <div
+      class="volume-head d-flex flex-wrap align-items-center gap-2 px-2 py-1"
+      :class="{ open }"
+      data-test="volume-head"
+      @click="onRow"
+    >
       <component
         :is="canManage ? 'button' : 'span'"
         :type="canManage ? 'button' : undefined"
@@ -225,6 +234,7 @@ const refs = (list: VolumeChapterRef[]) =>
             >{{ t('volumes.stale') }}</span
           >
           <span v-if="volume.size" class="text-secondary small">{{ size(volume.size) }}</span>
+          <FileChip v-if="volume.file" :path="volume.file.file" />
         </div>
       </div>
       <div class="d-flex flex-wrap justify-content-end gap-1 ms-auto">
@@ -274,132 +284,142 @@ const refs = (list: VolumeChapterRef[]) =>
         </button>
       </div>
     </div>
-    <NoteBox v-for="m in volume.misplaced" :key="m.key" data-test="volume-misplaced">
-      <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="flex-grow-1">
-          {{
-            t('volumes.misplaced.line', { site: providers.name(m.site), chapter: num(m.number) })
-          }}
-          <template v-if="m.belongs">{{
-            t('volumes.misplaced.belongs', { volume: num(m.belongs) })
-          }}</template>
-        </span>
-        <button
-          v-if="canManage"
-          type="button"
-          class="opens btn btn-sm btn-outline-primary py-0"
-          data-test="misplaced-put"
-          @click="emit('set', [{ number: m.number }])"
-        >
-          {{ t('volumes.misplaced.put') }}
-        </button>
-        <button
-          v-if="canDismiss"
-          type="button"
-          class="btn btn-sm btn-outline-secondary py-0"
-          :title="t('volumes.misplaced.dismiss_tip')"
-          data-test="misplaced-dismiss"
-          @click="emit('dismiss', m.key)"
-        >
-          {{ t('volumes.misplaced.dismiss') }}
-        </button>
-      </div>
-    </NoteBox>
-    <FileChip v-if="volume.file" :path="volume.file.file" />
-    <JobProgress
-      v-if="get.busy.value"
-      class="my-1"
-      :part="get.job.value?.part"
-      :results="get.job.value?.results"
-      legend
-      data-test="volume-progress"
-    />
-    <NoteBox v-if="get.failed.value.length" kind="danger" data-test="volume-failed">
-      <div v-for="f in get.failed.value" :key="f">{{ f }}</div>
-    </NoteBox>
-    <UnfoldBox :open="open">
-      <table class="table table-sm table-hover align-middle mb-1 mt-1">
-        <thead>
-          <tr class="small text-secondary">
-            <th v-for="col in shownCols" :key="col.id" :class="col.class" class="fw-normal">
-              <i v-if="col.icon" class="bi" :class="col.icon" :title="col.label" /><template
-                v-else
-                >{{ col.label }}</template
-              >
-            </th>
-            <th colspan="4" class="col-fit" />
-          </tr>
-        </thead>
-        <tbody>
-          <template v-for="c in chapters" :key="`${c.number}/${c.apart ?? 0}/${c.path}`">
-            <tr v-if="c.missing" class="text-secondary" data-test="volume-chapter">
-              <ColumnCells :cols="shownCols">
-                <template #number>{{ num(c.number) }}</template>
-                <template #title>{{
-                  c.extra ? t('volumes.extra_row') : t('volumes.not_downloaded')
-                }}</template>
-              </ColumnCells>
-              <td colspan="4" class="text-end">
-                <GetFromButton
-                  v-if="download"
-                  :manga="manga"
-                  :refs="refs([c])"
-                  :title="t('volumes.get.chapter', { n: num(c.number) })"
-                  :disabled="get.busy.value"
-                  :other="canOther"
-                  test="get-chapter"
-                  @other="emit('other', refs([c]))"
-                  @get="(from) => get.start(refs([c]), from)"
-                />
-              </td>
+    <div class="px-2">
+      <NoteBox v-for="m in volume.misplaced" :key="m.key" data-test="volume-misplaced">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="flex-grow-1">
+            {{
+              t('volumes.misplaced.line', { site: providers.name(m.site), chapter: num(m.number) })
+            }}
+            <template v-if="m.belongs">{{
+              t('volumes.misplaced.belongs', { volume: num(m.belongs) })
+            }}</template>
+          </span>
+          <button
+            v-if="canManage"
+            type="button"
+            class="opens btn btn-sm btn-outline-primary py-0"
+            data-test="misplaced-put"
+            @click="emit('set', [{ number: m.number }])"
+          >
+            {{ t('volumes.misplaced.put') }}
+          </button>
+          <button
+            v-if="canDismiss"
+            type="button"
+            class="btn btn-sm btn-outline-secondary py-0"
+            :title="t('volumes.misplaced.dismiss_tip')"
+            data-test="misplaced-dismiss"
+            @click="emit('dismiss', m.key)"
+          >
+            {{ t('volumes.misplaced.dismiss') }}
+          </button>
+        </div>
+      </NoteBox>
+      <JobProgress
+        v-if="get.busy.value"
+        class="my-1"
+        :part="get.job.value?.part"
+        :results="get.job.value?.results"
+        legend
+        data-test="volume-progress"
+      />
+      <NoteBox v-if="get.failed.value.length" kind="danger" data-test="volume-failed">
+        <div v-for="f in get.failed.value" :key="f">{{ f }}</div>
+      </NoteBox>
+      <UnfoldBox :open="open">
+        <table class="table table-sm table-hover align-middle mb-1 mt-1">
+          <thead>
+            <tr class="small text-secondary">
+              <th v-for="col in shownCols" :key="col.id" :class="col.class" class="fw-normal">
+                <i v-if="col.icon" class="bi" :class="col.icon" :title="col.label" /><template
+                  v-else
+                  >{{ col.label }}</template
+                >
+              </th>
+              <th colspan="4" class="col-fit" />
             </tr>
-            <slot v-else name="chapter" :path="c.path">
-              <tr data-test="volume-chapter">
+          </thead>
+          <tbody>
+            <template v-for="c in chapters" :key="`${c.number}/${c.apart ?? 0}/${c.path}`">
+              <tr v-if="c.missing" class="text-secondary" data-test="volume-chapter">
                 <ColumnCells :cols="shownCols">
                   <template #number>{{ num(c.number) }}</template>
-                  <template #title>{{ c.title }}</template>
+                  <template #title>{{
+                    c.extra ? t('volumes.extra_row') : t('volumes.not_downloaded')
+                  }}</template>
                 </ColumnCells>
-                <td colspan="4" />
+                <td colspan="4" class="text-end">
+                  <GetFromButton
+                    v-if="download"
+                    :manga="manga"
+                    :refs="refs([c])"
+                    :title="t('volumes.get.chapter', { n: num(c.number) })"
+                    :disabled="get.busy.value"
+                    :other="canOther"
+                    test="get-chapter"
+                    @other="emit('other', refs([c]))"
+                    @get="(from) => get.start(refs([c]), from)"
+                  />
+                </td>
               </tr>
-            </slot>
-          </template>
-        </tbody>
-      </table>
-      <button
-        v-if="volume.book && !canFile"
-        type="button"
-        class="opens btn btn-sm btn-outline-secondary py-0 mb-1 me-1"
-        :title="t('volumes.preview.tip')"
-        data-test="preview-volume"
-        @click="emit('preview')"
-      >
-        <i class="bi bi-eye me-1" />{{ t('volumes.preview.button') }}
-      </button>
-      <button
-        v-if="canFile && volume.file"
-        type="button"
-        class="opens btn btn-sm btn-outline-secondary py-0 mb-1 me-1"
-        :title="t('volumes.apart.tip')"
-        data-test="take-apart"
-        @click="emit('apart')"
-      >
-        <i class="bi bi-files me-1" />{{ t('volumes.apart.verb') }}
-      </button>
-      <button
-        v-if="canManage && volume.chapters.length"
-        type="button"
-        class="opens btn btn-sm btn-outline-secondary py-0 mb-1"
-        :title="t('volumes.move_tip')"
-        data-test="set-volume-of"
-        @click="emit('set', refs(volume.chapters))"
-      >
-        {{ t('volumes.move') }}
-      </button>
-    </UnfoldBox>
+              <slot v-else name="chapter" :path="c.path">
+                <tr data-test="volume-chapter">
+                  <ColumnCells :cols="shownCols">
+                    <template #number>{{ num(c.number) }}</template>
+                    <template #title>{{ c.title }}</template>
+                  </ColumnCells>
+                  <td colspan="4" />
+                </tr>
+              </slot>
+            </template>
+          </tbody>
+        </table>
+        <button
+          v-if="volume.book && !canFile"
+          type="button"
+          class="opens btn btn-sm btn-outline-secondary py-0 mb-1 me-1"
+          :title="t('volumes.preview.tip')"
+          data-test="preview-volume"
+          @click="emit('preview')"
+        >
+          <i class="bi bi-eye me-1" />{{ t('volumes.preview.button') }}
+        </button>
+        <button
+          v-if="canFile && volume.file"
+          type="button"
+          class="opens btn btn-sm btn-outline-secondary py-0 mb-1 me-1"
+          :title="t('volumes.apart.tip')"
+          data-test="take-apart"
+          @click="emit('apart')"
+        >
+          <i class="bi bi-files me-1" />{{ t('volumes.apart.verb') }}
+        </button>
+        <button
+          v-if="canManage && volume.chapters.length"
+          type="button"
+          class="opens btn btn-sm btn-outline-secondary py-0 mb-1"
+          :title="t('volumes.move_tip')"
+          data-test="set-volume-of"
+          @click="emit('set', refs(volume.chapters))"
+        >
+          {{ t('volumes.move') }}
+        </button>
+      </UnfoldBox>
+    </div>
   </li>
 </template>
 
 <style scoped>
+/* as a table's row (table-hover) */
+.volume-head {
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.volume-head:hover,
+.volume-head.open {
+  background: color-mix(in srgb, var(--bs-emphasis-color) 7.5%, transparent);
+}
 /* narrow windows: the buttons go under it instead of squeezing it */
 .title {
   flex: 1 1 12rem;
