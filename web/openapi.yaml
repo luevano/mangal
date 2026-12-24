@@ -8212,6 +8212,12 @@ components:
             folder, or in files of their own, the volume only known to mangal: its layout can be
             applied now (ready), once it's complete (waits), or it has none (separate). Absent
             with none downloaded
+        file_name:
+          type: string
+          description: the name its file gets (download.volume.file_template), without the extension
+        folder_name:
+          type: string
+          description: the name its folder gets (download.volume.name_template)
         make:
           $ref: '#/components/schemas/VolumeMake'
         book:

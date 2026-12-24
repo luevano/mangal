@@ -103,7 +103,7 @@ describe('CoversPanel', () => {
     )
     await w.find('[data-test=tag-selected]').trigger('click')
     await w.find('[data-test=cover-locale]').setValue('ja')
-    await w.find('[data-test=clear-kind]').setValue(true)
+    await w.find('[data-test=cover-kind-none]').setValue(true)
     await w.find('[data-test=cover-volume-dialog] form').trigger('submit')
     await flushPromises()
     expect(sent).toEqual([{ covers: [2, 1], locale: 'ja', kind: '' }])

@@ -206,6 +206,11 @@ button.badge:hover {
   vertical-align: 0;
 }
 
+/* a delete always asks first, so it needs no chevron */
+.btn-outline-danger.opens::after {
+  content: none;
+}
+
 /* nothing is underlined (David, 2026-12-19): links keep their colour, buttons (link-looking
    ones and their ▸ included) their look */
 a,

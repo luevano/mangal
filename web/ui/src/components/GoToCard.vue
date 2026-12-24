@@ -69,6 +69,7 @@ const go = useGoTo(() => props.to)
   min-width: 0;
 }
 .goto-card > .goto-head > .goto-title {
+  white-space: nowrap;
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;

@@ -123,9 +123,20 @@ export const publicationLabels: Record<string, string> = Object.fromEntries(
   ])
 )
 
-// covers, the best first: the most pixels, then the biggest file
+// covers, the largest first: the most pixels, then the biggest file
 export const byQuality = (a: LibraryCover, b: LibraryCover) =>
   (b.width ?? 0) * (b.height ?? 0) - (a.width ?? 0) * (a.height ?? 0) || b.size - a.size
+
+// covers of the same volume: the language first, then the others by name (none last), regular ones
+// before special editions, the newest first
+export const byEdition = (language?: string) => (a: LibraryCover, b: LibraryCover) => {
+  const locale = (c: LibraryCover) => (c.locale === language ? '' : c.locale || '~')
+  return (
+    locale(a).localeCompare(locale(b)) ||
+    (a.kind ?? '').localeCompare(b.kind ?? '') ||
+    b.added.localeCompare(a.added)
+  )
+}
 
 // languageName is a site's language code in words; MangaDex's own codes (es-la, ja-ro) mean
 // something else in the standard

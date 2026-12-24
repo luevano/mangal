@@ -331,8 +331,12 @@ async function save(e: ConfigEntry, value: unknown) {
   else if (r.applies === 'reload') toasts.push('success', t('config.saved_reload', { key: e.key }))
   else toasts.push('success', t('config.saved', { key: e.key }))
   await Promise.all([load(), history.load(), st.refresh(), zoneKeys.includes(e.key) && st.loadMe()])
-  // the folders follow a new name template: what it renames (the Library's Rename too)
-  if (e.key.startsWith('download.manga.name_template') && st.allows('POST /v1/library/rename'))
+  // the folders and files follow a new name template: what it renames (the Library's Rename too)
+  if (
+    (e.key.startsWith('download.manga.name_template') ||
+      e.key === 'download.chapter.name_template') &&
+    st.allows('POST /v1/library/rename')
+  )
     renameAll()
 }
 

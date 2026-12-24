@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import FileChip from '@/components/FileChip.vue'
+import NameTemplate from '@/components/NameTemplate.vue'
 import RenameFolders from '@/components/RenameFolders.vue'
 import { usePlan } from '@/stores/plan'
 import PlanCounts from './PlanCounts.vue'
@@ -16,6 +17,18 @@ const p = usePlan()
 </script>
 
 <template>
+  <div class="d-flex flex-wrap column-gap-3 row-gap-1 mb-2">
+    <NameTemplate
+      setting="download.manga.name_template"
+      :label="t('names.folders')"
+      @leave="p.close()"
+    />
+    <NameTemplate
+      setting="download.chapter.name_template"
+      :label="t('names.chapters')"
+      @leave="p.close()"
+    />
+  </div>
   <RenameFolders
     v-if="detail.folders?.length"
     :folders="detail.folders"

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FileChip from '@/components/FileChip.vue'
+import NameTemplate from '@/components/NameTemplate.vue'
 import { nameMark, useNamePicks } from '@/composables/names'
 import { usePlan } from '@/stores/plan'
 import NameCell from './NameCell.vue'
@@ -83,6 +84,12 @@ const files = ref(false)
       t('plan.retitle.comicinfo', comicInfo)
     }}</PlanFact>
   </PlanFacts>
+  <NameTemplate
+    class="mb-2"
+    setting="download.chapter.name_template"
+    :label="t('names.chapters')"
+    @leave="plan.close()"
+  />
   <div v-if="rows.length" class="d-flex flex-wrap align-items-center gap-2 mb-1">
     <PlanCounts
       class="mb-0 me-auto"

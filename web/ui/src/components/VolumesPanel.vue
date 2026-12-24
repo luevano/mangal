@@ -18,7 +18,7 @@ import VolumeRow from '@/components/VolumeRow.vue'
 import VolumeLookupDialog from '@/components/VolumeLookupDialog.vue'
 import type { ColumnDef } from '@/composables/useColumns'
 import type { DownloadChapters } from '@/composables/chapterDownload'
-import { byQuality, languageName, num } from '@/composables/format'
+import { byEdition, languageName, num } from '@/composables/format'
 import { numberRanges } from '@/composables/leftOut'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
@@ -129,7 +129,11 @@ const pickable = computed(() => {
   const own = editing.value?.covers ?? []
   return [...(covers.data.value?.covers ?? [])]
     .filter((c) => c.source !== 'page')
-    .sort((a, b) => Number(own.includes(b.id)) - Number(own.includes(a.id)) || byQuality(a, b))
+    .sort(
+      (a, b) =>
+        Number(own.includes(b.id)) - Number(own.includes(a.id)) ||
+        byEdition(list.data.value?.language)(a, b)
+    )
 })
 function edit(v: VolumeEntry) {
   form.title = v.title ?? ''

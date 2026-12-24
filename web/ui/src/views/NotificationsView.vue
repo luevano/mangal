@@ -76,6 +76,17 @@ async function mark(pick: NotificationsPick, read: boolean) {
 async function clear(pick: NotificationsPick) {
   if ((await action.run(() => n.clear(pick))) !== undefined) sel.clear()
 }
+async function clearSelected() {
+  const n = selected.value.size
+  if (
+    await useConfirm().ask({
+      title: t('notifications.remove_n_title', n),
+      verb: t('plan.verb.remove'),
+      danger: true
+    })
+  )
+    clear(picked())
+}
 async function clearAll() {
   if (
     await useConfirm().ask({
@@ -101,7 +112,7 @@ async function clearAll() {
         class="btn btn-sm btn-outline-danger"
         :disabled="action.busy.value"
         data-test="clear-selected"
-        @click="clear(picked())"
+        @click="clearSelected"
       >
         <i class="bi bi-trash me-1" />{{ t('notifications.remove') }}
       </button>
