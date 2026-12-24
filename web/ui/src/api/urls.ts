@@ -14,7 +14,8 @@ export function coverURL(manga: number, v?: string): string {
 }
 
 export function coverFileURL(manga: number, cover: number): string {
-  return `/api/v1/library/mangas/${manga}/covers/${cover}`
+  // v: browsers still hold images of ids that were given again (before schema 81), for a year
+  return `/api/v1/library/mangas/${manga}/covers/${cover}?v=2`
 }
 
 // version: one of the chapter's versions instead of the active one; key: the pages list's
