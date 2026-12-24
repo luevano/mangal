@@ -30,6 +30,35 @@ ALTER TABLE library_mangas ADD COLUMN cover_precedence TEXT NOT NULL DEFAULT ''`
 const coverTags = `ALTER TABLE covers ADD COLUMN locale TEXT NOT NULL DEFAULT '';
 ALTER TABLE covers ADD COLUMN kind TEXT NOT NULL DEFAULT ''`
 
+// coverIDs: a cover's id is never given again. The browsers keep its image, and the volumes made
+// by hand their covers, by it: after a delete the next covers showed as the deleted ones.
+const coverIDs = `CREATE TEMP TABLE covers_old AS SELECT * FROM covers;
+DROP TABLE covers;
+CREATE TABLE covers (
+	id            INTEGER PRIMARY KEY AUTOINCREMENT,
+	manga         INTEGER NOT NULL REFERENCES library_mangas (id) ON DELETE CASCADE,
+	source        TEXT NOT NULL,
+	file          TEXT NOT NULL,
+	hash          TEXT NOT NULL,
+	phash         TEXT NOT NULL DEFAULT '',
+	size          INTEGER NOT NULL,
+	width         INTEGER NOT NULL DEFAULT 0,
+	height        INTEGER NOT NULL DEFAULT 0,
+	added         INTEGER NOT NULL,
+	active        INTEGER NOT NULL DEFAULT 0,
+	volume        REAL NOT NULL DEFAULT 0,
+	volume_manual INTEGER NOT NULL DEFAULT 0,
+	locale        TEXT NOT NULL DEFAULT '',
+	kind          TEXT NOT NULL DEFAULT '',
+	UNIQUE (manga, file)
+);
+INSERT INTO covers (id, manga, source, file, hash, phash, size, width, height, added, active, volume, volume_manual, locale, kind)
+	SELECT id, manga, source, file, hash, phash, size, width, height, added, active, volume, volume_manual, locale, kind FROM covers_old;
+DROP TABLE covers_old;
+DELETE FROM sqlite_sequence WHERE name = 'covers';
+INSERT INTO sqlite_sequence (name, seq)
+	SELECT 'covers', max((SELECT coalesce(max(id), 0) FROM covers), (SELECT coalesce(max(abs(cover)), 0) FROM volumes))`
+
 // Cover is a cover of a library manga, a file of its folder's .covers/.
 type Cover struct {
 	ID    int64 `json:"id"`
@@ -178,7 +207,7 @@ func (l Library) SetCoverPrecedence(manga int64, p string) error {
 }
 
 // RemoveCovers forgets covers of the manga. A volume's chosen main cover among them is kept
-// negated, so it matches none (an id may be given again) until an undo brings the cover back
+// negated, so it matches none until an undo brings the cover back
 // (carryBack): the volumes table outlives undos.
 func (l Library) RemoveCovers(manga int64, ids []int64) error {
 	return l.volumesTx(manga, func(tx *sql.Tx) error {
