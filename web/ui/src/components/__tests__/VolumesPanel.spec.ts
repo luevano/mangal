@@ -110,7 +110,7 @@ describe('VolumesPanel', () => {
     const row = w.get('[data-test=volume]')
     expect(row.text()).toMatch(/complete.*7\.5 only in other languages/)
     expect(row.find('[data-test=get-missing]').exists()).toBe(false)
-    await row.get('[data-test=open-volume]').trigger('click')
+    await row.get('[data-test=volume-head]').trigger('click')
     const extra = row.findAll('[data-test=volume-chapter]')[1]
     expect(extra!.text()).toContain('only in other languages')
     await extra!.get('[data-test=choose-source]').trigger('click')

@@ -3,7 +3,7 @@ import LoadState from '@/components/LoadState.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import LoadingBadge from '@/components/LoadingBadge.vue'
 import MangaCard from '@/components/MangaCard.vue'
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Manga, Provider } from '@/api/schemas'
 import SearchBar from '@/components/SearchBar.vue'
@@ -102,12 +102,25 @@ const toggle = (id: string) =>
     (props.sites ? listed.value : providers.list).map((p) => p.id)
   )
 
-// a provider's own search, under its line (its 🔍 opens it, focused), one at a time
+// a provider's own search, in its line: its 🔍 grows into it, focused, and it folds back a
+// while after the focus left it; one at a time
 const ownOpen = ref('')
 const queries = reactive<Record<string, string>>({})
-function toggleOwn(id: string) {
-  ownOpen.value = ownOpen.value === id ? '' : id
-  if (!ownOpen.value) return
+const OWN_IDLE = 6000
+let idle: ReturnType<typeof setTimeout> | undefined
+function leftOwn(e: FocusEvent, id: string) {
+  const box = e.currentTarget as HTMLElement
+  clearTimeout(idle)
+  // another window leaves the focus where it was
+  idle = setTimeout(() => {
+    if (ownOpen.value === id && !box.contains(document.activeElement)) ownOpen.value = ''
+  }, OWN_IDLE)
+}
+const backOwn = () => clearTimeout(idle)
+onBeforeUnmount(backOwn)
+function openOwn(id: string) {
+  clearTimeout(idle)
+  ownOpen.value = id
   queries[id] ||= input.value
   focusOwn(id)
 }
@@ -300,44 +313,48 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
             >
           </template>
           <template v-if="!only">
-            <!-- grows to the left out of its button -->
-            <Transition name="own">
-              <div v-if="ownOpen === p.id" class="own-search" @keydown.esc="closeOwn">
-                <SearchBar
-                  v-model="queries[p.id]"
-                  small
-                  class="flex-nowrap"
-                  :history="sites ? 'metadata' : 'mangas'"
-                  :placeholder="t('providers.search_one', { name: p.name })"
-                  :data-test="`search-${p.id}`"
-                  @submit="(q) => submit(q, p.id)"
-                >
-                  <button
-                    v-if="page"
-                    class="btn btn-sm btn-outline-secondary text-nowrap"
-                    type="button"
-                    :disabled="!queries[p.id]?.trim()"
-                    :title="t('search.by_id_tip')"
-                    data-test="open-id"
-                    @click="emit('open', p.id, queries[p.id]!.trim())"
-                  >
-                    {{ t('search.by_id') }}
-                  </button>
-                </SearchBar>
-              </div>
-            </Transition>
-            <button
-              type="button"
-              class="btn btn-sm py-0"
-              :class="ownOpen === p.id ? 'btn-secondary' : 'btn-outline-secondary'"
-              :aria-expanded="ownOpen === p.id"
-              :aria-label="t('providers.search_one', { name: p.name })"
-              :title="t('providers.search_one', { name: p.name })"
-              :data-test="`open-search-${p.id}`"
-              @click="toggleOwn(p.id)"
+            <!-- the button grows to the left into the search, its right edge stays -->
+            <div
+              class="own-search"
+              :class="{ open: ownOpen === p.id }"
+              @keydown.esc="ownOpen === p.id && closeOwn($event)"
+              @focusin="backOwn"
+              @focusout="leftOwn($event, p.id)"
             >
-              <i class="bi" :class="ownOpen === p.id ? 'bi-chevron-right' : 'bi-search'" />
-            </button>
+              <SearchBar
+                v-if="ownOpen === p.id"
+                v-model="queries[p.id]"
+                small
+                class="own-bar flex-nowrap"
+                :history="sites ? 'metadata' : 'mangas'"
+                :placeholder="t('providers.search_one', { name: p.name })"
+                :data-test="`search-${p.id}`"
+                @submit="(q) => submit(q, p.id)"
+              >
+                <button
+                  v-if="page"
+                  class="btn btn-sm btn-outline-secondary text-nowrap"
+                  type="button"
+                  :disabled="!queries[p.id]?.trim()"
+                  :title="t('search.by_id_tip')"
+                  data-test="open-id"
+                  @click="emit('open', p.id, queries[p.id]!.trim())"
+                >
+                  {{ t('search.by_id') }}
+                </button>
+              </SearchBar>
+              <button
+                v-else
+                type="button"
+                class="btn btn-sm btn-outline-secondary py-0"
+                :aria-label="t('providers.search_one', { name: p.name })"
+                :title="t('providers.search_one', { name: p.name })"
+                :data-test="`open-search-${p.id}`"
+                @click="openOwn(p.id)"
+              >
+                <i class="bi bi-search" />
+              </button>
+            </div>
             <div
               class="form-check form-switch mb-0 text-nowrap"
               :title="
@@ -442,28 +459,33 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
   font-weight: 600;
 }
 .own-search {
-  flex: 0 1 22rem;
+  display: flex;
+  justify-content: flex-end;
+  flex: 0 0 2rem;
   min-width: 0;
+  overflow: clip;
+  transition: flex-basis 0.25s ease;
+}
+/* once grown it isn't clipped: its recent searches hang under it */
+.own-search.open {
+  flex: 0 1 22rem;
+  overflow: visible;
+  animation: own-grow 0.25s;
   /* taller than the line, which doesn't grow for it */
   margin-block: -0.25rem;
 }
-.own-enter-active,
-.own-leave-active {
-  overflow: hidden;
-  transition:
-    flex-basis 0.25s ease,
-    margin-left 0.25s ease,
-    opacity 0.2s ease;
+.own-bar {
+  flex: 1 1 auto;
+  min-width: 0;
 }
-/* the line's gap too */
-.own-enter-from,
-.own-leave-to {
-  flex-basis: 0;
-  margin-left: -0.6rem;
-  opacity: 0;
+@keyframes own-grow {
+  from,
+  to {
+    overflow: clip;
+  }
 }
 @media (max-width: 767.98px) {
-  .own-search {
+  .own-search.open {
     order: 8;
     flex-basis: 100%;
   }
@@ -484,8 +506,7 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
 }
 @media (prefers-reduced-motion: reduce) {
   .lines-move,
-  .own-enter-active,
-  .own-leave-active {
+  .own-search {
     transition: none;
   }
 }
