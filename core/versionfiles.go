@@ -116,6 +116,10 @@ func (r VersionFilesReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		}
 		todo = append(todo, f)
 	}
+	tags, err := c.env.Storage.Library().VolumeTags(m.ID, nil)
+	if err != nil {
+		return nil, err
+	}
 	// a chapter the library doesn't have: its newest file becomes it, the others its versions
 	for i := range todo {
 		f := &todo[i]
@@ -129,7 +133,7 @@ func (r VersionFilesReq) plan(_ context.Context, c *Core) (*prepared, error) {
 				newest = g
 			}
 		}
-		name := c.env.ChapterName(libmangal.NameInput{Manga: mangadata.MangaInfo{Title: m.Title}, Chapter: mangadata.ChapterInfo{Number: *f.Chapter}})
+		name := c.env.ChapterName(libmangal.NameInput{Manga: mangadata.MangaInfo{Title: m.Title}, Volume: mangadata.VolumeInfo{Number: tags.In(*f.Chapter, 0)}, Chapter: mangadata.ChapterInfo{Number: *f.Chapter}})
 		target := filepath.Join(m.Path(), name+library.VersionTarget("", newest.File))
 		if exists, err := afero.Exists(c.env.FS, target); err != nil {
 			return nil, err

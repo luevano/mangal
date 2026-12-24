@@ -39,6 +39,17 @@ func TestRename(t *testing.T) {
 	markFolder(t, filepath.Join(root, "Berserk"), "p", "b", "Berserk", "30002")
 	markFolder(t, filepath.Join(root, "Other"), "p", "o", "Other", "")
 
+	// a folder's chapter files are its own, not another's
+	if _, err := env.Storage.Library().DB.Exec(`UPDATE downloads SET chapter_title = 'One'`); err != nil {
+		t.Fatal(err)
+	}
+	renamed := env
+	renamed.ChapterName = func(in libmangal.NameInput) string { return "new " + in.Chapter.Title }
+	other, _ := New(ctx, renamed)
+	if p, err := other.Changes.Plan(ctx, RenameReq{Paths: []string{filepath.Join(root, "Other")}, Chapters: true}); err != nil || len(p.Lines) != 1 || !strings.HasPrefix(p.Lines[0], "Other/") {
+		t.Errorf("other's chapter files: %q %v", p.Lines, err)
+	}
+
 	p, err := c.Changes.Plan(ctx, RenameReq{})
 	if err != nil {
 		t.Fatal(err)

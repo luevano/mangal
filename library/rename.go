@@ -589,6 +589,10 @@ func (n Namer) PlanChapters(ctx context.Context, mangas []storage.Manga) ([]Rena
 		if err != nil {
 			return nil, err
 		}
+		tags, err := n.Library.VolumeTags(m.ID, downloads)
+		if err != nil {
+			return nil, err
+		}
 		apart := storage.ApartNumbers(downloads)
 		lowestFirst(downloads, apart)
 		for _, dl := range downloads {
@@ -608,7 +612,9 @@ func (n Namer) PlanChapters(ctx context.Context, mangas []storage.Manga) ([]Rena
 				renames = append(renames, r)
 				continue
 			}
-			name := chapterFileName(n.ChapterName, n.Loaders, dl)
+			named := dl
+			named.Volume = tags.In(dl.Chapter, dl.Volume)
+			name := chapterFileName(n.ChapterName, n.Loaders, named)
 			r.To = filepath.Join(filepath.Dir(dl.Path), name)
 			if apart[dl.Chapter] && name != "" {
 				if r.To, err = volumeName(n.FS, dl, r.To, taken); err != nil {

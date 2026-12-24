@@ -105,7 +105,9 @@ func (r RenameReq) planRenames(ctx context.Context, c *Core, with ...func(*libra
 	}
 	if r.Paths != nil {
 		renames = slices.DeleteFunc(renames, func(rn library.Rename) bool {
-			return !slices.Contains(r.Paths, rn.From) && !slices.Contains(r.Paths, rn.ProviderDir)
+			return !slices.Contains(r.Paths, rn.From) && !slices.Contains(r.Paths, rn.ProviderDir) &&
+				// a picked folder's chapter files
+				(!rn.Chapter || !slices.ContainsFunc(r.Paths, func(p string) bool { return strings.HasPrefix(rn.From, p+string(filepath.Separator)) }))
 		})
 	}
 	plan.Renames = renames
@@ -146,6 +148,9 @@ func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 	var warnings planTexts
 	if noMetadata := rp.NoMetadata(); len(noMetadata) != 0 {
 		warnings.add("plan.warning.no_metadata", map[string]string{"n": strconv.Itoa(len(noMetadata))})
+	}
+	if _, files := RenameCounts(rp.Renames); files != 0 {
+		warnings.msgs(tx("plan.warning.layout.readers", "komga", "Komga", "kavita", "Kavita"))
 	}
 	rp.Folders, rp.Gone = rp.folders("", ""), nil
 	rp.Folders = slices.DeleteFunc(rp.Folders, func(f RenameFolder) bool { return !f.Renamed && !f.Moved && len(f.Chapters) == 0 && f.Skip == "" })
