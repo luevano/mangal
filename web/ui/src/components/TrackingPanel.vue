@@ -221,7 +221,9 @@ async function save(tr: Tracking) {
 
 // ahead is the tracker's chapters read when it has more than the read history, else 0
 const ahead = (tr: Tracking) =>
-  tr.remote?.found && tr.remote.progress > tr.suggestion ? tr.remote.progress : 0
+  !tr.numbers_restart && tr.remote?.found && tr.remote.progress > tr.suggestion
+    ? tr.remote.progress
+    : 0
 
 // markAhead marks every chapter up to the tracker's count read here, not sent back (it has them)
 async function markAhead(tr: Tracking) {

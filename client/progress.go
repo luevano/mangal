@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"time"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
@@ -46,7 +47,7 @@ func markDownloaded(ctx context.Context, provider string, results Results, optio
 		log.Info("%q isn't in the library, its progress isn't set on download (%v)", manga, err)
 		return
 	}
-	synced, err := trackRead(ctx, st, user, key, last.Chapter.Info().Number, []metadata.IDCode{metadata.IDCodeAnilist})
+	synced, err := trackRead(ctx, st, user, key, last.Chapter.Info().Number, time.Now(), []metadata.IDCode{metadata.IDCodeAnilist})
 	if err != nil {
 		log.Warn("set the anilist progress of %q on download: %s", manga, err)
 	} else if len(synced) > 0 {

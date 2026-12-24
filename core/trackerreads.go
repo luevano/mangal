@@ -234,6 +234,10 @@ func (t *localTracking) markAhead(ctx context.Context, id int64, trackers []trac
 	if err != nil {
 		return out, err
 	}
+	if len(storage.ApartNumbers(downloads)) != 0 {
+		// the count doesn't say of which volume (Track.NumbersRestart)
+		return out, nil
+	}
 	have, err := st.History().Of(user).ReadSet(storage.TrackKey{Manga: id})
 	if err != nil {
 		return out, err

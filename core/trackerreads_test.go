@@ -63,3 +63,32 @@ func TestSyncTrackerReads(t *testing.T) {
 		t.Fatalf("state %+v %v", state, err)
 	}
 }
+
+// A count doesn't say of which volume when the numbers restart each volume.
+func TestSyncTrackerReadsRestarts(t *testing.T) {
+	c, root := testCore(t)
+	st := c.env.Storage
+	for v := 1; v <= 2; v++ {
+		for n := 1; n <= 2; n++ {
+			d := storage.Download{Path: fmt.Sprintf("%s/A/v%d %d.cbz", root, v, n), Provider: "p", MangaID: "m", MangaTitle: "A", Volume: float32(v), Chapter: float32(n), Format: "CBZ", ByVolume: true}
+			if err := st.Library().RecordDownload(root, "A", d); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	m, _, err := st.Library().MangaBySource("p", "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := WithHistoryUser(context.Background(), "reader")
+	if err := st.Tracking().Of("reader").Set(storage.Track{TrackKey: storage.TrackKey{Manga: m.ID}, Source: metadata.IDCodeAnilist, ID: "7"}); err != nil {
+		t.Fatal(err)
+	}
+	old := listProgress
+	t.Cleanup(func() { listProgress = old })
+	listProgress = func(context.Context, string, metadata.IDCode) (map[int]int, error) { return map[int]int{7: 2}, nil }
+	res, err := c.Tracking.SyncReads(ctx, TrackerReadOptions{})
+	if err != nil || res.Marked != 0 {
+		t.Fatalf("%+v %v", res, err)
+	}
+}

@@ -225,7 +225,7 @@ func TestTrackRead(t *testing.T) {
 	}
 
 	// untracked: nothing is sent
-	if synced, err := TrackRead(ctx, st, user, key, 3); err != nil || synced != nil || fake.gets != 0 {
+	if synced, err := TrackRead(ctx, st, user, key, 3, time.Now()); err != nil || synced != nil || fake.gets != 0 {
 		t.Fatalf("untracked: %v %v %d", synced, err, fake.gets)
 	}
 	// no kitsu id: it can't be tracked there
@@ -245,10 +245,10 @@ func TestTrackRead(t *testing.T) {
 		t.Errorf("on: %+v", r)
 	}
 	// an older chapter: nothing; the next one is sent, the start date isn't
-	if synced, _ := TrackRead(ctx, st, user, key, 2); synced != nil || fake.entries != nil {
+	if synced, _ := TrackRead(ctx, st, user, key, 2, time.Now()); synced != nil || fake.entries != nil {
 		t.Errorf("older: %v %+v", synced, fake.entries)
 	}
-	if synced, err := TrackRead(ctx, st, user, key, 7); err != nil || len(synced) != 1 || len(fake.entries) != 1 || *fake.entries[0].Progress != 7 || !fake.entries[0].StartDate.IsZero() {
+	if synced, err := TrackRead(ctx, st, user, key, 7, time.Now()); err != nil || len(synced) != 1 || len(fake.entries) != 1 || *fake.entries[0].Progress != 7 || !fake.entries[0].StartDate.IsZero() {
 		t.Fatalf("next: %v %v %+v", synced, err, fake.entries)
 	}
 	// explicit values are set exactly, lower too
@@ -265,7 +265,7 @@ func TestTrackRead(t *testing.T) {
 	}
 	// the master switch off: counted nowhere
 	setUserT(t, user, config.UserReadAnilist, false)
-	if synced, _ := TrackRead(ctx, st, user, key, 8); synced != nil || len(fake.entries) != 3 || row().Progress != 1 {
+	if synced, _ := TrackRead(ctx, st, user, key, 8, time.Now()); synced != nil || len(fake.entries) != 3 || row().Progress != 1 {
 		t.Errorf("off: %v %+v", synced, fake.entries)
 	}
 	// a bad date
@@ -289,7 +289,7 @@ func TestTrackPending(t *testing.T) {
 	if synced, syncErr, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{}); err != nil || syncErr != nil || synced {
 		t.Fatalf("on: %t %v %v", synced, syncErr, err)
 	}
-	if synced, err := TrackRead(ctx, st, user, key, 3); err != nil || synced != nil {
+	if synced, err := TrackRead(ctx, st, user, key, 3, time.Now()); err != nil || synced != nil {
 		t.Fatalf("logged out: %v %v", synced, err)
 	}
 	rows, _ := tracking.PendingRows()
@@ -308,14 +308,14 @@ func TestTrackPending(t *testing.T) {
 	}
 	// a failed send: counted, pending; the next read sends both
 	fake.err = errors.New("offline")
-	if _, err := TrackRead(ctx, st, user, key, 4); err == nil {
+	if _, err := TrackRead(ctx, st, user, key, 4, time.Now()); err == nil {
 		t.Error("no error")
 	}
 	if rows, _ := tracking.PendingRows(); len(rows) != 1 || rows[0].Progress != 4 {
 		t.Fatalf("failed %+v", rows)
 	}
 	fake.err = nil
-	if synced, err := TrackRead(ctx, st, user, key, 5); err != nil || len(synced) != 1 || *fake.entries[len(fake.entries)-1].Progress != 5 {
+	if synced, err := TrackRead(ctx, st, user, key, 5, time.Now()); err != nil || len(synced) != 1 || *fake.entries[len(fake.entries)-1].Progress != 5 {
 		t.Fatalf("next read: %v %v %+v", synced, err, fake.entries)
 	}
 	// the tracker has none: the read's start date is sent
@@ -326,7 +326,7 @@ func TestTrackPending(t *testing.T) {
 	if err := tracking.Resend(key); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := TrackRead(ctx, st, user, key, 6); err != nil {
+	if _, err := TrackRead(ctx, st, user, key, 6, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if last := fake.entries[len(fake.entries)-1]; last.StartDate.Format(time.DateOnly) != time.Now().Format(time.DateOnly) || *last.Progress != 6 {
@@ -358,7 +358,7 @@ func TestTrackSource(t *testing.T) {
 	if synced, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{}); err != nil || !synced {
 		t.Fatalf("on: %t %v", synced, err)
 	}
-	if synced, err := TrackRead(ctx, st, user, key, 2); err != nil || len(synced) != 1 || *fake.entries[len(fake.entries)-1].Progress != 2 {
+	if synced, err := TrackRead(ctx, st, user, key, 2, time.Now()); err != nil || len(synced) != 1 || *fake.entries[len(fake.entries)-1].Progress != 2 {
 		t.Fatalf("read: %v %v %+v", synced, err, fake.entries)
 	}
 	if err := st.Library().RecordDownload(t.TempDir(), "Monster", storage.Download{Path: t.TempDir() + "/1.cbz", Provider: "p", MangaID: "monster", MangaTitle: "Monster", Chapter: 1, Format: "CBZ"}); err != nil {
@@ -440,7 +440,7 @@ func TestTrackPerUser(t *testing.T) {
 	fake.ids = nil
 	setUserT(t, "bo", config.UserReadAnilist, false)
 	for _, user := range []string{"ana", "bo"} {
-		if _, err := TrackRead(ctx, st, user, key, 3); err != nil {
+		if _, err := TrackRead(ctx, st, user, key, 3, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -452,7 +452,7 @@ func TestTrackPerUser(t *testing.T) {
 	}
 	setUserT(t, "bo", config.UserReadAnilist, true)
 	fake.ids = nil
-	if _, err := TrackRead(ctx, st, "bo", key, 4); err != nil || len(fake.ids) != 1 || fake.ids[0] != 19 {
+	if _, err := TrackRead(ctx, st, "bo", key, 4, time.Now()); err != nil || len(fake.ids) != 1 || fake.ids[0] != 19 {
 		t.Errorf("bo sent to %v (%v), want the manga's 19", fake.ids, err)
 	}
 	// downloaded: ana's id goes with her tracking
@@ -501,7 +501,7 @@ func TestTrackListEntry(t *testing.T) {
 	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{Progress: new(1)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := TrackRead(ctx, st, user, key, 2); err != nil || last().Status != metadata.ListReading {
+	if _, err := TrackRead(ctx, st, user, key, 2, time.Now()); err != nil || last().Status != metadata.ListReading {
 		t.Fatalf("read: %v %+v", err, last())
 	}
 	if r := row(); r.Status != metadata.ListReading || r.Score != 70 || r.Finished != "2020-01-01" {
@@ -509,15 +509,15 @@ func TestTrackListEntry(t *testing.T) {
 	}
 	// rereading stays rereading, the last chapter completes it with the finish date
 	fake.entry.ListStatus = metadata.ListRereading
-	if _, err := TrackRead(ctx, st, user, key, 3); err != nil || last().Status != "" {
+	if _, err := TrackRead(ctx, st, user, key, 3, time.Now()); err != nil || last().Status != "" {
 		t.Fatalf("rereading: %v %+v", err, last())
 	}
-	if _, err := TrackRead(ctx, st, user, key, 10); err != nil || last().Status != metadata.ListCompleted || last().FinishDate.Format(time.DateOnly) != today {
+	if _, err := TrackRead(ctx, st, user, key, 10, time.Now()); err != nil || last().Status != metadata.ListCompleted || last().FinishDate.Format(time.DateOnly) != today {
 		t.Fatalf("last chapter: %v %+v", err, last())
 	}
 	// completed: only the progress
 	fake.entry.Chapters = 0
-	if _, err := TrackRead(ctx, st, user, key, 11); err != nil || last().Status != "" || !last().FinishDate.IsZero() || *last().Progress != 11 {
+	if _, err := TrackRead(ctx, st, user, key, 11, time.Now()); err != nil || last().Status != "" || !last().FinishDate.IsZero() || *last().Progress != 11 {
 		t.Fatalf("completed: %v %+v", err, last())
 	}
 

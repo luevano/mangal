@@ -65,6 +65,9 @@ type Track struct {
 	// Progress is the chapters read, Suggestion the highest chapter in the read history.
 	Progress   int `json:"progress"`
 	Suggestion int `json:"suggestion"`
+	// NumbersRestart is when the library has a number in several volumes: a tracker's count
+	// doesn't say which of them are read.
+	NumbersRestart bool `json:"numbers_restart,omitempty"`
 	// Status is "" until known (the tracker's after a send, or typed in).
 	Status metadata.ListStatus `json:"status,omitempty"`
 	// Score is in the tracker's own scale (0 none), ScoreLabel its choice in the user's
@@ -178,10 +181,18 @@ func (t *localTracking) Of(ctx context.Context, key storage.TrackKey, remote boo
 	if err != nil {
 		return nil, err
 	}
+	restart := false
+	if key.Manga != 0 {
+		downloads, err := st.Library().Downloads(key.Manga)
+		if err != nil {
+			return nil, err
+		}
+		restart = len(storage.ApartNumbers(downloads)) != 0
+	}
 	out := make([]Track, 0, len(client.TrackerSources))
 	for _, src := range client.TrackerSources {
 		format := client.TrackerScoreFormat(user, src.Code)
-		tr := Track{Tracker: client.TrackerKey(src.Code), Name: src.Name, LibraryManga: key.Manga, Off: client.TrackerOff(user, src.Code), Suggestion: suggestion,
+		tr := Track{Tracker: client.TrackerKey(src.Code), Name: src.Name, LibraryManga: key.Manga, Off: client.TrackerOff(user, src.Code), Suggestion: suggestion, NumbersRestart: restart,
 			Statuses: client.TrackerStatuses(src.Code), Scores: format.Scores(), HasPrivate: client.TrackerPrivate(src.Code), NoDates: !client.TrackerDates(src.Code)}
 		tr.Enabled = tr.Off == ""
 		if tr.Account, err = client.TrackerAccount(user, src.Code); err != nil {
@@ -309,7 +320,7 @@ func (t *localTracking) Sync(ctx context.Context, key storage.TrackKey) (TrackSy
 // Ahead is the tracker's chapters read when they're more than the read history's (Of with
 // remote), else 0: what MarkTrackedReq marks read.
 func (t Track) Ahead() int {
-	if t.Remote != nil && t.Remote.Found && t.Remote.Progress > t.Suggestion {
+	if !t.NumbersRestart && t.Remote != nil && t.Remote.Found && t.Remote.Progress > t.Suggestion {
 		return t.Remote.Progress
 	}
 	return 0

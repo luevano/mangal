@@ -418,6 +418,8 @@ type ReaderLogin struct {
 	Account    string `json:"account"`
 	NamesOnly  bool   `json:"names_only,omitempty"`
 	NoTrackers bool   `json:"no_trackers,omitempty"`
+	// Until is the last read a sync saw there.
+	Until time.Time `json:"until,omitzero"`
 }
 
 // Readers are the user's readers by kind.

@@ -1051,8 +1051,9 @@ func (k *localKinds) readersSpec(all bool) (jobs.Spec, error) {
 		}
 		run.Finished = k.core.env.Now()
 		run.say(Text{"jobs.summary.readers", map[string]string{"n": strconv.Itoa(marked), "readers": strconv.Itoa(len(conns))}})
-		if err := errors.Join(errs...); err != nil {
-			run.Error = err.Error()
+		// everyone sees the job: the address and why are the connection's own to tell
+		if len(errs) != 0 {
+			run.Error = fmt.Sprintf("%d of %d readers couldn't be asked: their users see why in Accounts", len(errs), len(conns))
 		}
 		p.Message(cmp.Or(run.Error, run.Summary))
 		k.record(jobs.KindReaders, run, nil)
@@ -1096,7 +1097,7 @@ func (k *localKinds) trackersSpec(all bool) (jobs.Spec, error) {
 	return jobs.Spec{Kind: jobs.KindTrackers, Title: "tracker reads", Run: func(ctx context.Context, p *jobs.Progress) error {
 		run := JobRun{Job: p.ID(), All: all, Started: k.core.env.Now()}
 		marked := 0
-		var errs []string
+		failed := 0
 		for i, user := range users {
 			p.Step(i, len(users))
 			p.Running("asking the trackers")
@@ -1106,7 +1107,7 @@ func (k *localKinds) trackersSpec(all bool) (jobs.Spec, error) {
 				res.Error = err.Error()
 			}
 			if res.Error != "" {
-				errs = append(errs, cmp.Or(user, "mangal")+": "+res.Error)
+				failed++
 			}
 			if ctx.Err() != nil {
 				break
@@ -1114,7 +1115,9 @@ func (k *localKinds) trackersSpec(all bool) (jobs.Spec, error) {
 		}
 		run.Finished = k.core.env.Now()
 		run.say(Text{"jobs.summary.trackers", map[string]string{"n": strconv.Itoa(marked), "users": strconv.Itoa(len(users))}})
-		run.Error = strings.Join(errs, "; ")
+		if failed != 0 {
+			run.Error = fmt.Sprintf("the trackers of %d of %d users couldn't be asked: they see why in Accounts", failed, len(users))
+		}
 		p.Message(cmp.Or(run.Error, run.Summary))
 		k.record(jobs.KindTrackers, run, nil)
 		// a login that fails isn't a failed job: the run and the user's status have the error

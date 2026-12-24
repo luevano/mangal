@@ -3577,6 +3577,8 @@ export interface components {
             finished?: string;
             /** @description the chapters read */
             progress: number;
+            /** @description the library has a number in several volumes, so the trackers' counts mark nothing read */
+            numbers_restart?: boolean;
             /** @description the highest chapter in your read history of the manga */
             suggestion: number;
             status?: components["schemas"]["ListStatus"];

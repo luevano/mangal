@@ -29,7 +29,7 @@ func ReadChapter(ctx context.Context, c *libmangal.Client, path string, chapter 
 		if st, err = Stores(); err == nil {
 			var key storage.TrackKey
 			if key, err = st.Library().Resolve(c.Info(), chapter.Volume().Manga().Info().ID); err == nil {
-				_, err = TrackRead(ctx, st, user, key, chapter.Info().Number)
+				_, err = TrackRead(ctx, st, user, key, chapter.Info().Number, time.Now())
 			}
 		}
 	}

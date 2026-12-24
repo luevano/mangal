@@ -343,18 +343,18 @@ func EnabledTrackers(user string) []metadata.IDCode {
 
 // TrackRead counts a read of the manga's chapter by the user on the trackers it's tracked
 // on and enabled (TrackerEnabled): the chapters read go up to it, the start date is set to
-// today when there's none, and the row is pending until the tracker has it. Then the
+// at's day when there's none, and the row is pending until the tracker has it. Then the
 // user's pending rows are sent (SyncPending). Untracked, nothing is sent. It's the trackers
 // something was sent to.
-func TrackRead(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, chapter float32) ([]string, error) {
-	return trackRead(ctx, st, user, key, chapter, EnabledTrackers(user))
+func TrackRead(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, chapter float32, at time.Time) ([]string, error) {
+	return trackRead(ctx, st, user, key, chapter, at, EnabledTrackers(user))
 }
 
-func trackRead(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, chapter float32, sources []metadata.IDCode) ([]string, error) {
+func trackRead(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, chapter float32, at time.Time, sources []metadata.IDCode) ([]string, error) {
 	if (key.Manga == 0 && key.MangaID == "") || len(sources) == 0 {
 		return nil, nil
 	}
-	if _, err := st.Tracking().Of(user).Read(key, chapter, time.Now().Format(time.DateOnly), sources...); err != nil {
+	if _, err := st.Tracking().Of(user).Read(key, chapter, at.Local().Format(time.DateOnly), sources...); err != nil {
 		return nil, err
 	}
 	sent, err := SyncPending(ctx, st, user)
@@ -408,7 +408,7 @@ func SyncPending(ctx context.Context, st storage.Storage, user string, codes ...
 			}
 			apis[r.Source] = api
 		}
-		err := send(ctx, tracking, st.Bindings(), api, r)
+		err := send(ctx, st, tracking, api, r)
 		switch {
 		case errors.Is(err, ErrNoTrackerID):
 			log.Info("%s: %s, its tracking waits for one", name, err)
@@ -436,8 +436,8 @@ func SyncPending(ctx context.Context, st storage.Storage, user string, codes ...
 // never lowers the tracker's progress (a higher one there is taken here), the tracker's
 // start date is kept (and taken here) when it has one, and moving the progress forward
 // sets the status (applyRead).
-func send(ctx context.Context, tracking storage.Tracking, bindings storage.Bindings, api trackerAPI, row storage.Track) error {
-	id, err := trackerIntID(bindings, row.TrackKey, row.Source, row.ID)
+func send(ctx context.Context, st storage.Storage, tracking storage.Tracking, api trackerAPI, row storage.Track) error {
+	id, err := trackerIntID(st.Bindings(), row.TrackKey, row.Source, row.ID)
 	if err != nil {
 		return err
 	}
@@ -500,7 +500,7 @@ func send(ctx context.Context, tracking storage.Tracking, bindings storage.Bindi
 			}
 		}
 		if !found || after.Progress > remote.Progress {
-			applyRead(&after, &entry, row, remote.Chapters, !found)
+			applyRead(&after, &entry, row, remote.Chapters, !found, finishedOn(st, tracking.User, row.TrackKey, after.Progress))
 		}
 		write = !found || entry != (metadata.ListEntry{})
 	}
@@ -514,11 +514,32 @@ func send(ctx context.Context, tracking storage.Tracking, bindings storage.Bindi
 	return err
 }
 
+// finishedOn is the day the chapter the progress is at was read (a reader's books come in
+// long after), today when the read history doesn't have it.
+func finishedOn(st storage.Storage, user string, key storage.TrackKey, progress int) string {
+	reads, err := st.History().Of(user).ReadSet(key)
+	if err != nil {
+		log.Warn("when %s was finished: %s", key, err)
+	}
+	var last time.Time
+	for number, list := range reads {
+		for _, r := range list {
+			if int(number) >= progress && r.Last.After(last) {
+				last = r.Last
+			}
+		}
+	}
+	if last.IsZero() {
+		last = time.Now()
+	}
+	return last.Local().Format(time.DateOnly)
+}
+
 // applyRead is what moving the progress forward (a read, or a new entry: isNew) changes
 // on the tracker, unless typed in: a completed entry stays completed; the last chapter
-// (chapters known) completes it, the finish date today; a rereading entry stays rereading;
+// (chapters known) completes it, on the finish date; a rereading entry stays rereading;
 // else it's being read (a new entry without chapters read is planned).
-func applyRead(after *storage.Track, entry *metadata.ListEntry, row storage.Track, chapters int, isNew bool) {
+func applyRead(after *storage.Track, entry *metadata.ListEntry, row storage.Track, chapters int, isNew bool, finished string) {
 	if row.Pending&storage.PendingStatus != 0 {
 		return
 	}
@@ -528,7 +549,7 @@ func applyRead(after *storage.Track, entry *metadata.ListEntry, row storage.Trac
 	case chapters > 0 && after.Progress >= chapters:
 		status = metadata.ListCompleted
 		if row.Pending&storage.PendingFinished == 0 {
-			after.Finished = time.Now().Format(time.DateOnly)
+			after.Finished = finished
 			entry.FinishDate = localDate(after.Finished)
 		}
 	case status == metadata.ListRereading:
@@ -733,7 +754,7 @@ func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.
 	if err != nil || api == nil {
 		return false, err, nil
 	}
-	if syncErr = send(ctx, tracking, st.Bindings(), api, row); syncErr != nil {
+	if syncErr = send(ctx, st, tracking, api, row); syncErr != nil {
 		if refused(syncErr) {
 			// nothing to retry: the edit isn't kept
 			undo := tracking.Set(before)
