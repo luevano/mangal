@@ -1007,13 +1007,25 @@ func (v localVolumes) SetLayout(ctx context.Context, manga int64, l *Layout) (Vo
 	return v.List(ctx, manga)
 }
 
+// setLayout keeps where the volumes are looked up, unless l has another one.
 func (c *Core) setLayout(manga int64, l *Layout) error {
-	raw := ""
+	own, err := c.layoutOf(manga)
+	if err != nil {
+		return err
+	}
+	var next Layout
 	if l != nil {
 		if err := l.Validate(); err != nil {
 			return err
 		}
-		raw = storage.BuiltJSON(l)
+		next = *l
+	}
+	if own != nil && next.From == (VolumeFrom{}) {
+		next.From = own.From
+	}
+	raw := ""
+	if l != nil || next.From != (VolumeFrom{}) {
+		raw = storage.BuiltJSON(next)
 	}
 	return c.env.Storage.Library().SetLayout(manga, raw)
 }

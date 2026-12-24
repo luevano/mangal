@@ -654,8 +654,17 @@ var volumeStem = regexp.MustCompile(`Vol\. (\d+(?:\.\d+)?)$`)
 func (s Scanner) adoptVolumes(m storage.Manga, files []chapterFile, known map[string]bool) ([]chapterFile, error) {
 	type key struct{ number, volume float32 }
 	kept := map[key]bool{}
+	// noVolume are the kept files that don't say their volume, volumes how many a number is in
+	noVolume, volumes := map[float32]bool{}, map[float32]int{}
 	hasKept := false
 	for _, f := range files {
+		if f.manifest != nil {
+			for _, c := range f.manifest.Chapters {
+				volumes[c.Number]++
+			}
+		} else if f.hasNumber && f.volume == 0 {
+			noVolume[f.number] = true
+		}
 		if f.manifest == nil && f.hasNumber {
 			kept[key{f.number, f.volume}], kept[key{f.number, 0}] = true, true
 		}
@@ -687,7 +696,7 @@ func (s Scanner) adoptVolumes(m storage.Manga, files []chapterFile, known map[st
 		}
 		v.Volume = f.manifest.Volume
 		for _, c := range f.manifest.Chapters {
-			if kept[key{c.Number, c.Volume}] || c.Volume == 0 && kept[key{c.Number, 0}] {
+			if kept[key{c.Number, c.Volume}] || c.Volume == 0 && kept[key{c.Number, 0}] || noVolume[c.Number] && volumes[c.Number] == 1 {
 				continue
 			}
 			v.Packed = true

@@ -211,7 +211,10 @@ func TestLayoutScanAdopts(t *testing.T) {
 		writeTestCBZ(t, d.Path, encodePNG(t, testArt(uint64(d.Chapter))))
 	}
 	one, two := float32(1), float32(2)
-	_, err := c.Volumes.Tag(ctx, m.ID, []VolumeChapterRef{{Number: 1}, {Number: 2}}, &one)
+	// its site has volumes, the files don't say them
+	_, err := c.env.Storage.Data.Exec(`UPDATE downloads SET volume = 1`)
+	require.NoError(t, err)
+	_, err = c.Volumes.Tag(ctx, m.ID, []VolumeChapterRef{{Number: 1}, {Number: 2}}, &one)
 	require.NoError(t, err)
 	_, err = c.Volumes.Tag(ctx, m.ID, []VolumeChapterRef{{Number: 3}}, &two)
 	require.NoError(t, err)
@@ -391,6 +394,49 @@ func TestVolumeMake(t *testing.T) {
 			apply(LayoutReq{Layout: &Layout{Kind: config.LayoutFlat}, Volumes: []float32{1}})
 			require.Empty(t, c.mustVolumeFiles(t, m.ID))
 			require.Len(t, downloadsOf(t, c, m.ID), 3)
+		})
+	}
+}
+
+// A packed chapter moved to another volume comes out of its old volume's file, whichever
+// volumes are made.
+func TestLayoutRetagged(t *testing.T) {
+	for name, tc := range map[string]struct {
+		to  float32
+		req LayoutReq
+	}{
+		"other volume, only the old one updated": {2, LayoutReq{Volumes: []float32{1}, Incomplete: true}},
+		"no volume, only the old one updated":    {0, LayoutReq{Volumes: []float32{1}, Incomplete: true}},
+		"no volume, the old one taken apart":     {0, LayoutReq{Volumes: []float32{1}, Layout: &Layout{Kind: config.LayoutFlat}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _ := testCore(t)
+			ctx := context.Background()
+			m := addManga(t, c, "M", "p", "1", "M", 1, 2, 3)
+			for _, d := range downloadsOf(t, c, m.ID) {
+				writeTestCBZ(t, d.Path, encodePNG(t, testArt(uint64(d.Chapter))))
+			}
+			one, two := float32(1), float32(2)
+			_, err := c.Volumes.Tag(ctx, m.ID, []VolumeChapterRef{{Number: 1}, {Number: 2}}, &one)
+			require.NoError(t, err)
+			_, err = c.Volumes.Tag(ctx, m.ID, []VolumeChapterRef{{Number: 3}}, &two)
+			require.NoError(t, err)
+			apply := func(req LayoutReq) {
+				req.Mangas = []int64{m.ID}
+				plan, err := c.Changes.Plan(ctx, req)
+				require.NoError(t, err)
+				_, err = c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
+				require.NoError(t, err)
+			}
+			apply(LayoutReq{Layout: &Layout{Kind: config.LayoutFiles, Pack: true}, Save: true, Incomplete: true})
+			_, err = c.Volumes.Tag(ctx, m.ID, []VolumeChapterRef{{Number: 2}}, &tc.to)
+			require.NoError(t, err)
+			apply(tc.req)
+			for _, d := range downloadsOf(t, c, m.ID) {
+				ch, err := pages.Open(c.env.FS, d.Path)
+				require.NoError(t, err, "chapter %v", d.Chapter)
+				require.Len(t, ch.Pages, 1)
+			}
 		})
 	}
 }
