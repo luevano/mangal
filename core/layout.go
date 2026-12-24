@@ -568,6 +568,24 @@ func (c *Core) planLayout(m storage.Manga, r LayoutReq) (LayoutManga, error) {
 			place(ch.dl, dir, out2how(ch.dl, MoveFile))
 		}
 	}
+	// a volume file going away still has chapters that are in another volume now, which isn't
+	// made here (not asked for, by hand, can't be): they come out of it
+	moves := map[string]bool{}
+	for _, mv := range p.moves {
+		moves[mv.from] = true
+	}
+	tags, err := c.env.Storage.Library().VolumeTags(m.ID, mv.downloads)
+	if err != nil {
+		return out, err
+	}
+	for _, d := range mv.downloads {
+		file, _, packed := volfile.Split(d.Path)
+		if !packed || moves[d.Path] || !slices.ContainsFunc(p.opened, func(f storage.VolumeFile) bool { return filepath.Join(dir, f.File) == file }) {
+			continue
+		}
+		place(d, dir, MoveTakeOut)
+		p.moves[len(p.moves)-1].volume = tags.Of(d)
+	}
 	// a name taken gets the volume, then a number
 	for i := range p.moves {
 		mv := &p.moves[i]

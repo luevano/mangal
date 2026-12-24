@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/config"
 	"os"
 	"path/filepath"
 	"slices"
@@ -373,6 +374,23 @@ func TestPickCovers(t *testing.T) {
 		got := pickCovers(list, locale, need)
 		if s := got[1].URL + " " + got[2].URL; s != want || len(got) != 2 {
 			t.Errorf("%q: %s, want %s", locale, s, want)
+		}
+	}
+}
+
+func TestSetLayoutKeepsLookup(t *testing.T) {
+	c, _ := testCore(t)
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	from := VolumeFrom{Provider: "q", ID: "x", Locale: "ja"}
+	if err := c.setLayout(m.ID, &Layout{Kind: config.LayoutFlat, From: from}); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range []*Layout{{Kind: config.LayoutFolders}, nil} {
+		if err := c.setLayout(m.ID, l); err != nil {
+			t.Fatal(err)
+		}
+		if own, err := c.layoutOf(m.ID); err != nil || own == nil || own.From != from {
+			t.Fatalf("after %+v: %+v %v", l, own, err)
 		}
 	}
 }
