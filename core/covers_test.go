@@ -11,6 +11,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/luevano/libmangal/mangadata"
@@ -340,6 +341,7 @@ func TestDeleteCovers(t *testing.T) {
 	if list, _ := c.Covers.List(ctx, m.ID); len(list.Covers) != 2 {
 		t.Fatalf("%d covers left", len(list.Covers))
 	}
+	added := add(4) // since the delete: its volume and id stay
 	undo, err := c.Changes.Plan(ctx, UndoReq{})
 	if err != nil {
 		t.Fatal(err)
@@ -351,8 +353,11 @@ func TestDeleteCovers(t *testing.T) {
 		t.Fatalf("not back: %v, main %d", err, chosen())
 	}
 	back, err := c.Covers.List(ctx, m.ID)
-	if err != nil || len(back.Covers) != 3 {
+	if err != nil || len(back.Covers) != 4 {
 		t.Fatal(back.Covers, err)
+	}
+	if !slices.ContainsFunc(back.Covers, func(cv storage.Cover) bool { return cv.ID == added.ID && cv.Volume == 1 }) {
+		t.Fatalf("the cover added since lost its volume: %+v", back.Covers)
 	}
 	for _, cv := range back.Covers {
 		if cv.ID == second.ID && (cv.Locale != "ja" || cv.Volume != 1) {
