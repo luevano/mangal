@@ -66,7 +66,7 @@ async function setup(own?: object) {
   useStatus().me = {
     name: 'ana',
     kind: 'user',
-    scopes: ['read', 'write', 'manage'],
+    scopes: ['read', 'browse', 'write', 'manage'],
     admin: false,
     hide_unavailable: true
   }

@@ -21,9 +21,11 @@ import { showRow } from '@/composables/showRow'
 import type { ColumnDef } from '@/composables/useColumns'
 import { useLoad } from '@/composables/useLoad'
 import { useProviders } from '@/stores/providers'
+import { useStatus } from '@/stores/status'
 
 const { t } = useI18n()
 const providers = useProviders()
+const st = useStatus()
 
 // one volume of a library manga: a click opens its chapters, each to read or, when it's
 // missing, to download; the missing ones are got in place, all at once or one by one
@@ -171,7 +173,7 @@ const refs = (list: VolumeChapterRef[]) =>
             >{{ t('volumes.latest') }}</span
           >
           <DropMenu
-            v-if="extras.length"
+            v-if="extras.length && st.allows('GET /v1/library/mangas/{id}/volumes/languages')"
             toggle-class="badge text-bg-light border"
             :caret="false"
             menu-class="languages small px-3 py-2"
@@ -203,6 +205,14 @@ const refs = (list: VolumeChapterRef[]) =>
               <span>{{ l.languages.map(languageName).join(', ') }}</span>
             </div>
           </DropMenu>
+          <span
+            v-else-if="extras.length"
+            class="badge text-bg-light border"
+            :title="t('volumes.extras_tip')"
+            ><i class="bi bi-translate me-1" />{{
+              t('volumes.extras', { chapters: numbers(extras) })
+            }}</span
+          >
           <span
             v-if="volume.chapters.some((c) => c.source === 'manual')"
             class="badge text-bg-light border"
