@@ -474,9 +474,18 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
   /* taller than the line, which doesn't grow for it */
   margin-block: -0.25rem;
 }
+/* never narrower than its buttons: wrapped, they made the line tall for a moment and the lines
+   under it flew */
 .own-bar {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
+  width: max(100%, 14rem);
+}
+.own-bar :deep(.input-group) {
+  flex-wrap: nowrap;
+}
+/* its recent searches once it's grown */
+.own-bar :deep(.recent) {
+  animation: fade-in 0.15s 0.25s backwards;
 }
 @keyframes own-grow {
   from,
