@@ -23,6 +23,7 @@ import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { useSelection } from '@/composables/useSelection'
 import { byEdition, byQuality, languageName, num, sourceNames } from '@/composables/format'
+import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 import { useStatus } from '@/stores/status'
@@ -48,9 +49,10 @@ void providers.load()
 const canSetVolume = computed(() => st.allows('PUT /v1/library/mangas/{id}/covers/volume'))
 const canDelete = computed(() => st.allows('POST /v1/library/mangas/{id}/covers/delete'))
 const path = computed(() => ({ params: { path: { id: props.manga } } }))
+const changes = useChanges()
 const covers = useLoad(
   () => ok(client.GET('/v1/library/mangas/{id}/covers', path.value)),
-  [() => props.manga]
+  [() => props.manga, () => changes.version]
 )
 
 // sorted by volume, the same volume's covers are side by side, its main one first
