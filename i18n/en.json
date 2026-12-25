@@ -6199,11 +6199,12 @@
     "key": "API key",
     "key_kept": "unchanged",
     "key_help": {
-      "komga": "Komga: My account > API keys. Use an admin's: Komga only tells other users the files' names, so some couldn't be told apart.",
+      "komga": "Komga: My account > API keys.",
       "kavita": "Kavita: Settings > Account > API key / auth keys."
     },
+    "komga_admin": "Use the key of a Komga admin. Komga tells other users only the files' names, not their folders. With a folder per volume, those chapters can't be told apart and aren't marked read.",
     "trackers": "Count it on my trackers too",
-    "names_only": "Not an admin there: only the files' names are known, some may not be found.",
+    "names_only": "Not an admin's key: chapters in volume folders aren't marked read. Connect again with an admin's.",
     "last": "last sync",
     "last_result": "{marked} marked read",
     "unmatched_n": "{n} file not in the library | {n} files not in the library",
@@ -6222,6 +6223,7 @@
     "unmatched_help": "Matched by folder and file name. Files read there that mangal doesn't have, or that were moved since:",
     "caveats": {
       "title": "Good to know",
+      "item_admin": "Komga needs an admin's API key when the library has a folder per volume; without one, those chapters aren't marked read. Kavita works with any user's.",
       "item_volume": "A new volume file is a new book there: it starts unread, even if you read its chapters one by one. What you read before stays read here.",
       "item_moved": "Komga keeps the progress of a moved or renamed file only when the library has file hashing on and it's rescanned; Kavita keeps it as long as the series and chapter numbers stay.",
       "item_kinds": "In a PDF or EPUB volume, the chapters are marked once the whole volume is read; a CBZ says where each one ends."

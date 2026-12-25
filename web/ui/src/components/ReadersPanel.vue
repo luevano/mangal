@@ -8,6 +8,7 @@ import type { ReaderConn, ReaderSync } from '@/api/schemas'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import FormModal from '@/components/FormModal.vue'
 import LoadState from '@/components/LoadState.vue'
+import NoteBox from '@/components/NoteBox.vue'
 import TimeText from '@/components/TimeText.vue'
 import { numberRanges } from '@/composables/leftOut'
 import { useAction } from '@/composables/useAction'
@@ -183,6 +184,7 @@ async function mark() {
     <div class="small text-secondary px-3 py-2 border-top">
       <div class="fw-semibold">{{ t('readers.caveats.title') }}</div>
       <ul class="mb-1 ps-3">
+        <li>{{ t('readers.caveats.item_admin') }}</li>
         <li>{{ t('readers.caveats.item_volume') }}</li>
         <li>{{ t('readers.caveats.item_moved') }}</li>
         <li>{{ t('readers.caveats.item_kinds') }}</li>
@@ -225,6 +227,9 @@ async function mark() {
     <div v-if="te(`readers.key_help.${editing?.reader}`)" class="form-text mb-3">
       {{ t(`readers.key_help.${editing?.reader}`) }}
     </div>
+    <NoteBox v-if="editing?.reader === 'komga'" class="mb-3" data-test="komga-admin">{{
+      t('readers.komga_admin')
+    }}</NoteBox>
     <div class="form-check form-switch">
       <input id="reader-trackers" v-model="trackers" type="checkbox" class="form-check-input" />
       <label class="form-check-label" for="reader-trackers">{{ t('readers.trackers') }}</label>

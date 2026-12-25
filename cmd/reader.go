@@ -90,7 +90,8 @@ var readerConnectCmd = &cobra.Command{
 	Use:   "connect <reader> <address>",
 	Short: "Connect your account of a reader (its API key is asked for)",
 	Long: `The API key is made in the reader's user settings, and kept with mangal's other logins. On Komga, use an
-admin's key: anyone else only gets the files' names, not their folders.`,
+admin's key: anyone else only gets the files' names, not their folders, so chapters in volume folders
+aren't marked read.`,
 	Example: "  mangal reader connect komga http://192.168.1.10:25600\n  mangal reader connect kavita https://kavita.example.com",
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
