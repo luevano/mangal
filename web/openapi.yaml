@@ -1494,7 +1494,7 @@ paths:
   /v1/library/mangas/{id}/volumes/lookup:
     post:
       summary: Ask a site which volume each chapter is in
-      description: One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+      description: One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays. When the manga's files follow its volumes on their own, a job updates them.
       operationId: lookupLibraryVolumes
       tags: [v1, library]
       x-mangal-scope: manage
@@ -1625,7 +1625,7 @@ paths:
   /v1/library/mangas/{id}/layout:
     put:
       summary: Set a library manga's own volume layout, or back to the default (no layout in the body)
-      description: Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+      description: Nothing moves until it is applied (applyLayout) or, when automatic, the next download or volume lookup.
       operationId: setLibraryLayout
       tags: [v1, library]
       x-mangal-scope: manage
@@ -7850,6 +7850,13 @@ components:
         covers_other:
           type: integer
           description: how many of the added covers aren't in the picked language
+        files_due:
+          type: boolean
+          description: the manga's files follow its layout on their own and the lookup left some to update
+        job:
+          type: integer
+          format: int64
+          description: the job updating them
     ReaderConn:
       type: object
       x-go-type: core.ReaderConn

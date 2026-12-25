@@ -498,3 +498,29 @@ func TestLayoutOtherDrive(t *testing.T) {
 		require.NoError(t, err, "chapter %v", d.Chapter)
 	}
 }
+
+// What a volume lookup goes by to update the files on its own: only an automatic layout, and
+// only with something to do.
+func TestLayoutDue(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "M", "p", "1", "M", 1, 2, 3)
+	for _, d := range downloadsOf(t, c, m.ID) {
+		writeTestCBZ(t, d.Path, encodePNG(t, testArt(uint64(d.Chapter))))
+	}
+	for v, refs := range map[float32][]VolumeChapterRef{1: {{Number: 1}, {Number: 2}}, 2: {{Number: 3}}} {
+		_, err := c.Volumes.Tag(ctx, m.ID, refs, &v)
+		require.NoError(t, err)
+	}
+	due := func(auto bool) bool {
+		t.Helper()
+		require.NoError(t, c.setLayout(m.ID, &Layout{Kind: config.LayoutFiles, Auto: auto}))
+		_, due, err := c.layoutDue(ctx, m.ID)
+		require.NoError(t, err)
+		return due
+	}
+	require.False(t, due(false))
+	require.True(t, due(true))
+	c.layoutAfterDownload(ctx, []int64{m.ID})
+	require.False(t, due(true))
+}

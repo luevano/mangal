@@ -372,7 +372,8 @@ var libraryVolumeLookupCmd = &cobra.Command{
 	Use:   "lookup <id>",
 	Short: "Ask a site which volume each chapter is in",
 	Long: `One list from the site, by default from the manga's own providers: MangaDex has one of volumes, the
-others say it chapter by chapter, if at all. What you set by hand stays.`,
+others say it chapter by chapter, if at all. What you set by hand stays. When the manga's files follow
+its volumes on their own (after each download), they're updated right after it.`,
 	Example: "  mangal library volume lookup 12\n  mangal library volume lookup 12 --from mango-mangadex --manga-id 801513ba-a712-498c-8f57-cae55b38cc92",
 	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -390,6 +391,17 @@ others say it chapter by chapter, if at all. What you set by hand stays.`,
 			cmd.Println(i18n.T("cli.volume.lookup_found", map[string]string{"n": strconv.Itoa(res.Found), "from": res.Used.Provider}))
 		}
 		printVolumes(cmd, res.VolumeList)
+		switch {
+		case res.Job != 0:
+			cmd.Println(i18n.T("cli.volume.files_job", map[string]string{"job": strconv.FormatInt(res.Job, 10)}))
+		case res.FilesDue:
+			cmd.Println(i18n.T("cli.volume.files_auto", nil))
+			done, err := svc.Changes.Apply(cmd.Context(), core.LayoutReq{Mangas: []int64{id}}, core.ApplyOpts{})
+			if err != nil {
+				return err
+			}
+			cmd.Println(done.Summary)
+		}
 		return nil
 	},
 }

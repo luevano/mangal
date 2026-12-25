@@ -251,6 +251,10 @@ type VolumeLookup struct {
 	CoversError string `json:"covers_error,omitempty"`
 	// CoversOther is how many of them aren't in the picked language, the site lacking it.
 	CoversOther int `json:"covers_other,omitempty"`
+	// FilesDue is when the manga's files follow its layout on their own and the lookup left some
+	// to update: mangal serve queues that as the job Job, elsewhere the caller applies it.
+	FilesDue bool  `json:"files_due,omitempty"`
+	Job      int64 `json:"job,omitempty"`
 }
 
 // VolumeTagPlan is what setting the volume of chapters would do.
@@ -1046,6 +1050,9 @@ func (v localVolumes) Lookup(ctx context.Context, manga int64, from VolumeFrom) 
 			out.Covers, out.CoversOther = len(added.Added), added.Other
 		} else if !errors.As(err, &none) {
 			out.CoversError = err.Error()
+		}
+		if _, out.FilesDue, err = v.core.layoutDue(ctx, manga); err != nil {
+			log.Warn("layout of %q: %s", m.Title, err)
 		}
 	}
 	out.VolumeList, err = v.List(ctx, manga)
