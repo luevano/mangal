@@ -274,6 +274,42 @@ async function loadOnline() {
   )
 }
 
+// the next chapter's first pages, loaded near this one's end: the browser and the server keep
+// them, so it opens at once
+const AHEAD = 3
+let warmed = ''
+async function warmNext() {
+  const next = near.value.next
+  if (!next || loading.value || !count.value || index.value < count.value - 1 - AHEAD) return
+  if (warmed === next.key) return
+  warmed = next.key
+  const { chapter: number, volume } = next.read
+  const id = Number(route.params.id)
+  const provider = String(route.params.provider)
+  const mangaID = String(route.params.manga)
+  const path = String((next.to as { query: { path?: string } }).query.path ?? '')
+  try {
+    const pg = library.value
+      ? await ok(
+          client.GET('/v1/library/mangas/{id}/pages', { params: { path: { id }, query: { path } } })
+        )
+      : await ok(
+          client.GET('/v1/providers/{provider}/pages', {
+            params: { path: { provider }, query: { manga_id: mangaID, chapter: number, volume } }
+          })
+        )
+    if (pg.pdf || warmed !== next.key) return
+    for (const p of pg.pages.slice(0, AHEAD)) {
+      new Image().src = library.value
+        ? libraryPageURL(id, path, p.index, undefined, pg.key)
+        : providerPageURL(provider, mangaID, number, volume, p.index)
+    }
+  } catch {
+    // opening it says why
+  }
+}
+watch([index, loading], warmNext)
+
 async function load() {
   loading.value = true
   error.value = ''
