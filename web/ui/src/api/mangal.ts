@@ -4976,6 +4976,8 @@ export interface components {
              */
             active?: number;
             warnings?: string[];
+            /** @description the covers asked for (urls) that warnings are about */
+            failed?: string[];
             /** @description how many of added aren't in the manga's picked cover language (volume covers only) */
             other?: number;
         };

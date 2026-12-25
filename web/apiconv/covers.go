@@ -83,6 +83,9 @@ func CoverFetch(f core.CoverFetch) apiv1.CoverFetch {
 	if len(f.Warnings) != 0 {
 		out.Warnings = &f.Warnings
 	}
+	if len(f.Failed) != 0 {
+		out.Failed = &f.Failed
+	}
 	if f.Other != 0 {
 		out.Other = &f.Other
 	}
@@ -91,7 +94,7 @@ func CoverFetch(f core.CoverFetch) apiv1.CoverFetch {
 
 // CoverFetchOf is the API's cover fetch of the library manga.
 func CoverFetchOf(manga int64, f apiv1.CoverFetch) core.CoverFetch {
-	out := core.CoverFetch{Active: deref(f.Active), Warnings: deref(f.Warnings), Other: deref(f.Other)}
+	out := core.CoverFetch{Active: deref(f.Active), Warnings: deref(f.Warnings), Failed: deref(f.Failed), Other: deref(f.Other)}
 	for _, c := range deref(f.Added) {
 		out.Added = append(out.Added, CoverOf(manga, c))
 	}

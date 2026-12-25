@@ -194,9 +194,10 @@ async function add(use: boolean) {
     )
     // the failed ones stay selected (their error is a toast)
     if (!r) continue
+    const missed = r.failed ?? []
     added.push(...(r.added ?? []))
     warnings.push(...(r.warnings ?? []))
-    g.forEach(([key]) => picks.delete(key))
+    g.forEach(([key, p]) => missed.includes(p.cover ?? '') || picks.delete(key))
   }
   adding.value = 0
   if (warnings.length) toasts.push('danger', warnings.join('\n'), 8000)

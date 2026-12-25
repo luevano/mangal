@@ -107,6 +107,8 @@ type CoverFetch struct {
 	// Active is the cover made active, 0 when it stayed.
 	Active   int64    `json:"active,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
+	// Failed are the ones asked for (CoverFrom.Covers) that Warnings are about.
+	Failed []string `json:"failed,omitempty"`
 	// Other is how many of Added aren't in the manga's picked cover language.
 	Other int `json:"other,omitempty"`
 }
@@ -269,7 +271,7 @@ func (l localCovers) AddFrom(ctx context.Context, manga int64, from CoverFrom) (
 		}
 		if err != nil {
 			errs = append(errs, err)
-			res.Warnings = append(res.Warnings, err.Error())
+			res.Warnings, res.Failed = append(res.Warnings, err.Error()), append(res.Failed, url)
 			continue
 		}
 		res.Added = append(res.Added, cv)
@@ -309,6 +311,13 @@ func (c *Core) addCover(ctx context.Context, m storage.Manga, source string, vol
 		return storage.Cover{}, err
 	}
 	if i := slices.IndexFunc(list, func(cv storage.Cover) bool { return cv.Hash == img.Hash }); i >= 0 {
+		// a page's image is a cover too once it's added as one
+		if list[i].Source == CoverPage && source != CoverPage {
+			list[i].Source = source
+			if err := c.env.Storage.Library().SetCoverSource(m.ID, list[i].ID, source); err != nil {
+				return storage.Cover{}, err
+			}
+		}
 		if volume == 0 || list[i].Volume != 0 || list[i].VolumeManual {
 			return list[i], nil
 		}
