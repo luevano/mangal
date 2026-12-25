@@ -7558,6 +7558,11 @@ components:
           type: array
           items:
             type: string
+        failed:
+          type: array
+          description: the covers asked for (urls) that warnings are about
+          items:
+            type: string
         other:
           type: integer
           description: how many of added aren't in the manga's picked cover language (volume covers only)

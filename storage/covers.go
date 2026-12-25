@@ -138,6 +138,14 @@ func (l Library) SetCoverTags(manga, cover int64, locale, kind *string) error {
 	return nil
 }
 
+// SetCoverSource sets where a cover is from.
+func (l Library) SetCoverSource(manga, cover int64, source string) error {
+	return l.volumesTx(manga, func(tx *sql.Tx) error {
+		_, err := tx.Exec(`UPDATE covers SET source = ? WHERE manga = ? AND id = ?`, source, manga, cover)
+		return err
+	})
+}
+
 // CoverTagValues are the languages and types the covers of any library manga have, sorted.
 func (l Library) CoverTagValues() (locales, kinds []string, err error) {
 	read := func(column string) ([]string, error) {

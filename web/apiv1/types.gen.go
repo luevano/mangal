@@ -1185,6 +1185,9 @@ type CoverFetch struct {
 	Active *int64          `json:"active,omitempty"`
 	Added  *[]LibraryCover `json:"added,omitempty"`
 
+	// Failed the covers asked for (urls) that warnings are about
+	Failed *[]string `json:"failed,omitempty"`
+
 	// Other how many of added aren't in the manga's picked cover language (volume covers only)
 	Other    *int      `json:"other,omitempty"`
 	Warnings *[]string `json:"warnings,omitempty"`
