@@ -102,7 +102,6 @@ async function clearAll() {
 <template>
   <div v-if="canChange" class="tool-row flex-wrap mb-2">
     <SelectionBar
-      v-if="selected.size"
       :count="selected.size"
       :busy="action.busy.value"
       @mark="(unread) => mark(picked(), !unread)"

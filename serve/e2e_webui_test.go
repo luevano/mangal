@@ -24,6 +24,7 @@ import (
 	"github.com/go-rod/rod"
 	"github.com/go-rod/rod/lib/input"
 	"github.com/go-rod/rod/lib/launcher"
+	"github.com/go-rod/rod/lib/proto"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
@@ -58,6 +59,10 @@ func TestWebUI(t *testing.T) {
 	b := rod.New().ControlURL(u).MustConnect()
 	t.Cleanup(b.MustClose)
 	page := b.MustPage("")
+	// no slides: a bar would be clicked on its way in
+	if err := (proto.EmulationSetEmulatedMedia{Features: []*proto.EmulationMediaFeature{{Name: "prefers-reduced-motion", Value: "reduce"}}}).Call(page); err != nil {
+		t.Fatal(err)
+	}
 	page.MustSetViewport(1280, 900, 1, false)
 	// each step gets its time
 	step := func() *rod.Page { return page.Timeout(20 * time.Second) }

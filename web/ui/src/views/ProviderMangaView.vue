@@ -461,7 +461,6 @@ function read(c: ProviderChapter) {
         }}</small>
       </h5>
       <SelectionBar
-        v-if="selected.size"
         :count="selected.size"
         :busy="action.busy.value"
         :marks="canMark"

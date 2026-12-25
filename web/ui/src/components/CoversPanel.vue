@@ -517,12 +517,7 @@ function use(c: LibraryCover) {
         test="cover-kind"
       />
     </FormModal>
-    <SelectionBar
-      v-if="sel.selected.value.size"
-      :count="sel.selected.value.size"
-      :marks="false"
-      @unselect="sel.clear()"
-    >
+    <SelectionBar :count="sel.selected.value.size" :marks="false" @unselect="sel.clear()">
       <button
         v-if="canSetVolume"
         type="button"
