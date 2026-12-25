@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/spf13/afero"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -250,6 +252,10 @@ func TestRepackInsert(t *testing.T) {
 	in := encodePNG(t, testArt(9))
 	cv, err := c.Covers.Add(ctx, m.ID, in, CoverUpload{Page: true})
 	require.NoError(t, err)
+	require.Equal(t, CoverPage, cv.Source)
+	again, err := c.Covers.Add(ctx, m.ID, in, CoverUpload{})
+	require.NoError(t, err)
+	require.Equal(t, []any{cv.ID, CoverCustom}, []any{again.ID, again.Source})
 	_, err = c.Changes.Plan(ctx, RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1", Insert: []RepackInsert{{Cover: 999}}}}})
 	require.True(t, errors.Is(err, ErrNotFound), "%v", err)
 	plan, err := c.Changes.Plan(ctx, RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1", Remove: []int{2}, Insert: []RepackInsert{{After: 2, Cover: cv.ID}, {After: 0, Cover: cv.ID}}}}})
@@ -438,5 +444,57 @@ func TestLayoutRetagged(t *testing.T) {
 				require.Len(t, ch.Pages, 1)
 			}
 		})
+	}
+}
+
+// fullDrive has the trash on another drive than the library, which gets full.
+type fullDrive struct {
+	afero.Fs
+	full bool
+}
+
+func (f *fullDrive) Rename(from, to string) error {
+	trash := func(p string) bool { return strings.Contains(p, library.TrashDir) }
+	if trash(from) != trash(to) {
+		return &os.LinkError{Op: "rename", Old: from, New: to, Err: syscall.EXDEV}
+	}
+	return f.Fs.Rename(from, to)
+}
+
+func (f *fullDrive) OpenFile(name string, flag int, perm os.FileMode) (afero.File, error) {
+	if f.full && flag&os.O_CREATE != 0 && !strings.Contains(name, library.TrashDir) {
+		return nil, &os.PathError{Op: "open", Path: name, Err: syscall.ENOSPC}
+	}
+	return f.Fs.OpenFile(name, flag, perm)
+}
+
+// The old volume file stays until the new one is on its drive.
+func TestLayoutOtherDrive(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	drive := &fullDrive{Fs: c.env.FS}
+	c.env.FS = afero.Afero{Fs: drive}
+	c, err := New(ctx, c.env)
+	require.NoError(t, err)
+	m := addManga(t, c, "M", "p", "1", "M", 1, 2)
+	for _, d := range downloadsOf(t, c, m.ID) {
+		writeTestCBZ(t, d.Path, encodePNG(t, testArt(uint64(d.Chapter))))
+	}
+	one := float32(1)
+	_, err = c.Volumes.Tag(ctx, m.ID, []VolumeChapterRef{{Number: 1}, {Number: 2}}, &one)
+	require.NoError(t, err)
+	apply := func() error {
+		plan, err := c.Changes.Plan(ctx, LayoutReq{Mangas: []int64{m.ID}, Layout: &Layout{Kind: config.LayoutFiles, Pack: true}, Incomplete: true})
+		require.NoError(t, err)
+		_, err = c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
+		return err
+	}
+	require.NoError(t, apply())
+	require.NoError(t, c.env.Storage.Library().SetVolume(m.ID, storage.VolumeInfo{Number: 1, Title: "New"}))
+	drive.full = true
+	require.ErrorIs(t, apply(), syscall.ENOSPC)
+	for _, d := range downloadsOf(t, c, m.ID) {
+		_, err := pages.Open(c.env.FS, d.Path)
+		require.NoError(t, err, "chapter %v", d.Chapter)
 	}
 }

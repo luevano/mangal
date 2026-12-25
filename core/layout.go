@@ -878,6 +878,9 @@ func (c *Core) applyLayout(ctx context.Context, files library.Files, batch strin
 		if err != nil {
 			return fmt.Errorf("volume %s: %w", number, err)
 		}
+		if staged, err = files.Near(ctx, staged, filepath.Join(dir, b.name)); err != nil {
+			return fmt.Errorf("volume %s: %w", number, err)
+		}
 		builds = append(builds, made{b, staged, manifest})
 	}
 	repath := func(from, to, format string) error {
@@ -899,6 +902,8 @@ func (c *Core) applyLayout(ctx context.Context, files library.Files, batch strin
 			return err
 		}
 	}
+	// a cancel from here on would leave volumes without their file
+	ctx = context.WithoutCancel(ctx)
 	for _, f := range p.opened {
 		for _, name := range []string{f.File, f.Cover} {
 			if name == "" {

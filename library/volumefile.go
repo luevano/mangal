@@ -434,6 +434,16 @@ func checkVolume(fsys afero.Fs, file string, m volfile.Manifest) error {
 	return nil
 }
 
+// Near moves a staged file next to where it goes, hidden: when the trash is on another drive
+// that's the copy, which can fail; putting it in place after is only a rename.
+func (f Files) Near(ctx context.Context, staged, to string) (string, error) {
+	near, err := freeName(f.FS, filepath.Join(filepath.Dir(to), "."+filepath.Base(to)+".part"), false, nil)
+	if err != nil {
+		return "", err
+	}
+	return near, f.Place(ctx, staged, near)
+}
+
 // Place moves a file within the library, journaled: never over another.
 func (f Files) Place(ctx context.Context, from, to string) error {
 	return moveFile(ctx, f.FS, f.Journal, from, to, f.Modes)
