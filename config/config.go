@@ -537,7 +537,7 @@ var Download = configDownload{
 			"A global processing profile (its id: mangal library processing profile ls) done to the chapters' pages of the volume files made automatically, on top of download.process: 0 for none. Each manga can have its own, and a volume made by hand picks its own."),
 		ProcessCovers: boolEntry("download.volume.process_covers", false, "Process the covers put in front of a volume file too (download.volume.process_profile)."),
 		CoverFile:     boolEntry("download.volume.cover_file", true, "Write the volume's main cover next to its file, or in its directory."),
-		Auto:          boolEntry("download.volume.auto", true, "Lay the volumes out after each download (with a layout set): a volume file once its volume is complete."),
+		Auto:          boolEntry("download.volume.auto", true, "Lay the volumes out after each download and volume lookup (with a layout set): a volume file once its volume is complete."),
 		FileTemplate: templateEntry("download.volume.file_template", `{{ .Manga.Title | sanitize }} Vol. {{ .Volume.Number }}`,
 			"Name of the volume files (without the extension), a Go template of .Manga and .Volume. Keep \"Vol. N\" in it: readers take the volume from the name."),
 	},

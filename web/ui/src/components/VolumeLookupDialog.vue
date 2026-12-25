@@ -9,6 +9,7 @@ import CoverImg from '@/components/CoverImg.vue'
 import ExpandLine from '@/components/ExpandLine.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
+import NoteBox from '@/components/NoteBox.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import SectionHead from '@/components/SectionHead.vue'
 import { num } from '@/composables/format'
@@ -36,6 +37,11 @@ interface Candidate {
 }
 const candidates = reactive(new Map<string, Candidate>())
 const keyOf = (f: VolumeFrom) => `${f.provider}/${f.id}`
+// its files follow the volumes on their own
+const auto = computed(() => {
+  const l = props.list?.layout?.kind ? props.list.layout : props.list?.default
+  return !!l?.auto && l.kind !== 'none'
+})
 const inUse = computed(() => props.list?.from && keyOf(props.list.from))
 const searched = computed(() =>
   [...candidates.entries()].filter(([, c]) => c.title !== undefined).map(([key]) => key)
@@ -98,7 +104,8 @@ async function use(c: Candidate) {
       (r.covers ? `, ${t('covers.new_n', { n: r.covers }, r.covers)}` : '') +
       (r.covers_other
         ? `. ${t('volumes.covers_other', { n: r.covers_other, language: locale.value }, r.covers_other)}`
-        : '')
+        : '') +
+      (r.job ? `. ${t('volumes.lookup.updating')}` : '')
   )
   if (r) emit('used', r)
 }
@@ -114,7 +121,12 @@ async function use(c: Candidate) {
     data-test="lookup-dialog"
     @close="emit('close')"
   >
-    <p class="small text-secondary mb-2">{{ t('volumes.lookup.help') }}</p>
+    <p class="small text-secondary mb-2">
+      {{ t(auto ? 'volumes.lookup.help_auto' : 'volumes.lookup.help') }}
+    </p>
+    <NoteBox v-if="auto" class="mb-2" data-test="lookup-auto">{{
+      t('volumes.lookup.auto')
+    }}</NoteBox>
     <label
       v-if="locales.length"
       class="d-inline-flex align-items-center gap-2 small mb-2"

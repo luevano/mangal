@@ -74,6 +74,15 @@ func (a *API) LookupLibraryVolumes(ctx context.Context, request apiv1.LookupLibr
 	if err != nil {
 		return nil, err
 	}
+	if res.FilesDue {
+		m, err := a.jobs()
+		if err != nil {
+			return nil, err
+		}
+		s := c.LayoutJob(core.LayoutReq{Mangas: []int64{request.Id}}, "", jobOrigin(ctx))
+		s.User = core.RequestUser(ctx)
+		res.Job = m.Add(s).ID
+	}
 	return apiv1.LookupLibraryVolumes200JSONResponse(res), nil
 }
 

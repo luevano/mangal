@@ -849,7 +849,7 @@ type ClientInterface interface {
 
 	// SetLibraryLayoutWithBody Set a library manga's own volume layout, or back to the default (no layout in the body)
 	//
-	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download or volume lookup.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -858,7 +858,7 @@ type ClientInterface interface {
 
 	// SetLibraryLayout Set a library manga's own volume layout, or back to the default (no layout in the body)
 	//
-	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download or volume lookup.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1154,7 +1154,7 @@ type ClientInterface interface {
 
 	// LookupLibraryVolumesWithBody Ask a site which volume each chapter is in
 	//
-	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays. When the manga's files follow its volumes on their own, a job updates them.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1163,7 +1163,7 @@ type ClientInterface interface {
 
 	// LookupLibraryVolumes Ask a site which volume each chapter is in
 	//
-	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays. When the manga's files follow its volumes on their own, a job updates them.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -4049,7 +4049,7 @@ func (c *Client) HoldLibraryManga(ctx context.Context, id IDParam, body HoldLibr
 
 // SetLibraryLayoutWithBody Set a library manga's own volume layout, or back to the default (no layout in the body)
 //
-// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+// Nothing moves until it is applied (applyLayout) or, when automatic, the next download or volume lookup.
 //
 // Takes any type of body and a specified content type.
 //
@@ -4068,7 +4068,7 @@ func (c *Client) SetLibraryLayoutWithBody(ctx context.Context, id IDParam, conte
 
 // SetLibraryLayout Set a library manga's own volume layout, or back to the default (no layout in the body)
 //
-// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+// Nothing moves until it is applied (applyLayout) or, when automatic, the next download or volume lookup.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4734,7 +4734,7 @@ func (c *Client) ListChapterLanguages(ctx context.Context, id IDParam, params *L
 
 // LookupLibraryVolumesWithBody Ask a site which volume each chapter is in
 //
-// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays. When the manga's files follow its volumes on their own, a job updates them.
 //
 // Takes any type of body and a specified content type.
 //
@@ -4753,7 +4753,7 @@ func (c *Client) LookupLibraryVolumesWithBody(ctx context.Context, id IDParam, c
 
 // LookupLibraryVolumes Ask a site which volume each chapter is in
 //
-// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays. When the manga's files follow its volumes on their own, a job updates them.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18581,7 +18581,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetLibraryLayoutWithBodyWithResponse Set a library manga's own volume layout, or back to the default (no layout in the body)
 	//
-	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download or volume lookup.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18590,7 +18590,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetLibraryLayoutWithResponse Set a library manga's own volume layout, or back to the default (no layout in the body)
 	//
-	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+	// Nothing moves until it is applied (applyLayout) or, when automatic, the next download or volume lookup.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18910,7 +18910,7 @@ type ClientWithResponsesInterface interface {
 
 	// LookupLibraryVolumesWithBodyWithResponse Ask a site which volume each chapter is in
 	//
-	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays. When the manga's files follow its volumes on their own, a job updates them.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18919,7 +18919,7 @@ type ClientWithResponsesInterface interface {
 
 	// LookupLibraryVolumesWithResponse Ask a site which volume each chapter is in
 	//
-	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+	// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays. When the manga's files follow its volumes on their own, a job updates them.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -31221,7 +31221,7 @@ func (c *ClientWithResponses) HoldLibraryMangaWithResponse(ctx context.Context, 
 
 // SetLibraryLayoutWithBodyWithResponse Set a library manga's own volume layout, or back to the default (no layout in the body)
 //
-// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+// Nothing moves until it is applied (applyLayout) or, when automatic, the next download or volume lookup.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -31236,7 +31236,7 @@ func (c *ClientWithResponses) SetLibraryLayoutWithBodyWithResponse(ctx context.C
 
 // SetLibraryLayoutWithResponse Set a library manga's own volume layout, or back to the default (no layout in the body)
 //
-// Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+// Nothing moves until it is applied (applyLayout) or, when automatic, the next download or volume lookup.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -31778,7 +31778,7 @@ func (c *ClientWithResponses) ListChapterLanguagesWithResponse(ctx context.Conte
 
 // LookupLibraryVolumesWithBodyWithResponse Ask a site which volume each chapter is in
 //
-// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays. When the manga's files follow its volumes on their own, a job updates them.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -31793,7 +31793,7 @@ func (c *ClientWithResponses) LookupLibraryVolumesWithBodyWithResponse(ctx conte
 
 // LookupLibraryVolumesWithResponse Ask a site which volume each chapter is in
 //
-// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+// One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays. When the manga's files follow its volumes on their own, a job updates them.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

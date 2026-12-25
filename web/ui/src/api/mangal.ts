@@ -1090,7 +1090,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a site which volume each chapter is in
-         * @description One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+         * @description One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays. When the manga's files follow its volumes on their own, a job updates them.
          */
         post: operations["lookupLibraryVolumes"];
         delete?: never;
@@ -1183,7 +1183,7 @@ export interface paths {
         get?: never;
         /**
          * Set a library manga's own volume layout, or back to the default (no layout in the body)
-         * @description Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+         * @description Nothing moves until it is applied (applyLayout) or, when automatic, the next download or volume lookup.
          */
         put: operations["setLibraryLayout"];
         post?: never;
@@ -5136,6 +5136,13 @@ export interface components {
             covers_error?: string;
             /** @description how many of the added covers aren't in the picked language */
             covers_other?: number;
+            /** @description the manga's files follow its layout on their own and the lookup left some to update */
+            files_due?: boolean;
+            /**
+             * Format: int64
+             * @description the job updating them
+             */
+            job?: number;
         };
         ReaderConn: {
             reader: string;

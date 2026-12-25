@@ -1046,6 +1046,26 @@ func (c *Core) leaveFolder(ctx context.Context, files library.Files, batch, dir 
 	return files.RemoveEmptyDir(dir)
 }
 
+// autoLayout is whether the manga's files follow its layout on their own.
+func (c *Core) autoLayout(manga int64) (bool, error) {
+	own, err := c.layoutOf(manga)
+	if err != nil {
+		return false, err
+	}
+	l := resolveLayout(own)
+	return l.Auto && l.Kind != config.LayoutNone, nil
+}
+
+// layoutDue is the plan of the manga's automatic layout and whether there's something to do.
+func (c *Core) layoutDue(ctx context.Context, manga int64) (Plan, bool, error) {
+	auto, err := c.autoLayout(manga)
+	if err != nil || !auto {
+		return Plan{}, false, err
+	}
+	plan, err := c.Changes.Plan(ctx, LayoutReq{Mangas: []int64{manga}})
+	return plan, err == nil && !plan.Nothing && len(plan.Blocked) == 0, err
+}
+
 // layoutAfterDownload lays out the mangas chapters were downloaded of, when theirs is
 // automatic. A failure is logged: the files stay as downloaded.
 func (c *Core) layoutAfterDownload(ctx context.Context, mangas []int64) {
@@ -1053,25 +1073,25 @@ func (c *Core) layoutAfterDownload(ctx context.Context, mangas []int64) {
 		if ctx.Err() != nil {
 			return
 		}
-		own, err := c.layoutOf(id)
-		if err != nil {
-			log.Warn("layout: %s", err)
-			continue
-		}
-		if l := resolveLayout(own); !l.Auto || l.Kind == config.LayoutNone {
-			continue
-		}
 		m, err := c.manga(id)
 		if err != nil {
 			continue
 		}
+		auto, err := c.autoLayout(id)
+		if err != nil {
+			log.Warn("layout: %s", err)
+			continue
+		}
+		if !auto {
+			continue
+		}
 		c.volumesDue(ctx, m)
-		plan, err := c.Changes.Plan(ctx, LayoutReq{Mangas: []int64{id}})
+		plan, due, err := c.layoutDue(ctx, id)
 		if err != nil {
 			log.Warn("layout of %q: %s", m.Title, err)
 			continue
 		}
-		if plan.Nothing || len(plan.Blocked) != 0 {
+		if !due {
 			continue
 		}
 		if res, err := c.Changes.ApplyPlan(ctx, plan, ApplyOpts{}); err != nil {
