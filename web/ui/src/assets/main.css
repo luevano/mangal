@@ -1058,3 +1058,21 @@ main:has(.selection-bar) {
     grid-area: 2 / 3 / 3 / 5;
   }
 }
+
+/* the bars at the window's bottom (JobBar, SelectionBar): they move together, and the page
+   gets room to scroll its end out from under them */
+:root {
+  --jobbar-h: 2.125rem;
+  --bar-slide: 0.2s ease-out;
+}
+body:has(.jobbar) main {
+  padding-bottom: 3.5rem !important;
+}
+body:has(.selection-bar) main {
+  padding-bottom: 8rem !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --bar-slide: 0s;
+  }
+}

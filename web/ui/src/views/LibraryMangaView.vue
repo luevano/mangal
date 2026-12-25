@@ -1340,7 +1340,7 @@ const watchOf = (s: LibrarySource) =>
       </li>
     </ul>
     <SelectionBar
-      v-if="tab === 'chapters' && selected.size"
+      v-if="tab === 'chapters'"
       :count="selected.size"
       :busy="action.busy.value"
       :marks="canMark"

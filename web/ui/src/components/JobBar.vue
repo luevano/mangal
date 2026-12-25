@@ -11,19 +11,24 @@ const current = computed(() => jobs.list.find((j) => activeStatuses.includes(j.s
 </script>
 
 <template>
-  <RouterLink
-    v-if="jobs.running || jobs.queued"
-    :to="{ name: 'downloads' }"
-    class="jobbar d-flex align-items-center gap-2 px-3 py-1 small text-decoration-none text-body"
-    data-test="jobbar"
-  >
-    <span class="spinner-grow spinner-grow-sm text-info" />
-    <span>{{ t('jobs.bar.counts', { running: jobs.running, queued: jobs.queued }) }}</span>
-    <span v-if="current" class="text-secondary text-truncate"
-      >— {{ current.title }}{{ current.message ? ': ' + current.message : '' }}</span
+  <Transition name="jobbar">
+    <RouterLink
+      v-if="jobs.running || jobs.queued"
+      :to="{ name: 'downloads' }"
+      class="jobbar d-flex align-items-center gap-2 px-3 py-1 small text-decoration-none text-body"
+      data-test="jobbar"
     >
-    <JobProgress v-if="current?.part" class="flex-grow-1 jobbar-progress" :part="current.part" />
-  </RouterLink>
+      <span class="spinner-grow spinner-grow-sm text-info" />
+      <span class="text-nowrap">{{
+        t('jobs.bar.counts', { running: jobs.running, queued: jobs.queued })
+      }}</span>
+      <span v-if="current" class="text-secondary text-truncate"
+        >— {{ current.title }}{{ current.message ? ': ' + current.message : ''
+        }}{{ current.note ? ' · ' + current.note : '' }}</span
+      >
+      <JobProgress v-if="current?.part" class="flex-grow-1 jobbar-progress" :part="current.part" />
+    </RouterLink>
+  </Transition>
 </template>
 
 <style scoped>
@@ -32,9 +37,16 @@ const current = computed(() => jobs.list.find((j) => activeStatuses.includes(j.s
   bottom: 0;
   left: 0;
   right: 0;
+  height: var(--jobbar-h);
   background: var(--bs-tertiary-bg);
   border-top: 1px solid var(--bs-border-color);
-  z-index: 1030;
+  /* over the selection bar, that slides out from behind it */
+  z-index: 1031;
+  transition: transform var(--bar-slide);
+}
+.jobbar-enter-from,
+.jobbar-leave-to {
+  transform: translateY(100%);
 }
 .jobbar-progress {
   height: 4px;
