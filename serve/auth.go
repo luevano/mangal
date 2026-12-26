@@ -27,6 +27,7 @@ const (
 	ScopeProgress = core.ScopeProgress
 	ScopeZip      = core.ScopeZip
 	ScopeBrowse   = core.ScopeBrowse
+	ScopeOnline   = core.ScopeOnline
 	ScopeDownload = core.ScopeDownload
 	ScopeManage   = core.ScopeManage
 	ScopeTokens   = core.ScopeTokens

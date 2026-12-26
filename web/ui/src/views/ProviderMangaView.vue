@@ -324,7 +324,10 @@ const canAdd = computed(
   () => !!pm.data.value && !pm.data.value.library && st.allows('POST /v1/library')
 )
 
-// fill: the unavailable chapters from another provider
+// a downloaded chapter opens its file, another one is read online
+const canRead = (c: ProviderChapter) =>
+  (c.downloaded && !!c.path && !!pm.data.value?.library) ||
+  (!blocked(c) && st.allows('GET /v1/providers/{provider}/pages'))
 function read(c: ProviderChapter) {
   const lib = pm.data.value?.library
   if (c.downloaded && c.path && lib) {
@@ -364,7 +367,7 @@ function read(c: ProviderChapter) {
     >
       <template #actions>
         <ReadNextButton
-          v-if="next"
+          v-if="next && canRead(next)"
           :chapter="next.number"
           :title="next.title"
           :start="starting"
@@ -560,9 +563,14 @@ function read(c: ProviderChapter) {
                 <span v-if="blocked(c)"
                   >{{ c.title }}<UnavailableBadge :reason="c.unavailable!" :url="c.external_url"
                 /></span>
-                <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{
-                  c.title
-                }}</a>
+                <a
+                  v-else-if="canRead(c)"
+                  href="#"
+                  class="text-decoration-none"
+                  @click.prevent="read(c)"
+                  >{{ c.title }}</a
+                >
+                <span v-else>{{ c.title }}</span>
               </template>
               <template #volume>{{ c.volume ? num(c.volume) : '' }}</template>
               <template #downloaded
@@ -582,7 +590,7 @@ function read(c: ProviderChapter) {
             </ColumnCells>
             <td class="col-fit text-end" data-test="row-tools">
               <button
-                v-if="!blocked(c)"
+                v-if="canRead(c)"
                 class="btn btn-sm btn-link py-0"
                 :title="
                   c.downloaded

@@ -234,6 +234,19 @@ func onlineKey(provider, mangaID string, volume *float32, chapter float32) strin
 	return fmt.Sprintf("%s\x00%s\x00%s\x00%g", provider, mangaID, v, chapter)
 }
 
+// openOnline counts the chapter as read online by the request's user, who may be past
+// serve.online.chapters_per_hour.
+func (a *API) openOnline(ctx context.Context, provider, mangaID string, volume *float32, chapter float32) error {
+	id, _ := identityOf(ctx)
+	return a.limits.open(id.user(), onlineKey(provider, mangaID, volume, chapter), config.Serve.OnlineChapters.Current(), time.Now())
+}
+
+// fetchOnline waits for the request's user's turn to fetch from the sites; done ends it.
+func (a *API) fetchOnline(ctx context.Context) (done func(), err error) {
+	id, _ := identityOf(ctx)
+	return a.limits.fetch(ctx, id.user(), config.Serve.OnlinePerUser.Current(), config.Serve.OnlineTotal.Current())
+}
+
 // providerPages are the pages of the provider's chapter, listed through the client c.
 func (a *API) providerPages(ctx context.Context, c *libmangal.Client, mangaID string, volume *float32, chapter float32) ([]mangadata.Page, error) {
 	key := onlineKey(c.Info().ID, mangaID, volume, chapter)
@@ -266,6 +279,14 @@ func (a *API) providerPages(ctx context.Context, c *libmangal.Client, mangaID st
 func (a *API) ListProviderPages(ctx context.Context, request apiv1.ListProviderPagesRequestObject) (apiv1.ListProviderPagesResponseObject, error) {
 	p := request.Params
 	return withClient(ctx, a, request.Provider, func(c *libmangal.Client) (apiv1.ListProviderPagesResponseObject, error) {
+		if err := a.openOnline(ctx, c.Info().ID, p.MangaId, p.Volume, p.Chapter); err != nil {
+			return nil, err
+		}
+		done, err := a.fetchOnline(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer done()
 		list, err := a.providerPages(ctx, c, p.MangaId, p.Volume, p.Chapter)
 		if err != nil {
 			return nil, err
@@ -283,12 +304,20 @@ func (a *API) ListProviderPages(ctx context.Context, request apiv1.ListProviderP
 func (a *API) GetProviderPage(ctx context.Context, request apiv1.GetProviderPageRequestObject) (apiv1.GetProviderPageResponseObject, error) {
 	p := request.Params
 	return withClient(ctx, a, request.Provider, func(c *libmangal.Client) (apiv1.GetProviderPageResponseObject, error) {
+		if err := a.openOnline(ctx, c.Info().ID, p.MangaId, p.Volume, p.Chapter); err != nil {
+			return nil, err
+		}
 		key := "page\x00" + onlineKey(c.Info().ID, p.MangaId, p.Volume, p.Chapter) + fmt.Sprintf("\x00%d", request.Page)
 		cached := web.UncachedImage
 		if a.Browser != nil {
 			cached = a.Browser.CachedImage
 		}
 		data, contentType, err := cached(key, func() ([]byte, error) {
+			done, err := a.fetchOnline(ctx)
+			if err != nil {
+				return nil, err
+			}
+			defer done()
 			list, err := a.providerPages(ctx, c, p.MangaId, p.Volume, p.Chapter)
 			if err != nil {
 				return nil, err

@@ -5,7 +5,7 @@ info:
   description: |
     The HTTP API v1 of `mangal serve` and `mangal web` under /api/v1 (tag v1). Paths are
     relative to /api. Every v1 operation has an x-mangal-scope (read, progress, zip,
-    browse, download, manage, tokens or admin, GET /v1/permissions says what each allows): the
+    browse, online, download, manage, tokens or admin, GET /v1/permissions says what each allows): the
     permission it needs (a user's, or an API token's), a plan of the plan/apply ones
     (x-mangal-plan) too; public ones (the login) need none. A request is a user's (the session cookie of POST /v1/auth/login, or basic
     auth with the user's name and password) or an API token's (Authorization: Bearer).
@@ -3611,10 +3611,15 @@ paths:
   /v1/providers/{provider}/pages:
     get:
       summary: The pages of a provider's chapter (read online)
-      description: The pages are kept a while; getProviderPage gets each through the provider (its headers, its rate limit).
+      description: |
+        The pages are kept a while; getProviderPage gets each through the provider (its headers, its
+        rate limit). A user reads at most serve.online.chapters_per_hour chapters an hour: past it a
+        429 with Retry-After, code online_limit (getProviderPage too). At most
+        serve.online.per_user pages of theirs and serve.online.total in all are fetched at once, the
+        others wait.
       operationId: listProviderPages
       tags: [v1, providers, reader]
-      x-mangal-scope: browse
+      x-mangal-scope: online
       parameters:
         - $ref: '#/components/parameters/ProviderPathParam'
         - $ref: '#/components/parameters/MangaIDRequiredParam'
@@ -3634,7 +3639,7 @@ paths:
       summary: A page of a provider's chapter (0-based)
       operationId: getProviderPage
       tags: [v1, providers, reader]
-      x-mangal-scope: browse
+      x-mangal-scope: online
       parameters:
         - $ref: '#/components/parameters/ProviderPathParam'
         - $ref: '#/components/parameters/PageParam'
@@ -5245,6 +5250,10 @@ components:
         hide_unavailable:
           type: boolean
           description: serve.hide_unavailable, the web UI hides the actions the scopes don't allow
+        reader_ahead:
+          type: string
+          enum: ['off', library, all]
+          description: serve.reader_ahead, whose next chapter the web reader loads ahead
         timezone:
           type: string
           description: the IANA time zone to show times in (the user's display.user_timezone, else display.timezone), none for the viewer's own device zone; the API's times are always UTC

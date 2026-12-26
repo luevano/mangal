@@ -334,6 +334,7 @@ const missingRows = computed<Row[]>(() => {
       missing: c
     }))
 })
+const canReadOnline = computed(() => st.allows('GET /v1/providers/{provider}/pages'))
 function readOnline(c: ProviderChapter) {
   const s = live.value
   if (s)
@@ -1060,6 +1061,7 @@ const watchOf = (s: LibrarySource) =>
           :provider="providerName(live!.provider)"
           :next="nextOnline === undefined ? undefined : (nextOnline?.number ?? null)"
           :finding="finding && found.loading.value"
+          :can-read="canReadOnline"
           :can-download="canDownload"
           :processing="
             nextOnline
@@ -1074,7 +1076,7 @@ const watchOf = (s: LibrarySource) =>
           @download="downloadMissing(nextOnline!)"
         />
         <ReadNextButton
-          v-else-if="next"
+          v-else-if="next && (!next.missing || canReadOnline)"
           :chapter="next.download.chapter"
           :title="next.download.chapter_title"
           :start="starting"
@@ -1576,13 +1578,14 @@ const watchOf = (s: LibrarySource) =>
                       :url="c.missing.external_url"
                   /></span>
                   <a
-                    v-else
+                    v-else-if="canReadOnline"
                     href="#"
                     class="text-body-secondary"
                     :title="t('library.chapters.read_online')"
                     @click.prevent="readOnline(c.missing)"
                     >{{ c.download.chapter_title }}</a
                   >
+                  <span v-else class="text-body-secondary">{{ c.download.chapter_title }}</span>
                   <span
                     class="badge text-bg-light border ms-1"
                     :title="
@@ -1603,7 +1606,7 @@ const watchOf = (s: LibrarySource) =>
               <RowTools>
                 <template #read>
                   <button
-                    v-if="!c.missing.unavailable"
+                    v-if="!c.missing.unavailable && canReadOnline"
                     class="btn btn-sm btn-link py-0"
                     :title="t('library.chapters.read_online')"
                     data-test="read-online"

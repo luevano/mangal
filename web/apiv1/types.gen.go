@@ -250,6 +250,27 @@ func (e MeKind) Valid() bool {
 	}
 }
 
+// Defines values for MeReaderAhead.
+const (
+	All     MeReaderAhead = "all"
+	Library MeReaderAhead = "library"
+	Off     MeReaderAhead = "off"
+)
+
+// Valid indicates whether the value is a known member of the MeReaderAhead enum.
+func (e MeReaderAhead) Valid() bool {
+	switch e {
+	case All:
+		return true
+	case Library:
+		return true
+	case Off:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MetadataIDOrigin.
 const (
 	Automatic MetadataIDOrigin = "automatic"
@@ -2331,8 +2352,11 @@ type Me struct {
 	Name string `json:"name"`
 
 	// Owner the user an API token belongs to, none for the server's (it has no tracker accounts)
-	Owner  *string  `json:"owner,omitempty"`
-	Scopes []string `json:"scopes"`
+	Owner *string `json:"owner,omitempty"`
+
+	// ReaderAhead serve.reader_ahead, whose next chapter the web reader loads ahead
+	ReaderAhead *MeReaderAhead `json:"reader_ahead,omitempty"`
+	Scopes      []string       `json:"scopes"`
 
 	// Timezone the IANA time zone to show times in (the user's display.user_timezone, else display.timezone), none for the viewer's own device zone; the API's times are always UTC
 	Timezone *string `json:"timezone,omitempty"`
@@ -2340,6 +2364,9 @@ type Me struct {
 
 // MeKind a user, an API token, the server's own CLI and TUI (local), or serve.auth none
 type MeKind string
+
+// MeReaderAhead serve.reader_ahead, whose next chapter the web reader loads ahead
+type MeReaderAhead string
 
 // Memory how a repack or processing run of a chapter uses memory (the biggest chapter's for several)
 type Memory = core.Memory

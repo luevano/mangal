@@ -274,11 +274,13 @@ async function loadOnline() {
   )
 }
 
-// the next chapter's first pages, loaded near this one's end: the browser and the server keep
-// them, so it opens at once
+// the next chapter's first pages, loaded near this one's end so it opens at once
+// (serve.reader_ahead: nobody's, the library's, or the ones read online too)
 const AHEAD = 3
 let warmed = ''
 async function warmNext() {
+  const ahead = useStatus().me?.reader_ahead
+  if (ahead !== 'all' && !(ahead === 'library' && library.value)) return
   const next = near.value.next
   if (!next || loading.value || !count.value || index.value < count.value - 1 - AHEAD) return
   if (warmed === next.key) return

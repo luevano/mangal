@@ -116,6 +116,7 @@ type API struct {
 	jobKinds  core.JobKinds
 	wakeKinds waker
 	online    onlinePages
+	limits    onlineLimits
 	coreOnce  sync.Mutex
 	core      *core.Core
 

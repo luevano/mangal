@@ -300,6 +300,13 @@ type configServe struct {
 	ZipPerUser *entry[int64, int]
 	ZipTotal   *entry[int64, int]
 	ZipRate    *entry[string, int64]
+	// OnlineChapters is how many chapters a user reads online per hour (0: no limit),
+	// OnlinePerUser and OnlineTotal how many requests to the sites run at once for it.
+	OnlineChapters *entry[int64, int]
+	OnlinePerUser  *entry[int64, int]
+	OnlineTotal    *entry[int64, int]
+	// ReaderAhead is whose next chapter the web reader loads ahead: off, library or all.
+	ReaderAhead *entry[string, string]
 }
 
 type configDisplay struct {

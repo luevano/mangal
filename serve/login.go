@@ -212,7 +212,8 @@ func meOf(id identity) apiv1.Me {
 	if scopes == nil {
 		scopes = []string{}
 	}
-	me := apiv1.Me{Name: id.Name, Kind: apiv1.MeKind(id.Kind), Scopes: scopes, Admin: id.admin(), HideUnavailable: config.Serve.HideUnavailable.Get()}
+	me := apiv1.Me{Name: id.Name, Kind: apiv1.MeKind(id.Kind), Scopes: scopes, Admin: id.admin(), HideUnavailable: config.Serve.HideUnavailable.Get(),
+		ReaderAhead: new(apiv1.MeReaderAhead(config.Serve.ReaderAhead.Current()))}
 	if id.Owner != "" {
 		me.Owner = &id.Owner
 	}

@@ -345,7 +345,7 @@ func migratePerms(tx *sql.Tx) error {
 // (the watches are) and write download and manage.
 func MigratePerms(old []string) []string {
 	has := func(s string) bool { return slices.Contains(old, s) }
-	all := []string{"read", "progress", "zip", "browse", "download", "manage", "tokens", "admin"}
+	all := []string{"read", "progress", "zip", "browse", "online", "download", "manage", "tokens", "admin"}
 	if has("read") && has("watch") && has("progress") && has("write") {
 		return all
 	}
@@ -353,11 +353,11 @@ func MigratePerms(old []string) []string {
 	for _, s := range old {
 		switch s {
 		case "read":
-			perms = append(perms, "read", "zip", "browse")
+			perms = append(perms, "read", "zip", "browse", "online")
 		case "progress":
 			perms = append(perms, "progress")
 		case "watch", "write":
-			perms = append(perms, "browse", "download", "manage")
+			perms = append(perms, "browse", "online", "download", "manage")
 		}
 	}
 	if len(perms) != 0 {
@@ -375,17 +375,31 @@ func MigrateZip(perms []string) []string {
 	return append(slices.Clone(perms), "zip")
 }
 
+// MigrateOnline are the permissions of before the online permission with online, when they
+// have browse: everyone who could read online still can.
+func MigrateOnline(perms []string) []string {
+	if !slices.Contains(perms, "browse") || slices.Contains(perms, "online") {
+		return perms
+	}
+	return append(slices.Clone(perms), "online")
+}
+
 // migrateZipPerm gives the users with read the zip permission (MigrateZip); the API
 // tokens get it when read (core.TokenScopes).
-func migrateZipPerm(tx *sql.Tx) error {
+func migrateZipPerm(tx *sql.Tx) error { return givePerm(tx, MigrateZip) }
+
+// migrateOnlinePerm gives the users with browse the online permission, as migrateZipPerm.
+func migrateOnlinePerm(tx *sql.Tx) error { return givePerm(tx, MigrateOnline) }
+
+func givePerm(tx *sql.Tx, give func(perms []string) []string) error {
 	users, err := listUsers(tx)
 	if err != nil {
 		return err
 	}
 	for _, u := range users {
-		if perms := MigrateZip(u.Perms); len(perms) != len(u.Perms) {
+		if perms := give(u.Perms); len(perms) != len(u.Perms) {
 			if _, err := tx.Exec(`UPDATE serve_users SET perms = ? WHERE name = ?`, strings.Join(perms, ","), u.Name); err != nil {
-				return fmt.Errorf("give %q the zip permission: %w", u.Name, err)
+				return fmt.Errorf("give %q its new permission: %w", u.Name, err)
 			}
 		}
 	}

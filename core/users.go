@@ -29,6 +29,7 @@ const (
 	ScopeProgress = "progress"
 	ScopeZip      = "zip"
 	ScopeBrowse   = "browse"
+	ScopeOnline   = "online"
 	ScopeDownload = "download"
 	ScopeManage   = "manage"
 	ScopeTokens   = "tokens"
@@ -48,11 +49,12 @@ var Permissions = []Permission{
 	{ScopeRead, "Browse the library and read the downloaded chapters (web reader, OPDS, files); see the watches, the jobs, the everyday settings and whether the server is fine. Nothing changes, no site is contacted.", nil},
 	{ScopeProgress, "Keep your own reading position and read history, synced to your own AniList/Kitsu/MyAnimeList/MangaUpdates. Every user has it; an API token can go without (read-only).", nil},
 	{ScopeZip, "Download a whole manga's chapters as one zip (single chapter files are read). Everyone had it until it came (2026-12); take it from a read-only token, an OPDS app's.", nil},
-	{ScopeBrowse, "Search the providers and metadata sites and read chapters online: the server contacts the sites for you.", nil},
+	{ScopeBrowse, "Search the providers and metadata sites: the server contacts the sites for you.", nil},
+	{ScopeOnline, "Read chapters online without downloading them: the server gets each page from the site, within serve.online's limits. Whoever could search had it until it came (2026-12).", []string{ScopeBrowse}},
 	{ScopeDownload, "Download chapters from a provider with the server's settings (where, names, format); retry and cancel your own downloads.", []string{ScopeBrowse}},
 	{ScopeManage, "Run the watches and fix the library one manga at a time: retitle, merge, move to another provider, links, fill, mark, trash; scan, health checks and fixes, run a job now, undo those; see and cancel anyone's jobs.", []string{ScopeDownload}},
 	{ScopeTokens, "Make your own API tokens (for an OPDS app, a script), never with more than you have.", nil},
-	{ScopeAdmin, "Everything, including what changes the server: users and every token, every setting, the log, the server's accounts, provider updates, pausing the jobs, library-wide operations (rename, migrate, empty the trash, clear the read history).", []string{ScopeProgress, ScopeZip, ScopeManage, ScopeTokens}},
+	{ScopeAdmin, "Everything, including what changes the server: users and every token, every setting, the log, the server's accounts, provider updates, pausing the jobs, library-wide operations (rename, migrate, empty the trash, clear the read history).", []string{ScopeProgress, ScopeZip, ScopeOnline, ScopeManage, ScopeTokens}},
 }
 
 // Scopes are every permission's name.
@@ -75,8 +77,8 @@ type Role struct {
 // Roles are the presets, Reader the default. tokens goes on top of any of them.
 var Roles = []Role{
 	{"reader", "Reads the library and keeps their place. Can't change anything or make the server contact a site.", []string{ScopeRead, ScopeProgress, ScopeZip}},
-	{"downloader", "Also searches the providers, reads online and downloads chapters with the server's settings.", []string{ScopeRead, ScopeProgress, ScopeZip, ScopeBrowse, ScopeDownload}},
-	{"manager", "Also runs the watches and fixes the library: retitle, merge, move to another provider, fill gaps, trash.", []string{ScopeRead, ScopeProgress, ScopeZip, ScopeBrowse, ScopeDownload, ScopeManage}},
+	{"downloader", "Also searches the providers, reads online and downloads chapters with the server's settings.", []string{ScopeRead, ScopeProgress, ScopeZip, ScopeBrowse, ScopeOnline, ScopeDownload}},
+	{"manager", "Also runs the watches and fixes the library: retitle, merge, move to another provider, fill gaps, trash.", []string{ScopeRead, ScopeProgress, ScopeZip, ScopeBrowse, ScopeOnline, ScopeDownload, ScopeManage}},
 	{"admin", "Everything, including users, tokens, settings and operations on the whole library.", Scopes},
 }
 
@@ -265,8 +267,8 @@ type Token struct {
 }
 
 // TokenScopes are the token's permissions (the ones before 5.28 migrated, zip added to
-// those saved before it with read: storage.MigrateZip for the tokens, which may be in the
-// OS keyring).
+// those saved before it with read, online to those with browse: storage.MigrateZip and
+// MigrateOnline for the tokens, which may be in the OS keyring).
 func TokenScopes(t cache.ServeTokenEntry) []string {
 	if t.Perms == nil {
 		return MigrateScopes(t.Scopes)
@@ -274,6 +276,9 @@ func TokenScopes(t cache.ServeTokenEntry) []string {
 	perms := t.Perms
 	if t.PermsVersion < cache.TokenPermsZip {
 		perms = storage.MigrateZip(perms)
+	}
+	if t.PermsVersion < cache.TokenPermsOnline {
+		perms = storage.MigrateOnline(perms)
 	}
 	scopes, _ := NormalizeScopes(perms)
 	return scopes
@@ -624,7 +629,7 @@ func (l localUsers) AddToken(_ context.Context, name, owner string, scopes []str
 	if err != nil {
 		return Token{}, "", err
 	}
-	e := cache.ServeTokenEntry{Name: name, Hash: HashToken(secret), Perms: scopes, PermsVersion: cache.TokenPermsZip, Owner: owner, Created: time.Now()}
+	e := cache.ServeTokenEntry{Name: name, Hash: HashToken(secret), Perms: scopes, PermsVersion: cache.TokenPermsOnline, Owner: owner, Created: time.Now()}
 	err = l.auth().UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
 		if slices.ContainsFunc(entries, func(t cache.ServeTokenEntry) bool { return t.Name == name }) {
 			return nil, &RefusedError{Reasons: []string{fmt.Sprintf("there's a token %q already", name)}}
@@ -653,7 +658,7 @@ func (l localUsers) SetTokenScopes(_ context.Context, name string, scopes []stri
 		if entries[i].Device != "" {
 			return nil, &RefusedError{Reasons: []string{fmt.Sprintf("%s is a device's login, it has %s's permissions: change theirs", name, entries[i].Owner)}}
 		}
-		entries[i].Perms, entries[i].PermsVersion = scopes, cache.TokenPermsZip
+		entries[i].Perms, entries[i].PermsVersion = scopes, cache.TokenPermsOnline
 		return entries, nil
 	})
 }

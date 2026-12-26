@@ -801,6 +801,14 @@ var Serve = configServe{
 		"How many zips of a whole manga the server streams at the same time, everyone's together; one more is refused (429) until one ends."),
 	ZipRate: sizeEntry("serve.zip.rate", "0",
 		"The most each zip of a whole manga is sent at, per second (e.g. 5MB: 5MB a second), so a few zips don't take the server's whole upload. 0 sends them as fast as they go."),
+	OnlineChapters: intEntry("serve.online.chapters_per_hour", 30, 0, 10000,
+		"How many chapters one user (their API tokens included) can read online, without downloading them, in an hour; one more is refused (429) until the hour of one passes. Going back to one of them is free. 0 is no limit. Who can read online at all is the online permission's."),
+	OnlinePerUser: intEntry("serve.online.per_user", 3, 1, 100,
+		"How many pages the server gets from the sites at the same time for one user who reads online; the others wait their turn."),
+	OnlineTotal: intEntry("serve.online.total", 10, 1, 1000,
+		"How many pages the server gets from the sites at the same time for everyone who reads online; the others wait their turn. Each provider's own rate limit is on top."),
+	ReaderAhead: oneOfEntry("serve.reader_ahead", "library",
+		"When the web reader loads the next chapter's first 3 pages near the end of one, so it opens at once (nothing is saved): off never, library for downloaded chapters (no site is asked), all for the ones read online too (they count in serve.online.chapters_per_hour).", "off", "library", "all"),
 }
 
 var Display = configDisplay{

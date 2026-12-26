@@ -1987,7 +1987,11 @@ type ClientInterface interface {
 
 	// ListProviderPages The pages of a provider's chapter (read online)
 	//
-	// The pages are kept a while; getProviderPage gets each through the provider (its headers, its rate limit).
+	// The pages are kept a while; getProviderPage gets each through the provider (its headers, its
+	// rate limit). A user reads at most serve.online.chapters_per_hour chapters an hour: past it a
+	// 429 with Retry-After, code online_limit (getProviderPage too). At most
+	// serve.online.per_user pages of theirs and serve.online.total in all are fetched at once, the
+	// others wait.
 	//
 	// Corresponds with GET /v1/providers/{provider}/pages (the `ListProviderPages` operationId).
 	ListProviderPages(ctx context.Context, provider ProviderPathParam, params *ListProviderPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6667,7 +6671,11 @@ func (c *Client) SetProviderMirror(ctx context.Context, provider ProviderPathPar
 
 // ListProviderPages The pages of a provider's chapter (read online)
 //
-// The pages are kept a while; getProviderPage gets each through the provider (its headers, its rate limit).
+// The pages are kept a while; getProviderPage gets each through the provider (its headers, its
+// rate limit). A user reads at most serve.online.chapters_per_hour chapters an hour: past it a
+// 429 with Retry-After, code online_limit (getProviderPage too). At most
+// serve.online.per_user pages of theirs and serve.online.total in all are fetched at once, the
+// others wait.
 //
 // Corresponds with GET /v1/providers/{provider}/pages (the `ListProviderPages` operationId).
 func (c *Client) ListProviderPages(ctx context.Context, provider ProviderPathParam, params *ListProviderPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19823,7 +19831,11 @@ type ClientWithResponsesInterface interface {
 
 	// ListProviderPagesWithResponse The pages of a provider's chapter (read online)
 	//
-	// The pages are kept a while; getProviderPage gets each through the provider (its headers, its rate limit).
+	// The pages are kept a while; getProviderPage gets each through the provider (its headers, its
+	// rate limit). A user reads at most serve.online.chapters_per_hour chapters an hour: past it a
+	// 429 with Retry-After, code online_limit (getProviderPage too). At most
+	// serve.online.per_user pages of theirs and serve.online.total in all are fetched at once, the
+	// others wait.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33351,7 +33363,11 @@ func (c *ClientWithResponses) SetProviderMirrorWithResponse(ctx context.Context,
 
 // ListProviderPagesWithResponse The pages of a provider's chapter (read online)
 //
-// The pages are kept a while; getProviderPage gets each through the provider (its headers, its rate limit).
+// The pages are kept a while; getProviderPage gets each through the provider (its headers, its
+// rate limit). A user reads at most serve.online.chapters_per_hour chapters an hour: past it a
+// 429 with Retry-After, code online_limit (getProviderPage too). At most
+// serve.online.per_user pages of theirs and serve.online.total in all are fetched at once, the
+// others wait.
 //
 // Returns a wrapper object for the known response body format(s).
 //

@@ -475,10 +475,10 @@ func TestMigratePermsAndReads(t *testing.T) {
 	if err != nil || len(users) != 2 {
 		t.Fatalf("users %+v %v", users, err)
 	}
-	if got := strings.Join(users[0].Perms, ","); got != "read,progress,zip,browse,download,manage,tokens,admin" {
+	if got := strings.Join(users[0].Perms, ","); got != "read,progress,zip,browse,online,download,manage,tokens,admin" {
 		t.Errorf("david: %s", got)
 	}
-	if got := strings.Join(users[1].Perms, ","); got != "read,progress,zip,browse" {
+	if got := strings.Join(users[1].Perms, ","); got != "read,progress,zip,browse,online" {
 		t.Errorf("kid: %s", got)
 	}
 	var kept string
@@ -499,7 +499,8 @@ func TestMigratePermsAndReads(t *testing.T) {
 	}
 }
 
-// TestMigrateZipPerm: every user with read gets zip, the others keep what they had.
+// TestMigrateZipPerm: every user with read gets zip, with browse online, the others keep what
+// they had.
 func TestMigrateZipPerm(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FilenameData)
 	n := slices.IndexFunc(dataMigrations, func(m Migration) bool { return fmt.Sprintf("%p", m) == fmt.Sprintf("%p", Migration(migrateZipPerm)) })
@@ -521,7 +522,7 @@ func TestMigrateZipPerm(t *testing.T) {
 	if err != nil || len(users) != 3 {
 		t.Fatalf("users %+v %v", users, err)
 	}
-	for i, want := range []string{"read,progress,zip", "", "read,progress,browse,download,manage,tokens,admin,zip"} {
+	for i, want := range []string{"read,progress,zip", "", "read,progress,browse,download,manage,tokens,admin,zip,online"} {
 		if got := strings.Join(users[i].Perms, ","); got != want {
 			t.Errorf("%s: %s, want %s", users[i].Name, got, want)
 		}

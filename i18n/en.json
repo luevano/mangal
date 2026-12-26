@@ -1870,7 +1870,8 @@
       "read_online": "Read chapter {n} online",
       "read_online_tip": "Read it from {provider} as you go, nothing is downloaded",
       "download": "Download chapter {n}",
-      "nothing": "Nothing new on {provider}"
+      "nothing": "Nothing new on {provider}",
+      "found": "Next: chapter {n}"
     },
     "queued_processing": "Queued: {title} · {processing}",
     "folder": {

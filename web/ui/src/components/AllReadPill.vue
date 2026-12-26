@@ -4,13 +4,14 @@ import { num } from '@/composables/format'
 import FoldedActions from '@/components/FoldedActions.vue'
 
 // every downloaded chapter read: a compact "All read" with its actions folded behind it
-// (FoldedActions) that, hovered or focused, unfold into what a click does: Find next (the provider's chapters, nothing else), then Read chapter N online and,
-// with download, Download chapter N ▸ (its plan); "nothing new" when the provider has none
+// (FoldedActions) that, hovered or focused, unfold into what a click does: Find next (the provider's chapters, nothing else), then, each
+// with its permission, Read chapter N online and Download chapter N ▸ (its plan); "nothing new" when the provider has none
 defineProps<{
   provider: string
   // undefined: not looked for yet; null: looked for, none
   next?: number | null
   finding?: boolean
+  canRead?: boolean
   canDownload?: boolean
   // what a download gets ("no processing · CBZ")
   processing?: string
@@ -49,8 +50,15 @@ const { t } = useI18n()
       data-test="nothing-new"
       >{{ t('library.all_read.nothing', { provider }) }}</span
     >
+    <span
+      v-else-if="!canRead && !canDownload"
+      class="btn btn-sm btn-outline-secondary disabled"
+      data-test="next-found"
+      >{{ t('library.all_read.found', { n: num(next) }) }}</span
+    >
     <template v-else>
       <button
+        v-if="canRead"
         type="button"
         class="btn btn-sm btn-primary"
         :title="t('library.all_read.read_online_tip', { provider })"

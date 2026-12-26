@@ -293,7 +293,7 @@ describe('LibraryMangaView provider chapters', () => {
     document.body.innerHTML = ''
     kept = false
   })
-  const all = ['read', 'manage', 'browse', 'download']
+  const all = ['read', 'manage', 'browse', 'online', 'download']
 
   it('the empty page points to Find chapters, next to the accent buttons', async () => {
     const { w } = await render([source], all)
@@ -401,11 +401,17 @@ describe('LibraryMangaView provider chapters', () => {
     )
   })
 
-  it('All read: Find next needs browse, Download chapter N download; nothing new says so', async () => {
+  it('All read: Find next needs browse, Read online online, Download chapter N download', async () => {
     const reads = [{ ...libraryChapter, reads: 1 }]
     let { w } = await render([source], ['read', 'download'], reads)
     expect(w.find('[data-test=all-read]').exists()).toBe(false)
     ;({ w } = await render([source], ['read', 'browse'], reads))
+    await w.find('[data-test=find-next]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test=next-found]').exists()).toBe(true)
+    expect(w.find('[data-test=read-next-online]').exists()).toBe(false)
+    expect(w.find('[data-test=read-online]').exists()).toBe(false)
+    ;({ w } = await render([source], ['read', 'browse', 'online'], reads))
     await w.find('[data-test=find-next]').trigger('click')
     await flushPromises()
     expect(w.find('[data-test=read-next-online]').exists()).toBe(true)

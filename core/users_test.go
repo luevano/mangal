@@ -189,7 +189,7 @@ func TestPermissions(t *testing.T) {
 			t.Errorf("%v: %s (%v)", tc.old, got, MigrateScopes(tc.old))
 		}
 	}
-	if got := MigrateScopes([]string{"read"}); !slices.Equal(got, []string{ScopeRead, ScopeZip, ScopeBrowse}) {
+	if got := MigrateScopes([]string{"read"}); !slices.Equal(got, []string{ScopeRead, ScopeZip, ScopeBrowse, ScopeOnline}) {
 		t.Errorf("read: %v", got)
 	}
 	perms, err := WithRole("downloader", []string{"tokens"})

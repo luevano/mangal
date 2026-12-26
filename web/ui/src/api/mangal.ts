@@ -2756,7 +2756,11 @@ export interface paths {
         };
         /**
          * The pages of a provider's chapter (read online)
-         * @description The pages are kept a while; getProviderPage gets each through the provider (its headers, its rate limit).
+         * @description The pages are kept a while; getProviderPage gets each through the provider (its headers, its
+         *     rate limit). A user reads at most serve.online.chapters_per_hour chapters an hour: past it a
+         *     429 with Retry-After, code online_limit (getProviderPage too). At most
+         *     serve.online.per_user pages of theirs and serve.online.total in all are fetched at once, the
+         *     others wait.
          */
         get: operations["listProviderPages"];
         put?: never;
@@ -3731,6 +3735,11 @@ export interface components {
             admin: boolean;
             /** @description serve.hide_unavailable, the web UI hides the actions the scopes don't allow */
             hide_unavailable: boolean;
+            /**
+             * @description serve.reader_ahead, whose next chapter the web reader loads ahead
+             * @enum {string}
+             */
+            reader_ahead?: "off" | "library" | "all";
             /** @description the IANA time zone to show times in (the user's display.user_timezone, else display.timezone), none for the viewer's own device zone; the API's times are always UTC */
             timezone?: string;
         };
