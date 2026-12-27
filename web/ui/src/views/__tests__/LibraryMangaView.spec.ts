@@ -263,6 +263,7 @@ describe('LibraryMangaView badges', () => {
       'settings-provider',
       'settings-bindings',
       'settings-watch',
+      'settings-ahead',
       'settings-folder',
       'settings-volumes',
       'settings-processing',

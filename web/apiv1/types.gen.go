@@ -1391,6 +1391,21 @@ type Download struct {
 	Volume   float32 `json:"volume"`
 }
 
+// DownloadAhead defines model for DownloadAhead.
+type DownloadAhead struct {
+	// Default the server's (download.ahead), 0 for none
+	Default int `json:"default"`
+
+	// Own the manga's own number (0 for none); absent, it follows default
+	Own *int `json:"own,omitempty"`
+}
+
+// DownloadAheadRequest defines model for DownloadAheadRequest.
+type DownloadAheadRequest struct {
+	// Chapters the manga's own number, 0 for none; absent for the server's
+	Chapters *int `json:"chapters,omitempty"`
+}
+
 // DownloadList defines model for DownloadList.
 type DownloadList struct {
 	Downloads []Download `json:"downloads"`
@@ -4631,6 +4646,9 @@ type ApplyLayoutJSONRequestBody = LayoutRequest
 
 // LinkLibraryMangaJSONRequestBody defines body for LinkLibraryManga for application/json ContentType.
 type LinkLibraryMangaJSONRequestBody = LinkRequest
+
+// SetLibraryAheadJSONRequestBody defines body for SetLibraryAhead for application/json ContentType.
+type SetLibraryAheadJSONRequestBody = DownloadAheadRequest
 
 // DeleteLibraryCoversJSONRequestBody defines body for DeleteLibraryCovers for application/json ContentType.
 type DeleteLibraryCoversJSONRequestBody = DeleteCoversRequest

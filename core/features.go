@@ -113,6 +113,8 @@ var Features = []Feature{
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "volume layout", Web: []string{"library-manga", "library"}, API: []string{"applyLayout", "setLibraryLayout"}, Script: "api", CLI: []string{"library volume layout", "library volume make"}, Change: KindLayout,
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
+	{Name: "download ahead", Web: []string{"library-manga"}, API: []string{"getLibraryAhead", "setLibraryAhead"}, Script: "api", CLI: []string{"library ahead"},
+		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "chapter versions", Web: []string{"library-manga"}, API: []string{"listChapterVersions", "useChapterVersion", "deleteChapterVersion", "setKeepOriginal"}, Script: "api",
 		CLI: []string{"library version ls", "library version use", "library version rm", "library version keep-original"}, Change: KindVersion,
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},

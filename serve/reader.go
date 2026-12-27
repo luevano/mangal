@@ -20,6 +20,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -359,6 +360,7 @@ func (a *API) RecordRead(ctx context.Context, request apiv1.RecordReadRequestObj
 			return nil, err
 		}
 	}
+	a.readAhead(ctx, svc, key.Manga, selector.Position{Volume: deref(b.Volume), Number: b.Chapter})
 	out := apiv1.RecordRead200JSONResponse{Synced: []string{}}
 	if !client.UserSetting(core.HistoryUser(ctx), config.UserReadLocal) {
 		out.Note = new("your read.history.local is off")
@@ -520,6 +522,7 @@ func (a *API) PutReaderPosition(ctx context.Context, request apiv1.PutReaderPosi
 	if err != nil {
 		return nil, err
 	}
+	a.readAhead(ctx, svc, key.Manga, selector.Position{Volume: volume, Number: chapter})
 	return apiv1.PutReaderPosition200JSONResponse{Chapter: b.Chapter, Page: pos.Page, Updated: new(pos.Updated), Found: new(true)}, nil
 }
 

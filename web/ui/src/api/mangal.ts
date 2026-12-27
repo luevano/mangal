@@ -1250,6 +1250,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/ahead": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many of the manga's next chapters are downloaded while someone reads it, its own number and the server's (download.ahead) */
+        get: operations["getLibraryAhead"];
+        /** Set how many of the manga's next chapters are downloaded while someone reads it, or back to the server's number (no chapters in the body) */
+        put: operations["setLibraryAhead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/versions/keep-original": {
         parameters: {
             query?: never;
@@ -5694,6 +5712,16 @@ export interface components {
             /** @description the program is the command found on PATH (its setting is empty) */
             from_path?: boolean;
         };
+        DownloadAhead: {
+            /** @description the manga's own number (0 for none); absent, it follows default */
+            own?: number;
+            /** @description the server's (download.ahead), 0 for none */
+            default: number;
+        };
+        DownloadAheadRequest: {
+            /** @description the manga's own number, 0 for none; absent for the server's */
+            chapters?: number;
+        };
         KeepOriginalRequest: {
             /** @description on, off, or empty for the default */
             keep: string;
@@ -9033,6 +9061,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLibraryAhead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the numbers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadAhead"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setLibraryAhead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadAheadRequest"];
+            };
+        };
+        responses: {
+            /** @description the numbers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadAhead"];
                 };
             };
             default: components["responses"]["Error"];

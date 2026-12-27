@@ -320,6 +320,16 @@
       ]
     },
     {
+      "name": "download ahead",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "getLibraryAhead",
+        "setLibraryAhead"
+      ]
+    },
+    {
       "name": "chapter versions",
       "web": [
         "library-manga"

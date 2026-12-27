@@ -1900,7 +1900,13 @@
       "folder": "Folder",
       "processing": "Processing",
       "remove": "Remove",
-      "volumes": "Volumes"
+      "volumes": "Volumes",
+      "ahead": "Download ahead",
+      "ahead_default": "The server's ({n})",
+      "ahead_none": "none",
+      "ahead_own": "Its own",
+      "ahead_chapters": "next chapters",
+      "ahead_help": "While someone reads this manga in the web reader, its next chapters are downloaded into the library from its current provider."
     }
   },
   "chapters": {
@@ -4127,6 +4133,10 @@
       "error": "error: {error}",
       "nothing": "no provider manga to look up",
       "done": "{found} found, {gone} gone, {failed} failed"
+    },
+    "ahead": {
+      "own": "next chapters downloaded while someone reads it: {n} (its own)",
+      "default": "next chapters downloaded while someone reads it: {n} (download.ahead)"
     },
     "version": {
       "the_chapter": "the chapter",

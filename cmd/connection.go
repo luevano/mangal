@@ -490,7 +490,7 @@ var commandClass = map[string]string{
 	"library trash": connFollows, "library trash empty": connFollows, "library undo": connFollows, "library ls": connFollows,
 	"library downloads": connFollows, "library scan": connFollows, "library hold": connFollows,
 	"library bind": connFollows, "library fill": connFollows, "library retitle": connFollows, "library track": connFollows, "library track reads": connFollows, "library urls": connFollows, "library move": connFollows, "library source": connFollows,
-	"library upgrade": connFollows, "library ids": connFollows, "library origin": connFollows, "library add": connFollows,
+	"library upgrade": connFollows, "library ids": connFollows, "library origin": connFollows, "library add": connFollows, "library ahead": connFollows,
 	"read":      connFollows,
 	"reader ls": connFollows, "reader connect": connFollows, "reader disconnect": connFollows, "reader sync": connFollows,
 	"notifications": connFollows, "notifications read": connFollows, "notifications unread": connFollows, "notifications clear": connFollows,

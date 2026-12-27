@@ -80,7 +80,7 @@ var keptTables = []string{
 // file; a pending processing is the download's state, like a watch's.
 var unfingerprinted = map[string][]string{
 	"downloads":      {"page_format", "page_format_mtime", "process_pending"},
-	"library_mangas": {"status", "status_updated", "start_date", "end_date", "hold", "new_provider", "cover_precedence", "keep_original", "processing", "layout", "volumes_checked"},
+	"library_mangas": {"status", "status_updated", "start_date", "end_date", "hold", "new_provider", "cover_precedence", "keep_original", "processing", "layout", "volumes_checked", "ahead"},
 	// what's set of the volumes outlives an undo (carryOver)
 	"chapter_volumes": nil,
 	"volume_strays":   nil,

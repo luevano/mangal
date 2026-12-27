@@ -699,6 +699,25 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id} (the `GetLibraryManga` operationId).
 	GetLibraryManga(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetLibraryAhead How many of the manga's next chapters are downloaded while someone reads it, its own number and the server's (download.ahead)
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/ahead (the `GetLibraryAhead` operationId).
+	GetLibraryAhead(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLibraryAheadWithBody Set how many of the manga's next chapters are downloaded while someone reads it, or back to the server's number (no chapters in the body)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/ahead (the `SetLibraryAhead` operationId).
+	SetLibraryAheadWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLibraryAhead Set how many of the manga's next chapters are downloaded while someone reads it, or back to the server's number (no chapters in the body)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/ahead (the `SetLibraryAhead` operationId).
+	SetLibraryAhead(ctx context.Context, id IDParam, body SetLibraryAheadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetChapterInfo What a library chapter is
 	//
 	// Its download (provider, date, ...), what its file is made of (format, size, pages, image formats, page sizes; read from the pages' headers when it wasn't, or the file changed since, and kept) and its versions.
@@ -3693,6 +3712,55 @@ func (c *Client) ListLibraryMangas(ctx context.Context, params *ListLibraryManga
 // Corresponds with GET /v1/library/mangas/{id} (the `GetLibraryManga` operationId).
 func (c *Client) GetLibraryManga(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetLibraryMangaRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetLibraryAhead How many of the manga's next chapters are downloaded while someone reads it, its own number and the server's (download.ahead)
+//
+// Corresponds with GET /v1/library/mangas/{id}/ahead (the `GetLibraryAhead` operationId).
+func (c *Client) GetLibraryAhead(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLibraryAheadRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLibraryAheadWithBody Set how many of the manga's next chapters are downloaded while someone reads it, or back to the server's number (no chapters in the body)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/ahead (the `SetLibraryAhead` operationId).
+func (c *Client) SetLibraryAheadWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryAheadRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLibraryAhead Set how many of the manga's next chapters are downloaded while someone reads it, or back to the server's number (no chapters in the body)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/ahead (the `SetLibraryAhead` operationId).
+func (c *Client) SetLibraryAhead(ctx context.Context, id IDParam, body SetLibraryAheadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryAheadRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10382,6 +10450,87 @@ func NewGetLibraryMangaRequest(server string, id IDParam) (*http.Request, error)
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetLibraryAheadRequest constructs an http.Request for the GetLibraryAhead method
+func NewGetLibraryAheadRequest(server string, id IDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/ahead", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetLibraryAheadRequest calls the generic SetLibraryAhead builder with application/json body
+func NewSetLibraryAheadRequest(server string, id IDParam, body SetLibraryAheadJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetLibraryAheadRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetLibraryAheadRequestWithBody constructs an http.Request for the SetLibraryAhead method, with any body, and a specified content type
+func NewSetLibraryAheadRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/ahead", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -18425,6 +18574,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id} (the `GetLibraryManga` operationId).
 	GetLibraryMangaWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*GetLibraryMangaResponse, error)
 
+	// GetLibraryAheadWithResponse How many of the manga's next chapters are downloaded while someone reads it, its own number and the server's (download.ahead)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/ahead (the `GetLibraryAhead` operationId).
+	GetLibraryAheadWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*GetLibraryAheadResponse, error)
+
+	// SetLibraryAheadWithBodyWithResponse Set how many of the manga's next chapters are downloaded while someone reads it, or back to the server's number (no chapters in the body)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/ahead (the `SetLibraryAhead` operationId).
+	SetLibraryAheadWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryAheadResponse, error)
+
+	// SetLibraryAheadWithResponse Set how many of the manga's next chapters are downloaded while someone reads it, or back to the server's number (no chapters in the body)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/ahead (the `SetLibraryAhead` operationId).
+	SetLibraryAheadWithResponse(ctx context.Context, id IDParam, body SetLibraryAheadJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryAheadResponse, error)
+
 	// GetChapterInfoWithResponse What a library chapter is
 	//
 	// Its download (provider, date, ...), what its file is made of (format, size, pages, image formats, page sizes; read from the pages' headers when it wasn't, or the file changed since, and kept) and its versions.
@@ -22908,6 +23078,102 @@ func (r GetLibraryMangaResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetLibraryMangaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetLibraryAheadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DownloadAhead
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLibraryAheadResponse) GetJSON200() *DownloadAhead {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetLibraryAheadResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLibraryAheadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLibraryAheadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLibraryAheadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLibraryAheadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetLibraryAheadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DownloadAhead
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetLibraryAheadResponse) GetJSON200() *DownloadAhead {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetLibraryAheadResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetLibraryAheadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetLibraryAheadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetLibraryAheadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetLibraryAheadResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30949,6 +31215,45 @@ func (c *ClientWithResponses) GetLibraryMangaWithResponse(ctx context.Context, i
 	return ParseGetLibraryMangaResponse(rsp)
 }
 
+// GetLibraryAheadWithResponse How many of the manga's next chapters are downloaded while someone reads it, its own number and the server's (download.ahead)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/mangas/{id}/ahead (the `GetLibraryAhead` operationId).
+func (c *ClientWithResponses) GetLibraryAheadWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*GetLibraryAheadResponse, error) {
+	rsp, err := c.GetLibraryAhead(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLibraryAheadResponse(rsp)
+}
+
+// SetLibraryAheadWithBodyWithResponse Set how many of the manga's next chapters are downloaded while someone reads it, or back to the server's number (no chapters in the body)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/ahead (the `SetLibraryAhead` operationId).
+func (c *ClientWithResponses) SetLibraryAheadWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryAheadResponse, error) {
+	rsp, err := c.SetLibraryAheadWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryAheadResponse(rsp)
+}
+
+// SetLibraryAheadWithResponse Set how many of the manga's next chapters are downloaded while someone reads it, or back to the server's number (no chapters in the body)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/ahead (the `SetLibraryAhead` operationId).
+func (c *ClientWithResponses) SetLibraryAheadWithResponse(ctx context.Context, id IDParam, body SetLibraryAheadJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryAheadResponse, error) {
+	rsp, err := c.SetLibraryAhead(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryAheadResponse(rsp)
+}
+
 // GetChapterInfoWithResponse What a library chapter is
 //
 // Its download (provider, date, ...), what its file is made of (format, size, pages, image formats, page sizes; read from the pages' headers when it wasn't, or the file changed since, and kept) and its versions.
@@ -35846,6 +36151,72 @@ func ParseGetLibraryMangaResponse(rsp *http.Response) (*GetLibraryMangaResponse,
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest LibraryMangaDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetLibraryAheadResponse parses an HTTP response from a GetLibraryAheadWithResponse call
+func ParseGetLibraryAheadResponse(rsp *http.Response) (*GetLibraryAheadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLibraryAheadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DownloadAhead
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetLibraryAheadResponse parses an HTTP response from a SetLibraryAheadWithResponse call
+func ParseSetLibraryAheadResponse(rsp *http.Response) (*SetLibraryAheadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetLibraryAheadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DownloadAhead
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -32,6 +32,10 @@ type Library interface {
 	MangaFor(ctx context.Context, provider libmangal.ProviderInfo, mangaID string, ids []lmmeta.ID) (storage.Manga, bool, error)
 	// Downloads are the library manga's downloaded chapters.
 	Downloads(ctx context.Context, manga int64) ([]storage.Download, error)
+	// Ahead is how many of the manga's next chapters are downloaded while someone reads it,
+	// SetAhead sets its own number (0: none), nil for the server's default (download.ahead).
+	Ahead(ctx context.Context, manga int64) (Ahead, error)
+	SetAhead(ctx context.Context, manga int64, own *int) (Ahead, error)
 	// ProviderDownloads are the downloads of a provider and manga (empty for any), by
 	// manga and chapter.
 	ProviderDownloads(ctx context.Context, provider, mangaID string) ([]storage.Download, error)

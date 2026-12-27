@@ -1703,6 +1703,45 @@ paths:
                 $ref: '#/components/schemas/VersionList'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/ahead:
+    get:
+      summary: How many of the manga's next chapters are downloaded while someone reads it, its own number and the server's (download.ahead)
+      operationId: getLibraryAhead
+      tags: [v1, library]
+      x-mangal-scope: read
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      responses:
+        '200':
+          description: the numbers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadAhead'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      summary: Set how many of the manga's next chapters are downloaded while someone reads it, or back to the server's number (no chapters in the body)
+      operationId: setLibraryAhead
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DownloadAheadRequest'
+      responses:
+        '200':
+          description: the numbers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadAhead'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/versions/keep-original:
     put:
       summary: Set whether a repack made active keeps the version it replaces in .versions/ for this manga (its own download.keep_original)
@@ -8879,6 +8918,24 @@ components:
         from_path:
           type: boolean
           description: the program is the command found on PATH (its setting is empty)
+    DownloadAhead:
+      type: object
+      required: [default]
+      properties:
+        own:
+          type: integer
+          description: the manga's own number (0 for none); absent, it follows default
+        default:
+          type: integer
+          description: the server's (download.ahead), 0 for none
+    DownloadAheadRequest:
+      type: object
+      properties:
+        chapters:
+          type: integer
+          minimum: 0
+          maximum: 50
+          description: the manga's own number, 0 for none; absent for the server's
     KeepOriginalRequest:
       type: object
       required: [keep]

@@ -117,6 +117,7 @@ type API struct {
 	wakeKinds waker
 	online    onlinePages
 	limits    onlineLimits
+	ahead     aheadRuns
 	coreOnce  sync.Mutex
 	core      *core.Core
 

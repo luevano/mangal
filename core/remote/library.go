@@ -190,6 +190,24 @@ func (l remoteLibrary) links(ctx context.Context, id int64) (apiv1.LibraryLinks,
 	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
 }
 
+func (l remoteLibrary) Ahead(ctx context.Context, manga int64) (core.Ahead, error) {
+	r, err := l.c.API.GetLibraryAheadWithResponse(ctx, manga)
+	if err != nil {
+		return core.Ahead{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	a, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	return core.Ahead{Own: a.Own, Default: a.Default}, err
+}
+
+func (l remoteLibrary) SetAhead(ctx context.Context, manga int64, own *int) (core.Ahead, error) {
+	r, err := l.c.API.SetLibraryAheadWithResponse(ctx, manga, apiv1.DownloadAheadRequest{Chapters: own})
+	if err != nil {
+		return core.Ahead{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	a, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	return core.Ahead{Own: a.Own, Default: a.Default}, err
+}
+
 func (l remoteLibrary) Links(ctx context.Context, id int64) (library.LinkInfo, error) {
 	links, err := l.links(ctx, id)
 	return links.Info.Library(), err

@@ -458,6 +458,9 @@ var Metadata = configMetadata{
 	},
 }
 
+// MaxAhead is the most chapters downloaded ahead (download.ahead).
+const MaxAhead = 50
+
 var Download = configDownload{
 	Path:      pathEntry("download.path", xdg.UserDirs.Download, "Path where chapters will be downloaded.", true),
 	Format:    enumEntry("download.format", libmangal.FormatPDF, "Format to download chapters in.", libmangal.FormatString, libmangal.FormatStrings()),
@@ -466,6 +469,8 @@ var Download = configDownload{
 	ModeFile:  modeEntry("download.mode_file_decimal", 0o644, "Permission bits used for all files created. Encodes into `int64` (decimal)."),
 	SkipIfExists: boolEntry("download.skip_if_exists", true,
 		"Skip downloading chapter if its already downloaded (exists at path). Metadata will still be created if needed."),
+	Ahead: intEntry("download.ahead", 0, 0, MaxAhead,
+		"How many of the next chapters `mangal serve` downloads into the library while someone reads a manga of it in the web reader, so they're there when the reader gets to them. They're normal downloads of the manga's provider: processed and put in volumes like the others. Whoever can read the library starts them, without the download or online permission. 0 downloads none. Each manga can have its own."),
 	ImageFormat: enumEntry("download.image_format", libmangal.ImageFormatOriginal,
 		"Format of the downloaded pages: original keeps them as the source sends them, webp converts them to lossy WebP (smaller files, download.image_quality). A page WebP can't shrink keeps its original. Ignored for PDF.",
 		libmangal.ImageFormatString, libmangal.ImageFormatStrings()),

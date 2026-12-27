@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AheadSetting from '@/components/AheadSetting.vue'
 import UnfoldBox from '@/components/UnfoldBox.vue'
 import { stateClass } from '@/composables/jobKinds'
 import HelpText from '@/components/HelpText.vue'
@@ -1817,6 +1818,7 @@ const watchOf = (s: LibrarySource) =>
         t('library.badge.on_hold', { hold: manga.hold })
       }}</span>
     </template>
+    <template #ahead><AheadSetting :manga="id" /></template>
     <template #folder
       ><FileChip :path="manga.library_path ?? manga.path" :title="manga.path"
     /></template>

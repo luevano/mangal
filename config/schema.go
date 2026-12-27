@@ -53,6 +53,8 @@ type configDownload struct {
 	ModeDir      *entry[int64, fs.FileMode]
 	ModeFile     *entry[int64, fs.FileMode]
 	SkipIfExists *entry[bool, bool]
+	// Ahead is how many of a library manga's next chapters are downloaded while someone reads it.
+	Ahead        *entry[int64, int]
 	ImageFormat  *entry[string, libmangal.ImageFormat]
 	ImageQuality *entry[int64, int]
 	KeepOriginal *entry[bool, bool]

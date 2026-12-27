@@ -46,7 +46,8 @@ import {
   type View
 } from '@/reader/reader'
 
-type ReadRequest = components['schemas']['ReadRequest']
+type Schemas = components['schemas']
+type ReadRequest = Schemas['ReadRequest']
 
 interface ChapterRef {
   key: string
@@ -156,25 +157,14 @@ watch([thumbs, index], async () => {
 watch(settings, (s) => saveSettings(mangaKey.value, s), { deep: true })
 watch(incognito, saveIncognito)
 
-async function loadLibrary() {
-  const id = Number(route.params.id)
-  const path = String(route.query.path ?? '')
-  // one of the chapter's versions, read without switching to it
-  const version = route.query.version !== undefined ? Number(route.query.version) : undefined
-  const [list, pg, detail] = await Promise.all([
-    ok(client.GET('/v1/library/mangas/{id}/chapters', { params: { path: { id } } })),
-    ok(
-      client.GET('/v1/library/mangas/{id}/pages', {
-        params: { path: { id }, query: { path, version } }
-      })
-    ),
-    ok(client.GET('/v1/library/mangas/{id}', { params: { path: { id } } }))
-  ])
-  slug.value = detail.manga.slug
+type LibraryChapters = Schemas['LibraryChapter'][]
+type OnlineChapters = Schemas['ProviderChapter'][]
+
+function libraryRefs(id: number, list: LibraryChapters): ChapterRef[] {
   const sorted = [...list].sort(
     (a, b) => a.download.volume - b.download.volume || a.download.chapter - b.download.chapter
   )
-  chapters.value = sorted.map((c) => {
+  return sorted.map((c) => {
     const d = c.download
     return {
       key: `lib:${id}:${d.path}`,
@@ -196,7 +186,54 @@ async function loadLibrary() {
       }
     }
   })
-  title.value = sorted[0]?.download.manga_title ?? ''
+}
+
+// the library manga of the one read online, if any
+let inLibrary: number | undefined
+function onlineRefs(provider: string, mangaID: string, list: OnlineChapters): ChapterRef[] {
+  // in reading order: the providers list them their way
+  const ordered = [...list].sort((a, b) => a.number - b.number || a.volume - b.volume)
+  return ordered.map((c) => ({
+    key: `${provider}:${mangaID}:${c.volume}:${c.number}`,
+    label: `${num(c.number)}${c.title ? ` · ${c.title}` : ''}`,
+    // a downloaded one opens from the library
+    to:
+      c.downloaded && c.path && inLibrary
+        ? { name: 'read-library', params: { id: inLibrary }, query: { path: c.path } }
+        : {
+            name: 'read-online',
+            params: { provider, manga: mangaID },
+            query: { chapter: String(c.number), volume: String(c.volume) }
+          },
+    read: {
+      provider,
+      manga_id: mangaID,
+      manga_title: title.value,
+      volume: c.volume,
+      chapter: c.number,
+      chapter_title: c.title,
+      chapter_url: c.url
+    }
+  }))
+}
+
+async function loadLibrary() {
+  const id = Number(route.params.id)
+  const path = String(route.query.path ?? '')
+  // one of the chapter's versions, read without switching to it
+  const version = route.query.version !== undefined ? Number(route.query.version) : undefined
+  const [list, pg, detail] = await Promise.all([
+    ok(client.GET('/v1/library/mangas/{id}/chapters', { params: { path: { id } } })),
+    ok(
+      client.GET('/v1/library/mangas/{id}/pages', {
+        params: { path: { id }, query: { path, version } }
+      })
+    ),
+    ok(client.GET('/v1/library/mangas/{id}', { params: { path: { id } } }))
+  ])
+  slug.value = detail.manga.slug
+  chapters.value = libraryRefs(id, list)
+  title.value = list[0]?.download.manga_title ?? ''
   pages.value = pg
   sizes.value = pg.pages.map((p) => ({ width: p.width, height: p.height }))
   if (pg.pdf) {
@@ -236,26 +273,8 @@ async function loadOnline() {
     )
   ])
   title.value = pm.manga.title
-  // in reading order: the providers list them their way
-  const ordered = [...list].sort((a, b) => a.number - b.number || a.volume - b.volume)
-  chapters.value = ordered.map((c) => ({
-    key: `${provider}:${mangaID}:${c.volume}:${c.number}`,
-    label: `${num(c.number)}${c.title ? ` · ${c.title}` : ''}`,
-    to: {
-      name: 'read-online',
-      params: { provider, manga: mangaID },
-      query: { chapter: String(c.number), volume: String(c.volume) }
-    },
-    read: {
-      provider,
-      manga_id: mangaID,
-      manga_title: pm.manga.title,
-      volume: c.volume,
-      chapter: c.number,
-      chapter_title: c.title,
-      chapter_url: c.url
-    }
-  }))
+  inLibrary = pm.library
+  chapters.value = onlineRefs(provider, mangaID, list)
   // a chapter asked without its volume: the first with the number
   if (volume === undefined) {
     const c = list.find((x) => x.number === number)
@@ -280,18 +299,20 @@ const AHEAD = 3
 let warmed = ''
 async function warmNext() {
   const ahead = useStatus().me?.reader_ahead
-  if (ahead !== 'all' && !(ahead === 'library' && library.value)) return
   const next = near.value.next
+  const to = next?.to as { name: string; params: { id?: number }; query: { path?: string } }
+  const downloaded = to?.name === 'read-library'
+  if (ahead !== 'all' && !(ahead === 'library' && downloaded)) return
   if (!next || loading.value || !count.value || index.value < count.value - 1 - AHEAD) return
   if (warmed === next.key) return
   warmed = next.key
   const { chapter: number, volume } = next.read
-  const id = Number(route.params.id)
+  const id = Number(to.params.id)
   const provider = String(route.params.provider)
   const mangaID = String(route.params.manga)
-  const path = String((next.to as { query: { path?: string } }).query.path ?? '')
+  const path = String(to.query.path ?? '')
   try {
-    const pg = library.value
+    const pg = downloaded
       ? await ok(
           client.GET('/v1/library/mangas/{id}/pages', { params: { path: { id }, query: { path } } })
         )
@@ -302,7 +323,7 @@ async function warmNext() {
         )
     if (pg.pdf || warmed !== next.key) return
     for (const p of pg.pages.slice(0, AHEAD)) {
-      new Image().src = library.value
+      new Image().src = downloaded
         ? libraryPageURL(id, path, p.index, undefined, pg.key)
         : providerPageURL(provider, mangaID, number, volume, p.index)
     }
@@ -312,11 +333,57 @@ async function warmNext() {
 }
 watch([index, loading], warmNext)
 
+// the chapter's file moved while it's read (its volume became one file): read already or not,
+// it's the same reading
+let moved = false
+
+// the library changed: the chapters downloaded meanwhile (download.ahead) are next, and the one
+// being read may be in another file
+async function refreshChapters() {
+  if (loading.value || error.value) return
+  const asked = chapterKey.value
+  const was = chapter.value?.read
+  let list: ChapterRef[]
+  try {
+    if (library.value) {
+      const id = Number(route.params.id)
+      const res = await ok(
+        client.GET('/v1/library/mangas/{id}/chapters', { params: { path: { id } } })
+      )
+      list = libraryRefs(id, res)
+    } else {
+      const provider = String(route.params.provider)
+      const mangaID = String(route.params.manga)
+      const query = { manga_id: mangaID, cached: true }
+      // the kept list, never asking the site; empty (204) without one
+      const res = await ok(
+        client.GET('/v1/providers/{provider}/chapters', { params: { path: { provider }, query } })
+      )
+      if (!res?.length) return
+      list = onlineRefs(provider, mangaID, res)
+    }
+  } catch {
+    // the list it has stays
+    return
+  }
+  if (asked !== chapterKey.value || loading.value) return
+  if (library.value && was && !list.some((c) => c.key === asked)) {
+    const now = list.find((c) => c.read.chapter === was.chapter && c.read.volume === was.volume)
+    if (!now) return
+    const { path } = (now.to as { query: { path: string } }).query
+    moved = recorded.value
+    router.replace({ query: { ...route.query, path, page: String(index.value + 1) } })
+    return
+  }
+  chapters.value = list
+}
+
 async function load() {
   loading.value = true
   error.value = ''
   prompt.value = undefined
-  recorded.value = false
+  recorded.value = moved
+  moved = false
   if (pdf.value) URL.revokeObjectURL(pdf.value)
   pdf.value = ''
   settings.value = loadSettings(mangaKey.value)
@@ -377,6 +444,7 @@ async function remotePosition(chapter: string) {
 let pending: { chapter: string; page: number; pages: number; at: number } | undefined
 let pushTimer: ReturnType<typeof setTimeout> | undefined
 const changes = useChanges()
+watch(() => changes.version, refreshChapters)
 let saving: Promise<unknown> | undefined
 function pushPosition() {
   clearTimeout(pushTimer)
@@ -426,6 +494,9 @@ function openChapter(c: ChapterRef | undefined, last = false) {
     params: Record<string, unknown>
     query: Record<string, string>
   }
+  // from a site to the library's file: the manga is read the same way
+  if (!library.value && to.name === 'read-library')
+    saveSettings(`lib:${to.params.id}`, settings.value)
   router.replace({
     ...to,
     query: { ...to.query, ...(last ? { page: 'last' } : { page: '1' }) }
