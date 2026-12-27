@@ -31,10 +31,10 @@ require (
 	github.com/labstack/echo/v5 v5.4.0
 	github.com/lithammer/fuzzysearch v1.1.8
 	github.com/luevano/gopher-luadoc v0.3.8
-	github.com/luevano/libmangal v0.36.1
-	github.com/luevano/luaprovider v0.21.1
+	github.com/luevano/libmangal v0.37.0
+	github.com/luevano/luaprovider v0.21.2
 	github.com/luevano/mangoplus v0.7.8
-	github.com/luevano/mangoprovider v0.26.1
+	github.com/luevano/mangoprovider v0.27.0
 	github.com/maruel/natural v1.3.0
 	github.com/nicksnyder/go-i18n/v2 v2.7.0
 	github.com/oapi-codegen/runtime v1.7.0
@@ -51,6 +51,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.10
 	github.com/spf13/viper v1.21.0
+	github.com/stretchr/testify v1.12.1
 	github.com/yuin/gopher-lua v1.1.2
 	github.com/zalando/go-keyring v0.2.8
 	go.etcd.io/bbolt v1.5.0
